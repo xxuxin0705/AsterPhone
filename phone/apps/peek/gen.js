@@ -89,6 +89,13 @@ async function keepPics(c, d, add) {
   await Promise.all(keys.filter(k => !used.has(k)).map(k => kvDel(k).catch(() => {})));
   return all;
 }
+// 以前写的照片没有英文（那时接的是认中文的渠道，或者更早的版本）、也还没画：接着要英文的渠道时，这次顺手让 AI 补上（最多 12 张），不另外找 AI
+async function noEn(c) {
+  if (!enKind(resolveConn('image', 'peek'))) return [];
+  const have = new Set(await kvKeys().catch(() => []));
+  return (((await kvGet('peek:' + c.id).catch(() => null))?.apps?.相册?.rows) || []).filter(r => r[0] === '图库' && r[1] && (!r[5] || /[\u3400-\u9fff]/.test(r[5])) && !have.has(picKey(c.id, r[1]))).slice(0, 12).map(r => flat(r[1]));
+}
+const askEn = L => L.length ? `\n（下面这几张是以前拍的，还没写英文。每张补一行：补｜编号｜英文（写法同上；横着拍的在英文最后加「〔横〕」）。它们不算这次新拍的，别再写成图库）\n${L.map((t, i) => `${i + 1} ${t}`).join('\n')}\n` : '';
 const keepOld = (old, add) => { const fresh = new Set(add.map(noteKey)), now = time.isStory() ? time.story().date : new Date();
   const stale = r => { const m = r[0] === '已删' && /(\d{4})\D(\d{1,2})\D(\d{1,2})/.exec(r[2] || ''); return m && now - new Date(m[1], m[2] - 1, m[3]) > 30 * 864e5; };
   return [...add, ...old.filter(r => !fresh.has(noteKey(r)) && !stale(r))]; };
@@ -184,17 +191,18 @@ export async function make(c, names, done) {
   if (job) return;
   const ac = new AbortController(); job = { ac, who: c.id };
   try {
-    let step = `正在写${nameOf(c)}的手机…`;   // AI 写完后还要用机翻补漏掉的外文：提示条换成「补外文 几 / 几」，不然只剩个圈在转
+    let old = [], step = `正在写${nameOf(c)}的手机…`;   // AI 写完后还要用机翻补漏掉的外文：提示条换成「补外文 几 / 几」，不然只剩个圈在转
     const got = await waiting(() => step, async stop => {
       const prev = ((await kvGet('peek:' + c.id).catch(() => null))?.apps?.备忘录?.rows) || [];   // 上次的备忘录都还在：这次只加新的
       const story = storyText(S().floors || 30) || '（暂无）', now = time.isStory() ? time.story() : null;
       const ch = chatForContact(c.id, false), history = ch ? historyText(await getMsgs(ch.id), c, 30) : '（还没有聊过）';   // 手机上和你刚聊的：TA 手机里的东西要跟得上   // 正文只发最近几楼（TA 的设置里选）：发得越多越慢，也越容易被接口的审核拦下
+      old = names.includes('相册') ? await noEn(c) : [];
       const pics = names.includes('备忘录') ? newInks(c) : [], images = await inkImages(pics);   // 共用的备忘录里新画的，TA 这次也一起看（和私聊里一样，看过就不再带）
       const raw = await generate({ conn: connOf(), system: '', app: '查手机', stop, images, resume: S().fill ? S().fillMax || 3 : 0,
         prompt: compose('peek', { char: c.name || nameOf(c), user: myName(), persona: personaOf(c) || '（没有写）', user_persona: myPersona() || '（没有写）',
           world: await worldText(story + '\n' + history, [c], 'peek').catch(() => ''), story, history, people: [myName(), ...friends().filter(x => x.id !== c.id).map(x => x.name || nameOf(x))].map(n => '- ' + n).join('\n'),
           time: now ? `${now.date.toLocaleDateString('zh-CN')} ${now.hh}:${String(now.mm).padStart(2, '0')}` : new Date().toLocaleString('zh-CN'),
-          count: S().count || 6, apps: names.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : ''}`).join('\n'), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
+          count: S().count || 6, apps: names.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : n === '相册' ? askEn(old) : ''}`).join('\n'), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
       const got = parse(oneLineSvg(raw));
       if (!/^zh/.test(speakIn(c))) await toOrig(got, n => { step = `AI 写好了，有 ${n} 处没写全，机翻核对…`; });
       if (!Object.values(got).some(r => r.length)) throw new Error('AI 回的不是手机内容：' + String(raw).slice(0, 60));
@@ -215,7 +223,11 @@ export async function make(c, names, done) {
       got.消息 = got.消息.filter(r => { const x = who(r[0]); if (x) (by.get(x) || by.set(x, []).get(x)).push({ from: /自己/.test(r[2]) || r[2] === c.name ? c.id : x.id, t: r[1], text: r[3] }); return !x; });
       await Promise.all([...by].map(([x, L]) => kvSet(pairKey(c.id, x.id), L)));
     }
-    if (got.相册) got.相册 = await keepPics(c, d, got.相册);
+    if (got.相册) {   // 「补」的那几行：英文、横竖记到原来那张上
+      got.相册.filter(r => r[0] === '补').forEach(r => { const o = (d.apps.相册?.rows || []).find(x => x[0] === '图库' && flat(x[1]) === old[parseInt(r[1]) - 1]), en = flat(r[2]).trim();
+        if (!o || !en || /[\u3400-\u9fff]/.test(en)) return; o[5] = en; if (/〔横〕/.test(r[2]) && !/〔横〕/.test(o[1])) o[1] += '〔横〕'; });
+      got.相册 = await keepPics(c, d, got.相册.filter(r => r[0] !== '补'));
+    }
     ok.forEach(n => { d.apps[n] = { at: Date.now(), rows: n === '备忘录' ? keepOld(d.apps[n]?.rows || [], got[n]) : got[n] }; });
     const l = /^zh/.test(speakIn(c)) ? guess(d.apps) : speakIn(c); if (d.lang !== l) { d.lang = l; delete d.mt; }   // 原文是什么语言；变了旧的机翻作废
     await kvSet('peek:' + c.id, d);
