@@ -10,7 +10,7 @@ export const picKey = (id, what) => `peekpic:${id}:${hash(flat(what))}`;
 /** c 的照片：{ what 画面, en 英文提示词, url 画好的图, key 图存在 kv 的哪（相册里的、动态里的） }；画过的排前面 */
 export async function photosOf(c) {
   const L = [], add = (what, url, en, key = '') => { what = String(what || '').trim(); if (!what || /^#\d/.test(what)) return;
-    const o = L.find(x => x.what === what); if (o) { o.url ||= url || ''; o.en ||= en || ''; o.key ||= key; } else L.push({ what, url: url || '', en: en || '', key }); };
+    const o = L.find(x => flat(x.what) === flat(what)); if (o) { o.url ||= url || ''; o.en ||= en || ''; o.key ||= key; } else L.push({ what, url: url || '', en: en || '', key }); };
   const ch = chatForContact(c.id, false), get = p => Promise.resolve(p).catch(() => null);
   // 论坛、日记用它们自己读好放在内存里的那份（整份帖子很大，别每次都从 kv 再读一遍）
   const [pk, fo, dy, ms, keys] = await Promise.all([get(kvGet('peek:' + c.id)), get(import('../apps/forum/engine.js').then(E => E.load())), get(import('./diary.js').then(D => D.load())), get(ch && getMsgs(ch.id)), get(kvKeys())]);
@@ -27,7 +27,7 @@ export async function photosOf(c) {
 /** 给 AI 看的清单（每人最多 n 张，编号连着排）：line(id) 是这个人那一段；AI 回「#编号」用 pick 找回那张 */
 export async function photoBook(cs, n = 8) {
   const all = [], lines = new Map();
-  for (const c of cs.filter(Boolean)) { const L = (await photosOf(c)).slice(0, n); if (L.length) lines.set(c.id, L.map(p => `#${all.push({ ...p, cid: c.id })} ${p.what}`).join('；')); }
+  for (const c of cs.filter(Boolean)) { const L = (await photosOf(c)).slice(0, n); if (L.length) lines.set(c.id, L.map(p => `#${all.push({ ...p, cid: c.id })} ${flat(p.what)}`).join('；')); }
   return { line: id => lines.get(id) || '', pick: s => { const m = /^#\s*(\d+)/.exec(String(s || '').trim()); return m ? all[m[1] - 1] || null : null; } };
 }
 /** 用上的那张：画好的图在哪（相册里的去 kv 拿） */

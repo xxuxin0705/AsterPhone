@@ -53,7 +53,7 @@ function card(m, redraw) {
   const one = u => h('div.as-chat-moment__imgs.is-one', h('img', { src: u, alt: '', loading: 'lazy' }));
   const imgs = (m.images || []).length ? h('div.as-chat-moment__imgs' + (m.images.length === 1 ? '.is-one' : ''), m.images.map(src => h('img', { src, alt: '', loading: 'lazy' }))) : PK.get(m.pk) ? one(PK.get(m.pk)) : null;
   const desc = m.imageDesc && !imgs ? h('div.as-chat-imgdesc', icon('image', 16, 1.8), h('span', flat(m.imageDesc))) : null;
-  if (m.pk && !imgs) kvGet(m.pk).then(u => { if (u) { PK.set(m.pk, u); desc.replaceWith(one(u)); } }, () => {});
+  if (m.pk && !imgs) kvGet(m.pk).then(u => { if (u) { PK.set(m.pk, u); desc && desc.replaceWith(one(u)); } }, () => {});
   const ops = h('button.as-chat-moment__ops', { 'aria-label': '操作', onclick: e => { e.stopPropagation(); opbar(ops, m, redraw); } }, '··');
   const box = (m.likes.length || m.comments.length) ? h('div.as-chat-moment__box',
     m.likes.length ? h('div.as-chat-moment__likes', icon('heart', 14, 2), h('span', m.likes.map(who).join('，'))) : null,

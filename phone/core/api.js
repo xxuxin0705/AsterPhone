@@ -505,14 +505,15 @@ export const drawText = (zh, en) => en ? en + (/〔横〕/.test(zh) ? '〔横〕
 export const splitEn = t => { const w = /〔横〕/.test(t || '') ? '〔横〕' : '', s = flat(t).trim(), m = /^(.*?)\s*[|｜]\s*([^|｜\u3400-\u9fff]+)$/.exec(s); return m && m[1] && /[a-z]/i.test(m[2]) ? [m[1].trim() + w, m[2].trim()] : [s + w, '']; };
 const noOne = p => /\bno (humans?|people)\b/i.test(p);
 /** 照片里拍到了谁：描述里点了名的（手机里的人、你自己），再加上这张照片的主人——点了 TA 的名、写了自拍 / 合照 / 我们、写了和 TA 性别对得上的「少年」「她」，或者画面里有人却谁都没点名。
- *  英文标签写了 no humans（风景、吃的、东西）就谁都不算；只有中文的，看描述里有没有人 */
+ *  英文标签写了 no humans（风景、吃的、东西）就谁都不算；谁都没点名时，画面里看得出有人（1girl、自拍、背影、他…）才算主人，拍的是东西就不加外貌 */
 const namesOf = c => [c === state.me ? state.me.realName || userName() : c.name, c.remark, c.nick].filter(n => n && n.length > 1);
+const PERSON = /[他她]|自拍|合照|合影|背影|侧脸|少年|少女|男[人生孩]|女[人生孩]|牵手|的手(?![机表账帕套])|的脸/, PERSON_EN = /\b(?:\d\+?)?(?:girls?|boys?|m[ae]n|wom[ae]n|person|people|selfie|solo|couple|hands?)\b/i;
 function whoIn(owner, zh, en) {
   const said = flat(zh);
-  if (noOne(en) || !en && !/[人他她我]|自拍|合照|合影|手|脸|背影|侧脸/.test(said)) return [];
+  if (noOne(en)) return [];
   const named = [state.me, ...state.contacts].filter(c => c && c !== owner && namesOf(c).some(n => said.includes(n)));
   const pron = owner && { 男: /少年|男生|男人|男孩|[他]/, 女: /少女|女生|女人|女孩|[她]/ }[owner.gender];   // 没点名、只写了「少年」「她」这种：按主人的性别算 TA
-  const self = owner && (namesOf(owner).some(n => said.includes(n)) || /自拍|合照|合影|我们|我和|和我|selfie/i.test(said) || !named.length || pron && pron.test(said));
+  const self = owner && (namesOf(owner).some(n => said.includes(n)) || /自拍|合照|合影|我们|我和|和我|selfie/i.test(said) || pron && pron.test(said) || !named.length && (en ? PERSON_EN : PERSON).test(en || said));
   return [...self ? [owner] : [], ...named];
 }
 /** 画一张照片：zh 中文画面、en AI 写的英文（可以没有），owner 是谁的照片（谁发的、谁手机里的）。
