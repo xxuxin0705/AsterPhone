@@ -11,7 +11,7 @@ import * as time from '../../core/time.js';
 import { log } from '../../core/log.js';
 import { nameOf, personaOf, parenTr, takeTr, memoAdd, noteOf, historyText, sharedWith, fixInk, inkText, newInks, inkImages, sawInks, oneLineSvg, drawTip } from '../chat/engine.js';
 import { previewOf, callName } from '../chat/msgtypes.js';
-import { chatMsgs, memoryFor, daysOf, load as memLoad } from '../../core/memory.js';
+import { chatMsgs, daysOf, evOf, load as memLoad } from '../../core/memory.js';
 import { picKey } from '../../core/photos.js';
 
 export const S = () => state.apps.peek ||= { every: 0, count: 6, fill: false, fillMax: 3 };
@@ -102,9 +102,17 @@ const keepOld = (old, add) => { const fresh = new Set(add.map(noteKey)), now = t
 const had = L => { L = L.filter(r => r[0] !== '心声').slice(0, 40); if (!L.length) return '';
   return `\n（手机里已经有下面这些，都还在，不用再写。这次只写从那以后新记的（隔了几个小时就一两条，隔了几天三五条），长短照上面说的拉开；改了哪条就用原来的种类和标题，写改完的全文；心声照常写一条现在的）\n`
     + L.map(r => `${r[0]}《${takeTr(String(r[1] || ''))[0]}》${String((r[0] === '已删' ? r[3] : r[4]) || '').split('//')[0].slice(0, 30)}`).join('\n') + '\n'; };
-// 岁岁砂里记着的纪念日、生日：日历照这个写，别自己编一个日子
-const dayList = async c => { if (!state.apps.memory.on) return ''; const L = daysOf(c, await memLoad().catch(() => ({ days: [] })));
-  return L.length ? `\n（记得的日子，日历里照这个写：${L.map(x => `${+x.md.slice(0, 2)}月${+x.md.slice(3)}日 ${x.what}`).join('；')}）` : ''; };
+// 日历只写前后两周：去岁岁砂里找这两周的——这几天发生过的事、落在这两周里的纪念日 / 生日，让 AI 照着写，别和记忆对不上、别自己编日子
+const calList = async c => {
+  if (!state.apps.memory.on) return '';
+  const d = await memLoad().catch(() => null); if (!d) return '';
+  const st = time.isStory() ? time.story().date : new Date(), t0 = new Date(st.getFullYear(), st.getMonth(), st.getDate()), md = x => `${x.getMonth() + 1}月${x.getDate()}日`;
+  const near = x => Math.abs(x - t0) <= 14 * 864e5;
+  const days = daysOf(c, d).map(x => { const [m, dd] = x.md.split('-').map(Number); return [[-1, 0, 1].map(k => new Date(t0.getFullYear() + k, m - 1, dd)).find(near), x.what]; }).filter(x => x[0]);
+  const evs = evOf(c, d).filter(e => !e.off && e.at).map(e => [new Date(e.at.replace(/-/g, '/')), e]).filter(([x]) => near(x)).sort((a, b) => a[0] - b[0]).slice(-20);
+  const L = [...days.map(([x, w]) => `${md(x)} ${w}`), ...evs.map(([x, e]) => `${md(x)}${e.part ? ' ' + e.part : ''} ${e.title}`)];
+  return L.length ? `\n（岁岁砂里记着这两周的这些事，日历照这个写，别对不上，也别另编日子：${L.join('；')}）` : '';
+};
 const pairKey = (a, b) => 'peek:pair:' + [a, b].sort().join('|');
 const said = (m, who, me) => ({ who, me, t: shortTime(m.at), text: m.type === 'text' ? m.text : previewOf(m) });
 /** c 的手机里有什么：AI 写的各应用（apps）、和别的联系人的聊天（pairs：两个人共用一份，谁的手机里看都一样）、你手机里真有的聊天（real：和你的私聊、TA 在的群） */
@@ -200,11 +208,11 @@ export async function make(c, names, done) {
       const story = storyText(S().floors || 30) || '（暂无）', now = time.isStory() ? time.story() : null;
       const ch = chatForContact(c.id, false), history = ch ? historyText(await getMsgs(ch.id), c, 30) : '（还没有聊过）';   // 手机上和你刚聊的：TA 手机里的东西要跟得上   // 正文只发最近几楼（TA 的设置里选）：发得越多越慢，也越容易被接口的审核拦下
       old = names.includes('相册') ? await noEn(c) : [];
-      const days = names.includes('日历') ? await dayList(c) : '';
+      const days = names.includes('日历') ? await calList(c) : '';
       const pics = names.includes('备忘录') ? newInks(c) : [], images = await inkImages(pics);   // 共用的备忘录里新画的，TA 这次也一起看（和私聊里一样，看过就不再带）
       const raw = await generate({ conn: connOf(), system: '', app: '查手机', stop, images, resume: S().fill ? S().fillMax || 3 : 0,
         prompt: compose('peek', { char: c.name || nameOf(c), user: myName(), persona: personaOf(c) || '（没有写）', user_persona: myPersona() || '（没有写）',
-          world: [await worldText(story + '\n' + history, [c], 'peek').catch(() => ''), ...(await memoryFor([c], story + '\n' + history).catch(() => ['']))].filter(Boolean).join('\n\n'), story, history, people: [myName(), ...friends().filter(x => x.id !== c.id).map(x => x.name || nameOf(x))].map(n => '- ' + n).join('\n'),
+          world: await worldText(story + '\n' + history, [c], 'peek').catch(() => ''), story, history, people: [myName(), ...friends().filter(x => x.id !== c.id).map(x => x.name || nameOf(x))].map(n => '- ' + n).join('\n'),
           time: now ? `${now.date.toLocaleDateString('zh-CN')} ${now.hh}:${String(now.mm).padStart(2, '0')}` : new Date().toLocaleString('zh-CN'),
           count: S().count || 6, apps: names.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : n === '相册' ? askEn(old) : n === '日历' ? days : ''}`).join('\n'), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
       const got = parse(oneLineSvg(raw));
