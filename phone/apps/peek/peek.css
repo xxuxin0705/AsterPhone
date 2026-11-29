@@ -373,24 +373,22 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 .pk-moods { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; } .pk-moods span { padding: 5px 12px; border-radius: 14px; font-size: 14px; color: #b07a00; background: #fff4d6; }
 .is-dark .pk-moods span { color: #ffd479; background: rgba(255, 196, 0, .16); }
 /* 日历：天气、五天一排 */
-/* 日历（照 iPhone 的日视图）：顶上按钮、周条、日期、全天粘在上面，下面的时间轴滚 */
-.pk-cal__head { position: sticky; top: 0; z-index: 2; background: var(--pk-page); border-bottom: .5px solid var(--pk-line); padding-bottom: 8px; }
-.pk-cal__head .pk-top2 { position: static; } .pk-cal__tools { gap: 22px; cursor: default; }
-.pk-cal__weeks { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } .pk-cal__weeks::-webkit-scrollbar { display: none; }
-.pk-cal__weeks > div { flex: none; width: 100%; display: grid; grid-template-columns: repeat(7, 1fr); scroll-snap-align: start; padding: 0 6px; box-sizing: border-box; }
-.pk-cal__weeks button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0 4px; padding: 4px 0 10px; border: 0; border-radius: 12px; background: none; color: var(--pk-ink); font-family: inherit; cursor: pointer; }
-.pk-cal__weeks small { font-size: 12px; font-weight: 600; } .pk-cal__weeks b { font-size: 24px; font-weight: 500; line-height: 1.1; }
-.pk-cal__weeks button:is(:first-child, :last-child) { color: var(--pk-sub); } .pk-cal__weeks .is-today b { color: #ff3b30; }
-.pk-cal__weeks .has::after { content: ''; position: absolute; bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--pk-sub); }
-.pk-cal__weeks .is-on { background: var(--pk-ink); } .pk-cal__weeks .is-on :is(small, b) { color: var(--pk-page); } .pk-cal__weeks .is-on::after { background: var(--pk-page); }
-.pk-cal__day { display: block; margin-top: 12px; text-align: center; font-size: 18px; font-weight: 700; }
-.pk-cal__ev { box-sizing: border-box; padding: 5px 8px; border-radius: 8px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 18%, var(--pk-page)); color: color-mix(in srgb, var(--c) 55%, var(--pk-ink)); font-size: 14px; font-weight: 600; overflow: hidden; }
-.pk-cal__ev small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; opacity: .8; }
-.pk-cal__tl { position: relative; padding: 14px 0 110px; } .pk-cal__tl > div:not(.pk-cal__evs) { display: flex; align-items: flex-start; height: var(--hh); box-sizing: border-box; margin-left: 64px; border-top: .5px solid var(--pk-line); }
-.pk-cal__tl time { width: 50px; margin: -8px 0 0 -58px; text-align: right; font-size: 13px; color: var(--pk-sub); font-variant-numeric: tabular-nums; }
-.pk-cal__evs { position: absolute; inset: 14px 8px 0 66px; } .pk-cal__ev { position: absolute; min-height: calc(var(--hh) - 2px); border: 1px solid var(--pk-page); border-left: 3px solid var(--c); }
-.pk-cal__ev.is-all { top: 0; height: calc(var(--hh) * 24); padding: 0 8px; overflow: visible; } .pk-cal__ev.is-all > div { position: sticky; top: 212px; padding: 5px 0; }
-.pk-cal__now { position: absolute; left: -8px; right: 0; height: 0; border-top: 1.5px solid #ff3b30; } .pk-cal__now::before { content: ''; position: absolute; left: -4px; top: -5px; width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; }
+/* 日历：一整个月的圆（心情表情 / 有安排的小点），下面是选中那天 */
+.pk-top2.pk-cal__top { background: var(--pk-page); } .pk-top2 > b.pk-cal__ym { position: static; translate: none; opacity: 1; padding-left: 6px; font-size: 26px; font-weight: 700; } .pk-cal__tools { gap: 22px; cursor: default; }
+.pk-cal__week { display: grid; grid-template-columns: repeat(7, 1fr); padding: 6px 10px 4px; text-align: center; font-size: 12px; font-weight: 600; color: var(--pk-sub); }
+.pk-cal__months { flex: none; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; } .pk-cal__months::-webkit-scrollbar { display: none; }
+.pk-cal__months > div { flex: none; width: 100%; box-sizing: border-box; padding: 0 10px; display: grid; grid-template-columns: repeat(7, 1fr); grid-auto-rows: 58px; align-content: start; min-height: 348px; scroll-snap-align: start; }
+.pk-cal__months button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; color: var(--pk-ink); font-family: inherit; cursor: pointer; }
+.pk-cal__months button > span { position: relative; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--pk-fill); font-size: 22px; line-height: 1; transition: scale .15s; } .pk-cal__months button:active > span { scale: .9; }
+.pk-cal__months .has > span:empty::after, .pk-cal__months .has > span:not(:empty)::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--tint); }
+.pk-cal__months .has > span:not(:empty)::before { position: absolute; right: -1px; top: -1px; box-shadow: 0 0 0 2px var(--pk-page); }
+.pk-cal__months small { min-width: 20px; padding: 1px 0; border-radius: 9px; font-size: 12px; font-weight: 500; color: var(--pk-sub); font-variant-numeric: tabular-nums; }
+.pk-cal__months .is-today small { color: #ff3b30; font-weight: 700; } .pk-cal__months .is-on small { background: var(--pk-ink); color: var(--pk-page); } .pk-cal__months .is-on > span { box-shadow: 0 0 0 2px var(--pk-ink); }
+.pk-cal__day { flex: 1; margin-top: 6px; padding: 18px 18px 110px; border-radius: 26px 26px 0 0; background: var(--pk-card); } .is-raw .pk-cal__day h3 { margin: 0 0 12px; font-size: 19px; }
+.pk-cal__mood { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: 16px; background: var(--pk-fill); font-size: 15px; line-height: 1.45; } .pk-cal__mood > span { flex: none; font-size: 26px; line-height: 1; }
+.pk-cal__row { display: flex; gap: 12px; margin-bottom: 10px; } .pk-cal__row > time { flex: none; width: 44px; padding-top: 13px; font-size: 14px; color: var(--pk-sub); font-variant-numeric: tabular-nums; }
+.pk-cal__row > div { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 16px; background: var(--pk-fill); border-left: 3px solid var(--tint); } .pk-cal__row b { display: block; font-size: 16px; font-weight: 600; } .pk-cal__row small { display: block; margin-top: 3px; font-size: 13px; color: var(--pk-sub); }
+.pk-cal__row.is-past { opacity: .5; } .pk-cal__none { margin: 0; color: var(--pk-sub); font-size: 15px; }
 /* 钱包：藏余额、按分类的条 */
 .pk-wallet > div { display: flex; align-items: center; justify-content: space-between; } .pk-wallet button { border: 0; background: none; padding: 0; color: #fff; opacity: .85; cursor: pointer; line-height: 0; }
 .pk-spend { display: flex; gap: 2px; height: 12px; border-radius: 6px; overflow: hidden; } .pk-spend i { min-width: 3px; }
