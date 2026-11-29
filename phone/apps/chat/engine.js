@@ -548,7 +548,8 @@ export async function requestGroupReply(chat, opts = {}) {
       let parsed = parseLine(ln); if (tr) parsed.tr = tr;
       if (parsed.type === 'voice') parsed = voiceLimit(rc, parsed, ++nv);
       if (['accept', 'return', 'poke-them'].includes(parsed.type)) {
-        if (parsed.type === 'poke-them' && rc.poke) await addSystem(chat, `「${nameOf(p)}」拍了拍你${state.me.pokeSuffix || ''}`);
+        if (parsed.type === 'poke-them') { if (rc.poke) await addSystem(chat, `「${nameOf(p)}」拍了拍你${state.me.pokeSuffix || ''}`); }
+        else await settleMine(chat, msgs, p, parsed.type === 'accept');   // 群里谁收下 / 退还了我刚发的红包、转账
         continue;
       }
       if (shown) { emit('typing', chat.id, true); await sleep(Math.min(2200, 380 + String(parsed.text || '').length * 60)); }
@@ -699,7 +700,7 @@ function storyGroup(name, c) {
 async function settleMine(chat, msgs, c, accept) {
   const t = [...msgs].reverse().find(x => x.from === 'me' && (x.type === 'transfer' || x.type === 'packet') && x.status === 'pending');
   if (!t) return;
-  t.status = accept ? 'accepted' : 'returned';
+  t.status = accept ? 'accepted' : 'returned'; t.by = c?.id;   // 记下是谁收的：群里的红包，TA 手机的钱包要认这一笔是不是 TA 的
   if (!accept) ledger(t.amount, `${nameOf(c)} 退还了${t.type === 'packet' ? '红包' : '转账'}`);
   await addSystem(chat, `${nameOf(c)} ${accept ? '收下了' : '退还了'}你的${t.type === 'packet' ? '红包' : '转账'} ${money(t.amount)}`);
   emit('reload', chat.id);
