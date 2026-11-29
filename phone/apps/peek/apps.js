@@ -637,14 +637,14 @@ export const VIEWS = {
     h('div.pk-sum', '合计 ', h('strong', '¥' + R.reduce((a, r) => a + yuan(r[1]) * (parseInt(r[2]) || 1), 0).toFixed(2)))],
   饿了吗: R => R.map(([shop, what, price, t, note]) => h('div.pk-card', h('div.pk-card__head', h('b', shop), h('span', '已送达')), h('p', what), h('div.pk-card__foot', h('time', t), h('strong', '¥' + yuan(price))), note && h('q', '备注：' + note))),
   // 日历：上面一张天气，下面五天一排（能往前往后翻），点哪天看哪天的事
-  // 日历：上面一整个月（左右滑换月），每天一个圆——TA 那天的心情表情，没写心情但有安排的是个小点；下面列选中那天的心情和安排，过去的变浅
+  // 日历：上面一整个月（左右滑换月），每天一个圆——TA 那天的心情表情，没写心情就用那天第一件事配的表情（旧的没配表情的是个小点）；下面列选中那天的心情和安排，过去的变浅
   日历: (R, push, D) => {
     const st = time.isStory() ? time.story() : null, now = st ? new Date(st.date.getFullYear(), st.date.getMonth(), st.date.getDate(), st.hh, st.mm) : new Date();
     const kd = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`, day = s => { const m = /(?:(\d{4})[/.\-年])?(\d{1,2})[/.\-月](\d{1,2})/.exec(s || ''); return m && new Date(+m[1] || now.getFullYear(), m[2] - 1, +m[3]); };
     const mood = new Map(R.filter(r => r[0] === '心情' && day(r[1])).map(r => [kd(day(r[1])), r]));
     // 时间写成「09:00-11:30」：开始和结束；只写了一个钟点的就只有开始，过没过按结束（没有就按开始）算
-    const E = R.filter(r => !['天气', '心情'].includes(r[0])).map(([d, t, what, where]) => { const x = day(d), [a, b] = [...String(t || '').matchAll(/(\d{1,2})\s*[:：点]\s*(\d{1,2})?/g)].map(m => Math.min(23, +m[1]) * 60 + Math.min(59, +m[2] || 0));
-      return x && { k: kd(x), min: a ?? -1, end: b > a ? b : -1, what, where, past: +x + (b > a ? b : a ?? 1440) * 6e4 < now }; }).filter(Boolean).sort((a, b) => a.min - b.min);
+    const E = R.filter(r => !['天气', '心情'].includes(r[0])).map(([d, t, what, where, emo]) => { const x = day(d), [a, b] = [...String(t || '').matchAll(/(\d{1,2})\s*[:：点]\s*(\d{1,2})?/g)].map(m => Math.min(23, +m[1]) * 60 + Math.min(59, +m[2] || 0));
+      return x && { k: kd(x), min: a ?? -1, end: b > a ? b : -1, what, where, emo: String(emo || '').trim(), past: +x + (b > a ? b : a ?? 1440) * 6e4 < now }; }).filter(Boolean).sort((a, b) => a.min - b.min);
     // 月份：从最早有东西的那个月到最晚的后一个月（离现在一年以上的不算，免得一条写错年份的拉出几十页）
     const ym = d => d.getFullYear() * 12 + d.getMonth(), all = [now, ...R.map(r => day(r[r[0] === '心情' ? 1 : 0])).filter(d => d && Math.abs(d - now) < 366 * 864e5)].map(ym), m0 = Math.min(...all), months = Array.from({ length: Math.max(...all) - m0 + 2 }, (_, i) => m0 + i);
     let pick = kd(now);
@@ -652,7 +652,7 @@ export const VIEWS = {
     const title = h('b.pk-cal__ym'), box = h('div.pk-cal__day'), btns = new Map();
     const grid = h('div.pk-cal__months', months.map(n => { const y = Math.floor(n / 12), m = n % 12, lead = new Date(y, m, 1).getDay(), len = new Date(y, m + 1, 0).getDate();
       return h('div', Array.from({ length: lead }, () => h('i')), Array.from({ length: len }, (_, i) => { const d = new Date(y, m, i + 1), k = kd(d), mo = mood.get(k);
-        const b = h('button' + (k === kd(now) ? '.is-today' : '') + (E.some(e => e.k === k) ? '.has' : ''), { onclick: () => paint(d) }, h('span', mo ? mo[2] : ''), h('small', i + 1)); btns.set(k, b); return b; })); }));
+        const b = h('button' + (k === kd(now) ? '.is-today' : '') + (E.some(e => e.k === k) ? '.has' : ''), { onclick: () => paint(d) }, h('span', mo ? mo[2] : E.find(e => e.k === k && e.emo)?.emo || ''), h('small', i + 1)); btns.set(k, b); return b; })); }));
     const head = n => { title.textContent = `${Math.floor(n / 12)}年${n % 12 + 1}月`; };
     grid.addEventListener('scroll', () => head(months[Math.round(grid.scrollLeft / grid.clientWidth)] ?? m0), { passive: true });
     // 点一天只换勾选和下面那天的内容，月历不重画
