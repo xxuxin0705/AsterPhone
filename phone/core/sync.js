@@ -26,6 +26,7 @@ export function startSync() {
   onTavern('CHAT_CHANGED', async () => {
     // 换了聊天窗口：手机换成这个窗口的那份数据；开着的页面是上个窗口的，关掉回桌面
     if (await enterWindow(chatWindow())) { (await import('./nav.js')).closeAll(); commit('all'); }
+    readLatestTime();   // 剧情时间整部手机只有一份：换了窗口要从这个窗口的正文里重新对上，不然还停在上一个窗口的年月日
     setTimeout(hideAll, 300); refresh();
   });
   onTavern('GENERATION_STARTED', async (type, o, dry) => { applyTags(); if (!dry) await memInject(); });
