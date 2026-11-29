@@ -642,8 +642,9 @@ export const VIEWS = {
     const st = time.isStory() ? time.story() : null, now = st ? new Date(st.date.getFullYear(), st.date.getMonth(), st.date.getDate(), st.hh, st.mm) : new Date();
     const kd = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`, day = s => { const m = /(?:(\d{4})[/.\-年])?(\d{1,2})[/.\-月](\d{1,2})/.exec(s || ''); return m && new Date(+m[1] || now.getFullYear(), m[2] - 1, +m[3]); };
     const mood = new Map(R.filter(r => r[0] === '心情' && day(r[1])).map(r => [kd(day(r[1])), r]));
-    const E = R.filter(r => !['天气', '心情'].includes(r[0])).map(([d, t, what, where]) => { const x = day(d), hm = /(\d{1,2})\s*[:：点]\s*(\d{1,2})?/.exec(t || '');
-      return x && { k: kd(x), min: hm ? Math.min(23, +hm[1]) * 60 + Math.min(59, +hm[2] || 0) : -1, what, where, past: +x + (hm ? (+hm[1] * 60 + (+hm[2] || 0)) * 6e4 : 864e5) < now }; }).filter(Boolean).sort((a, b) => a.min - b.min);
+    // 时间写成「09:00-11:30」：开始和结束；只写了一个钟点的就只有开始，过没过按结束（没有就按开始）算
+    const E = R.filter(r => !['天气', '心情'].includes(r[0])).map(([d, t, what, where]) => { const x = day(d), [a, b] = [...String(t || '').matchAll(/(\d{1,2})\s*[:：点]\s*(\d{1,2})?/g)].map(m => Math.min(23, +m[1]) * 60 + Math.min(59, +m[2] || 0));
+      return x && { k: kd(x), min: a ?? -1, end: b > a ? b : -1, what, where, past: +x + (b > a ? b : a ?? 1440) * 6e4 < now }; }).filter(Boolean).sort((a, b) => a.min - b.min);
     // 月份：从最早有东西的那个月到最晚的后一个月（离现在一年以上的不算，免得一条写错年份的拉出几十页）
     const ym = d => d.getFullYear() * 12 + d.getMonth(), all = [now, ...R.map(r => day(r[r[0] === '心情' ? 1 : 0])).filter(d => d && Math.abs(d - now) < 366 * 864e5)].map(ym), m0 = Math.min(...all), months = Array.from({ length: Math.max(...all) - m0 + 2 }, (_, i) => m0 + i);
     let pick = kd(now);
@@ -658,7 +659,7 @@ export const VIEWS = {
     const paint = (d, jump) => { btns.get(pick)?.classList.remove('is-on'); pick = kd(d); btns.get(pick)?.classList.add('is-on');
       const mo = mood.get(pick), L = E.filter(e => e.k === pick);
       box.replaceChildren(h('h3', `${d.getMonth() + 1}月${d.getDate()}日 周${'日一二三四五六'[d.getDay()]}`), mo ? h('p.pk-cal__mood', h('span', mo[2]), mo[3]) : null,
-        ...(L.length ? L.map(e => h('div.pk-cal__row' + (e.past ? '.is-past' : ''), h('time', e.min < 0 ? '全天' : `${String(Math.floor(e.min / 60)).padStart(2, '0')}:${String(e.min % 60).padStart(2, '0')}`), h('div', h('b', e.what), e.where && h('small', e.where)))) : [h('p.pk-cal__none', '这天没有安排')]));
+        ...(L.length ? L.map(e => h('div.pk-cal__row' + (e.past ? '.is-past' : ''), h('time', e.min < 0 ? '全天' : [e.min, e.end].filter(v => v >= 0).map(v => `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`).map(t => h('span', t))), h('div', h('b', e.what), e.where && h('small', e.where)))) : [h('p.pk-cal__none', '这天没有安排')]));
       if (jump) { grid.scrollLeft = (ym(d) - m0) * grid.clientWidth; head(ym(d)); } };
     paint(now); head(ym(now)); requestAnimationFrame(() => paint(now, true));
     return [h('div.pk-top2.pk-cal__top', title, no(h('div.pk-glass.pk-cal__tools', icon('search', 22, 2.2), icon('plus', 22, 2.2)))),
