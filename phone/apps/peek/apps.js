@@ -674,7 +674,7 @@ export const VIEWS = {
     const old = R.find(r => r[0] === '余额'), tail = v => (String(v || '').match(/\d{4}/) || [''])[0];
     let cards = R.filter(r => r[0] === '卡').map(([, name, kind, ccy, bal, t4, face, mates]) => ({ name: name || '卡', kind: kind || '储蓄卡', ccy: (/[A-Z]{3}/.exec(String(ccy || '').toUpperCase()) || ['CNY'])[0], bal: String(bal || '0'), t4: tail(t4), face, mates: String(mates || '').split(/[、,，\s]+/).filter(Boolean) }));
     if (!cards.length) cards = [{ name: '余额', kind: '储蓄卡', ccy: 'CNY', bal: old ? old[1] : '0', t4: '', face: '', mates: [] }];
-    const T = R.filter(r => !['卡', '余额'].includes(r[0])).map(([t, what, v, cat, t4, who]) => ({ t: t || '', what: what || '', v: (/^\s*\+/.test(v) ? 1 : -1) * Math.abs(num(v)), cat: cat || '其他', t4: tail(t4), who: who || '' }));
+    const T = R.filter(r => !['卡', '余额'].includes(r[0])).map(([t, what, v, cat, t4, who, note]) => ({ t: t || '', what: what || '', note: note || '', v: (/^\s*\+/.test(v) || cat === '收入' ? 1 : -1) * Math.abs(num(v)), cat: cat || '其他', t4: tail(t4), who: who || '' }));
     const cardOf = x => cards.find(c => c.t4 && c.t4 === x.t4) || cards[0], when = s => { const m = /(\d{4})\D(\d{1,2})\D(\d{1,2})(?:\s+(\d{1,2}:\d{2}))?/.exec(s); return m ? `${+m[2]}月${+m[3]}日${m[4] ? ' ' + m[4] : ''}` : s; };
     const FACE = ['香槟金', '玫瑰金', '曜黑', '深海蓝', '翡翠绿', '极光紫', '钛灰'], COL = ['#ff9f0a', '#ff375f', '#30b0c7', '#5e5ce6', '#34c759', '#bf5af2', '#8e8e93'];
     let hide = false, pick = 0, side = '全部';
@@ -688,8 +688,8 @@ export const VIEWS = {
         h('div.pk-wl__foot', h('span', c.t4 ? '•••• ' + c.t4 : ''), h('span', c.ccy))); }));
     const fixed = money.length;   // 卡上的金额一直在；下面那块的每次重画时换掉
     const dots = h('div.pk-wl__dots', cards.map(() => h('i'))), seg = h('div.pk-wl__seg', ['全部', '支出', '收入'].map(k => h('button', { onclick: () => { side = k; paint(); } }, k))), box = h('div');
-    // 换卡、换筛选只重画下面这一块，卡不动
-    const paint = () => { const c = cards[pick], L = T.filter(x => cardOf(x) === c), out = L.filter(x => x.v < 0), total = -out.reduce((a, x) => a + x.v, 0);
+    // 换卡、换筛选只重画下面这一块，卡不动。不是共享卡却有「谁花的」：是 AI 把空着的那格省了，备注挤到了这一格
+    const paint = () => { const c = cards[pick], L = T.filter(x => cardOf(x) === c).map(x => x.note || c.kind === '共享' || !x.who ? x : { ...x, note: x.who }), out = L.filter(x => x.v < 0), total = -out.reduce((a, x) => a + x.v, 0);
       [...dots.children].forEach((d, i) => d.classList.toggle('is-on', i === pick)); [...seg.children].forEach(b => b.classList.toggle('is-on', b.textContent === side));
       const sum = (key, list) => [...list.reduce((m, x) => m.set(key(x), (m.get(key(x)) || 0) - x.v), new Map())].sort((a, b) => b[1] - a[1]);
       const pct = v => { const p = v / total * 100; return p < 1 ? '<1%' : Math.round(p) + '%'; }, cats = sum(x => x.cat, out), who = c.kind === '共享' ? sum(x => x.who || '没写', out) : [];
@@ -699,7 +699,7 @@ export const VIEWS = {
           h('div.pk-spend__list', cats.map(([k, v], i) => h('div', h('i', { style: { background: COL[i % COL.length] } }), h('span', k), h('small', pct(v)), cash(fmt(c.ccy, v), '.is-num')))))] : []),
         ...(who.length ? [h('div.pk-day', '谁花了多少'), h('div.pk-card', h('div.pk-spend__list', who.map(([k, v]) => h('div', h('span', k), h('small', pct(v)), cash(fmt(c.ccy, v), '.is-num')))))] : []),
         h('div.pk-day.pk-wl__head', '账单', seg),
-        list(L.filter(x => side === '全部' || (side === '收入') === (x.v > 0)).sort((a, b) => ts(b.t) - ts(a.t)).map(x => h('div.pk-row.pk-wl__row', h('div', h('b', x.what), h('span', [when(x.t), x.cat, c.kind === '共享' && x.who].filter(Boolean).join(' · '))),
+        list(L.filter(x => side === '全部' || (side === '收入') === (x.v > 0)).sort((a, b) => ts(b.t) - ts(a.t)).map(x => h(x.note ? 'button.pk-row.pk-wl__row' : 'div.pk-row.pk-wl__row', { onclick: x.note ? e => e.currentTarget.classList.toggle('is-open') : null }, h('div', h('b', x.what), h('span', [when(x.t), x.cat, c.kind === '共享' && x.who].filter(Boolean).join(' · ')), x.note ? h('p.pk-wl__note', x.note) : null),
           cash(fmt(c.ccy, x.v, true), x.v > 0 ? '.is-in' : '')))));
     };
     strip.addEventListener('scroll', () => { const i = Math.round(strip.scrollLeft / (strip.firstChild?.offsetWidth || 1)); if (i !== pick && cards[i]) { pick = i; paint(); } }, { passive: true });
