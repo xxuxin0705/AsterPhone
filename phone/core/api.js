@@ -507,12 +507,12 @@ const noOne = p => /\bno (humans?|people)\b/i.test(p);
 /** 照片里拍到了谁：描述里点了名的（手机里的人、你自己），再加上这张照片的主人——点了 TA 的名、写了自拍 / 合照 / 我们、写了和 TA 性别对得上的「少年」「她」，或者画面里有人却谁都没点名。
  *  英文标签写了 no humans（风景、吃的、东西）就谁都不算；谁都没点名时，画面里看得出有人（1girl、自拍、背影、他…）才算主人，拍的是东西就不加外貌 */
 const namesOf = c => [c === state.me ? state.me.realName || userName() : c.name, c.remark, c.nick].filter(n => n && n.length > 1);
-const PERSON = /[他她]|自拍|合照|合影|背影|侧脸|少年|少女|男[人生孩]|女[人生孩]|牵手|的手(?![机表账帕套])|的脸/, PERSON_EN = /\b(?:\d\+?)?(?:girls?|boys?|m[ae]n|wom[ae]n|person|people|selfie|solo|couple|hands?)\b/i;
+const PERSON = /(?<![吉其])他|她|自拍|合照|合影|背影|侧脸|少年|少女|男[人生孩]|女[人生孩]|牵手|的手(?![机表账帕套])|的脸/, PERSON_EN = /\b(?:\d\+?)?(?:girls?|boys?|m[ae]n|wom[ae]n|person|people|selfie|solo|couple|hands?)\b/i;
 function whoIn(owner, zh, en) {
   const said = flat(zh);
   if (noOne(en)) return [];
   const named = [state.me, ...state.contacts].filter(c => c && c !== owner && namesOf(c).some(n => said.includes(n)));
-  const pron = owner && { 男: /少年|男生|男人|男孩|[他]/, 女: /少女|女生|女人|女孩|[她]/ }[owner.gender];   // 没点名、只写了「少年」「她」这种：按主人的性别算 TA
+  const pron = owner && { 男: /少年|男生|男人|男孩|(?<![吉其])他/, 女: /少女|女生|女人|女孩|[她]/ }[owner.gender];   // 没点名、只写了「少年」「她」这种：按主人的性别算 TA
   const self = owner && (namesOf(owner).some(n => said.includes(n)) || /自拍|合照|合影|我们|我和|和我|selfie/i.test(said) || pron && pron.test(said) || !named.length && (en ? PERSON_EN : PERSON).test(en || said));
   return [...self ? [owner] : [], ...named];
 }
@@ -562,6 +562,7 @@ function imgPrompt(conn, prompt) {
 async function imageOnce(prompt, app, conn, stop, ref) {
   if (/〔横〕/.test(prompt) && !(ref && ref.image)) conn = { ...conn, img: { ...conn.img, size: sizeOf(conn).split('x').sort((a, b) => b - a).join('x') } };   // 图生图要和原图一样大，不转
   prompt = await toEn(flat(prompt), conn, app);
+  if (conn.img && conn.img.cast) conn = { ...conn, img: { ...conn.img, cast: await Promise.all(conn.img.cast.map(t => toEn(t, conn, app))) } };   // NAI 分人写的外貌也要英文
   const { full, neg } = imgPrompt(conn, prompt);
   const call = startCall({ app, what: '生图', src: conn.name, model: conn.model || '', req: full + (neg ? `\n\n【负面】\n${neg}` : '') });
   stop && stop.addEventListener('abort', () => abortCall(call.id), { once: true });

@@ -15,7 +15,7 @@ export async function photosOf(c) {
   // 论坛、日记用它们自己读好放在内存里的那份（整份帖子很大，别每次都从 kv 再读一遍）
   const [pk, fo, dy, ms, keys] = await Promise.all([get(kvGet('peek:' + c.id)), get(import('../apps/forum/engine.js').then(E => E.load())), get(import('./diary.js').then(D => D.load())), get(ch && getMsgs(ch.id)), get(kvKeys())]);
   const have = new Set(keys || []), gone = new Set(pk?.hide || []);
-  for (const r of pk?.apps?.相册?.rows || []) if (r[0] === '图库' && !gone.has('相册:' + flat(r[1])) && !gone.has('相册删:' + flat(r[1]))) { const k = picKey(c.id, r[1]); add(r[1], '', /[㐀-鿿]/.test(r[5] || '') ? '' : r[5], k); }
+  for (const r of pk?.apps?.相册?.rows || []) if (r[0] === '图库' && !gone.has('相册:' + flat(r[1])) && !gone.has('相册删:' + flat(r[1]))) { const k = picKey(c.id, r[1]); add(r[1], '', /[㐀-鿿]/.test(flat(r[5] || '')) ? '' : flat(r[5] || ''), k); }
   (ms || []).filter(m => m.type === 'image' && m.from === 'them').forEach(m => add(m.text, m.src, m.en, m.pk));
   state.moments.filter(m => m.author === c.id).forEach(m => add(m.imageDesc, (m.images || [])[0], '', m.pk));
   (fo?.posts || []).filter(p => p.by && p.by.k === 'c' && p.by.id === c.id).forEach(p => add(p.img, p.pic, p.imgEn, p.pk));

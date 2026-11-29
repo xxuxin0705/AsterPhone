@@ -229,7 +229,7 @@ export const VIEWS = {
   相册: (R, push, D, pop) => {
     const hid = D.hide ||= [], fav = D.fav ||= [], fx = D.fx ||= {}, key = p => '相册:' + p.what, hue = t => [...t].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 360;
     const no = el => Object.assign(el, { onclick: () => toast(`这是${D.name}的手机，不可以乱动哦 (>﹏<)`) });
-    const toP = r => ({ k: r[0], what: flat(r[1]), wide: /〔横〕/.test(r[1] || ''), t: r[2] || '', place: r[0] === '删除' ? '' : r[3] || '', why: r[0] === '删除' ? r[3] || '' : '', src: r[4] || '', en: r[0] === '图库' && !/[\u3400-\u9fff]/.test(r[5] || '') ? r[5] || '' : '' });
+    const toP = r => ({ k: r[0], what: flat(r[1]), wide: /〔横〕/.test(r[1] || ''), t: r[2] || '', place: r[0] === '删除' ? '' : r[3] || '', why: r[0] === '删除' ? r[3] || '' : '', src: r[4] || '', en: r[0] === '图库' && !/[\u3400-\u9fff]/.test(flat(r[5] || '')) ? flat(r[5] || '') : '' });
     const byT = (a, b) => ts(a.t) - ts(b.t);
     const lib = () => of(R, '图库').map(toP).filter(p => !hid.includes(key(p))).sort(byT);
     const binned = () => [...of(R, '删除').map(toP), ...[...of(R, '图库'), ...of(R, '隐藏')].map(toP).filter(p => hid.includes(key(p)))].filter(p => !hid.includes('相册删:' + p.what)).sort(byT);
@@ -277,14 +277,14 @@ export const VIEWS = {
       // 删除：照 iPhone 从垃圾桶那里冒出一小块说明 + 红字「删除照片」，点别处收起
       const ask = h('div.pk-ph__pop', { hidden: true }, h('p', bin ? '这张照片会被彻底删除，不能恢复。' : '这张照片会移到「最近删除」，30 天后彻底删除。'), h('button', { onclick: () => {
         ask.hidden = true; const p = L[i]; hid.push(bin ? '相册删:' + p.what : key(p)); saveRead(D);
-        if (bin) { kvDel(picKey(p)).catch(() => {}); PICS.delete(picKey(p)); }   // 最近删除里再删：画好的图也真删掉
+        if (bin && !state.moments.some(m => m.pk === picKey(p))) { kvDel(picKey(p)).catch(() => {}); PICS.delete(picKey(p)); }   // 最近删除里再删：画好的图也真删掉（动态里用着这张的留着，不然动态跟着没图）
         L.splice(i, 1); slides.splice(i, 1)[0].remove(); strip.children[i].remove(); again();
         if (!L.length) return pop(); i = Math.min(i, L.length - 1); pager.scrollLeft = i * pager.clientWidth; paint(); } }, '删除照片'));
       const trash = h('button.pk-glass.is-round', { 'aria-label': '删除', onclick: e => { e.stopPropagation(); ask.hidden = !ask.hidden; } }, icon('trash', 22, 2));
       // 画笔：还没画的点一下就画（转圈时再点一下取消）；画过的先问一句，免得手滑又花一次钱
       const more = h('button.pk-glass.is-round', { 'aria-label': '画出来', onclick: () => (more._ac || !PICS.has(picKey(L[i])) ? Promise.resolve(1) : actionSheet('', [{ value: 'draw', label: '重画一张' }])).then(v => v && busy(more, async s => {
         const p = L[i], [pr, ref, cn] = lookOf(contact(D.id), `${p.what}，手机随手拍的照片${p.wide ? '〔横〕' : ''}`, p.en, resolveConn('image', 'peek')), u = await generateImage(pr, '查手机', cn, s, ref);
-        if (!u) return; await kvSet(picKey(p), u); PICS.set(picKey(p), u); slides[i].firstChild._show(u); strip.children[i].firstChild._show(u); again(); toast('画好了');
+        if (!u) return; await kvSet(picKey(p), u); PICS.set(picKey(p), u); const j = L.indexOf(p); if (j >= 0) { slides[j].firstChild._show(u); strip.children[j].firstChild._show(u); } again(); toast('画好了');   // 画的时候可能划到别张、删了几张：按这张现在在哪贴
       }).catch(e => toast(e.message))) }, ink('brush', 22, 1.9));
       const wrap = h('div.pk-ph__view', { onclick: e => { if (!ask.contains(e.target)) ask.hidden = true; } }, pager, card);
       push('', () => [h('div.pk-top2.pk-ph__vtop', h('button.pk-glass.is-round', { 'aria-label': '返回', onclick: pop }, icon('back', 22, 2.4)), pill, more), wrap,
@@ -699,7 +699,7 @@ export const VIEWS = {
           h('div.pk-spend__list', cats.map(([k, v], i) => h('div', h('i', { style: { background: COL[i % COL.length] } }), h('span', k), h('small', pct(v)), cash(fmt(c.ccy, v), '.is-num')))))] : []),
         ...(who.length ? [h('div.pk-day', '谁花了多少'), h('div.pk-card', h('div.pk-spend__list', who.map(([k, v]) => h('div', h('span', k), h('small', pct(v)), cash(fmt(c.ccy, v), '.is-num')))))] : []),
         h('div.pk-day.pk-wl__head', '账单', seg),
-        list(L.filter(x => side === '全部' || (side === '收入') === (x.v > 0)).sort((a, b) => (b.t > a.t) - (b.t < a.t)).map(x => h('div.pk-row.pk-wl__row', h('div', h('b', x.what), h('span', [when(x.t), x.cat, c.kind === '共享' && x.who].filter(Boolean).join(' · '))),
+        list(L.filter(x => side === '全部' || (side === '收入') === (x.v > 0)).sort((a, b) => ts(b.t) - ts(a.t)).map(x => h('div.pk-row.pk-wl__row', h('div', h('b', x.what), h('span', [when(x.t), x.cat, c.kind === '共享' && x.who].filter(Boolean).join(' · '))),
           cash(fmt(c.ccy, x.v, true), x.v > 0 ? '.is-in' : '')))));
     };
     strip.addEventListener('scroll', () => { const i = Math.round(strip.scrollLeft / (strip.firstChild?.offsetWidth || 1)); if (i !== pick && cards[i]) { pick = i; paint(); } }, { passive: true });

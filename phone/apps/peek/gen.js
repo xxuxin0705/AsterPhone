@@ -82,10 +82,12 @@ export const DT = /(\d{4})[/.\-年](\d{1,2})[/.\-月](\d{1,2})日?(?:\s*(\d{1,2}
 async function keepPics(c, d, add) {
   const gone = new Set((d.hide || []).filter(k => k.startsWith('相册删:')).map(k => k.slice(4))), fresh = new Set(add.map(r => flat(r[1])));
   let all = [...add, ...(d.apps.相册?.rows || []).filter(r => r[0] !== '删除' && !fresh.has(flat(r[1])) && !gone.has(flat(r[1])))];
-  const keys = (await kvKeys().catch(() => [])).filter(k => String(k).startsWith(`peekpic:${c.id}:`)), have = new Set(keys);
+  all.forEach(r => { r[1] = perLine(parenTr(r[1])); });   // 和打开时（load）一样的写法，算出来的图的位置才对得上
+  const ks = await kvKeys().catch(() => null); if (!ks) return all;   // 读不到存了哪些图：这次不扔也不清，免得把画过的当成没画
+  const keys = ks.filter(k => String(k).startsWith(`peekpic:${c.id}:`)), have = new Set(keys);
   const over = all.filter(r => r[0] !== '删除').length - 100;
   if (over > 0) { const drop = new Set(all.filter(r => r[0] !== '删除' && !have.has(picKey(c.id, r[1]))).sort((a, b) => ts(a[2]) - ts(b[2])).slice(0, over)); all = all.filter(r => !drop.has(r)); }
-  const used = new Set(all.map(r => picKey(c.id, r[1])));
+  const used = new Set([...all.map(r => picKey(c.id, r[1])), ...state.moments.map(m => m.pk)]);   // 动态里用着的图不清
   await Promise.all(keys.filter(k => !used.has(k)).map(k => kvDel(k).catch(() => {})));
   return all;
 }
@@ -93,7 +95,7 @@ async function keepPics(c, d, add) {
 async function noEn(c) {
   if (!enKind(resolveConn('image', 'peek'))) return [];
   const have = new Set(await kvKeys().catch(() => []));
-  return (((await kvGet('peek:' + c.id).catch(() => null))?.apps?.相册?.rows) || []).filter(r => r[0] === '图库' && r[1] && (!r[5] || /[\u3400-\u9fff]/.test(r[5])) && !have.has(picKey(c.id, r[1]))).slice(0, 12).map(r => flat(r[1]));
+  return (((await kvGet('peek:' + c.id).catch(() => null))?.apps?.相册?.rows) || []).map(r => [r[0], perLine(parenTr(r[1] || '')), r[5]]).filter(r => r[0] === '图库' && r[1] && (!r[2] || /[\u3400-\u9fff]/.test(flat(r[2]))) && !have.has(picKey(c.id, r[1]))).slice(0, 12).map(r => flat(r[1]));
 }
 const askEn = L => L.length ? `\n（下面这几张是以前拍的，还没写英文。每张补一行：补｜编号｜英文（写法同上；横着拍的在英文最后加「〔横〕」）。它们不算这次新拍的，别再写成图库）\n${L.map((t, i) => `${i + 1} ${t}`).join('\n')}\n` : '';
 const keepOld = (old, add) => { const fresh = new Set(add.map(noteKey)), now = time.isStory() ? time.story().date : new Date();
@@ -135,7 +137,7 @@ export async function load(c) {
 }
 
 /** 记下 TA 手机里哪些信息看过、左滑删了、标成未读，相册里删了、点了喜欢的（只存这几项，别的照旧） */
-export async function saveRead(D) { const d = (await kvGet('peek:' + D.id).catch(() => null)) || { apps: {} }; Object.assign(d, { read: D.read, hide: D.hide, unread: D.unread, fav: D.fav }); await kvSet('peek:' + D.id, d).catch(() => {}); }
+export async function saveRead(D) { const d = (await kvGet('peek:' + D.id).catch(() => null)) || { apps: {} }; Object.assign(d, { read: D.read, hide: D.hide, unread: D.unread, fav: D.fav, fx: D.fx }); await kvSet('peek:' + D.id, d).catch(() => {}); }
 
 // 分了好几行（//）的一格，AI 有时只在最后附一整段翻译：行数对得上就拆成每行各带一个，备忘录、正文才能一行一行换
 const perLine = s => {
@@ -226,7 +228,8 @@ export async function make(c, names, done) {
     const moved = got.备忘录 ? await toOurs(c, got.备忘录) : 0;
     // 备忘录、相册、钱包的时间让 AI 只写「几天前 几点几分」，这里按剧情时间换成年月日 时:分（让它直接写日期，常写成别的年份）；算出来比现在还晚的算现在
     const st = time.isStory() ? time.story() : null, nowT = st ? new Date(st.date.getFullYear(), st.date.getMonth(), st.date.getDate(), st.hh, st.mm) : new Date(), p2 = v => String(v).padStart(2, '0');
-    const ago = v => { const m = /^(\d{1,3})\s*(?:天前)?\s*(?:(\d{1,2})[:：](\d{2}))?$/.exec(String(v || '').trim()); if (!m) return null;
+    const ago = v => { v = String(v || '').trim(); if (/^\d{1,2}[:：]\d{2}$/.test(v)) v = '0 ' + v;   // 只写了钟点的是今天（不然「14:20」会拆成 1 天前 4:20）
+      const m = /^(\d{1,3})\s*(?:天前)?\s*(?:(\d{1,2})[:：](\d{2}))?$/.exec(v); if (!m) return null;
       let t = new Date(nowT.getFullYear(), nowT.getMonth(), nowT.getDate() - m[1], m[2] ? +m[2] : 0, m[3] ? +m[3] : 0); if (t > nowT) t = nowT;
       return `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}` + (m[2] ? ` ${p2(t.getHours())}:${p2(t.getMinutes())}` : ''); };
     [...got.备忘录 || [], ...got.相册 || []].forEach(r => { const t = r[0] !== '心声' && ago(r[2]); if (t) r[2] = t; });
@@ -244,9 +247,11 @@ export async function make(c, names, done) {
       await Promise.all([...by].map(([x, L]) => kvSet(pairKey(c.id, x.id), L)));
     }
     if (got.相册) {   // 「补」的那几行：英文、横竖记到原来那张上
-      got.相册.filter(r => r[0] === '补').forEach(r => { const o = (d.apps.相册?.rows || []).find(x => x[0] === '图库' && flat(x[1]) === old[parseInt(r[1]) - 1]), en = flat(r[2]).trim();
+      got.相册.forEach(r => { if (r[0] === '图库' && /〔横〕/.test(r[5] || '')) { r[5] = flat(r[5]); if (!/〔横〕/.test(r[1])) r[1] += '〔横〕'; } });   // 横的记号写进了英文那格：挪回画面那格
+      got.相册.filter(r => r[0] === '补').forEach(r => { const o = (d.apps.相册?.rows || []).find(x => x[0] === '图库' && flat(perLine(parenTr(x[1]))) === old[parseInt(r[1]) - 1]), en = flat(r[2]).trim();
         if (!o || !en || /[\u3400-\u9fff]/.test(en)) return; o[5] = en; if (/〔横〕/.test(r[2]) && !/〔横〕/.test(o[1])) o[1] += '〔横〕'; });
-      got.相册 = await keepPics(c, d, got.相册.filter(r => r[0] !== '补'));
+      const add = got.相册.filter(r => r[0] !== '补');
+      got.相册 = add.length ? await keepPics(c, d, add) : d.apps.相册?.rows || [];   // 这次只补了英文、没拍新的：原来的（连最近删除）照旧
     }
     ok.forEach(n => { d.apps[n] = { at: Date.now(), rows: n === '备忘录' ? keepOld(d.apps[n]?.rows || [], got[n]) : got[n] }; });
     const l = /^zh/.test(speakIn(c)) ? guess(d.apps) : speakIn(c); if (d.lang !== l) { d.lang = l; delete d.mt; }   // 原文是什么语言；变了旧的机翻作废
