@@ -581,7 +581,9 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 .pk-wl__hd { display: flex; align-items: center; justify-content: space-between; margin: 0 4px 10px; font-size: 14px; color: var(--pk-sub); }
 .pk-wl__eye { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 17px; background: var(--pk-fill); color: var(--pk-ink); cursor: pointer; }
 .pk-wl__cards { display: flex; gap: 12px; margin: 0 -16px; padding: 4px 16px 10px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 16px; scrollbar-width: none; } .pk-wl__cards::-webkit-scrollbar { display: none; }
-.pk-wl__card { --a: #3a3a3c; --b: #0b0b0c; --ink: #fff; position: relative; flex: none; width: calc(100% - 28px); aspect-ratio: 1.586; box-sizing: border-box; padding: 16px 18px; border-radius: 18px; scroll-snap-align: start; overflow: clip;
+/* 吸附认外面这层，会动的是里面的卡：动画要是放在吸附的那层上，卡一缩，吸附位置跟着变，停下来还会一直抖 */
+.pk-wl__slot { flex: none; width: calc(100% - 28px); scroll-snap-align: start; }
+.pk-wl__card { --a: #3a3a3c; --b: #0b0b0c; --ink: #fff; position: relative; aspect-ratio: 1.586; box-sizing: border-box; padding: 16px 18px; border-radius: 18px; overflow: clip;
   display: flex; flex-direction: column; justify-content: space-between; color: var(--ink); background: linear-gradient(135deg, var(--a), var(--b)); box-shadow: 0 8px 22px rgb(0 0 0 / .18), inset 0 1px 0 rgb(255 255 255 / .25); }
 .pk-wl__card::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / .22) 45%, transparent 60%); pointer-events: none; }   /* 一道斜着的反光：金属卡的质感 */
 .pk-wl__card[data-f="0"] { --a: #f3e5c3; --b: #b8975a; --ink: #3b2f17; } .pk-wl__card[data-f="1"] { --a: #f6d3cb; --b: #c7867a; --ink: #4a2620; } .pk-wl__card[data-f="2"] { --a: #3a3a3c; --b: #0b0b0c; }
@@ -597,9 +599,10 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 .pk-wl__seg button { padding: 3px 10px; border: 0; border-radius: 7px; background: none; color: var(--pk-sub); font: inherit; font-size: 12px; cursor: pointer; } .pk-wl__seg button.is-on { background: var(--pk-card); color: var(--pk-ink); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
 .pk-wl__row > div { flex: 1; min-width: 0; } .pk-wl__row > div > b { display: block; white-space: normal; line-height: 1.35; overflow-wrap: anywhere; }
 .pk-wl__row > div > span { word-break: keep-all; overflow-wrap: anywhere; }   /* 时间 · 分类只在空格处换行，不把「交通」拆开 */
-.pk-wl__row .pk-wl__m { margin: 2px 0 1px; font-size: 17px; color: var(--pk-ink); font-weight: 600; font-variant-numeric: tabular-nums; } .pk-wl__row .pk-wl__m.is-in { color: #34c759; }
-.pk-wl__note { display: none; margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--pk-sub); } .pk-wl__row.is-open .pk-wl__note { display: block; } @media (prefers-reduced-motion: no-preference) { .pk-wl__row.is-open .pk-wl__note { animation: pk-wl-in .22s cubic-bezier(.23, 1, .32, 1); } }
-@keyframes pk-wl-in { from { opacity: 0; transform: translateY(-4px); } }
+.pk-wl__row .pk-wl__m { margin: 2px 0 1px; font-size: 17px; color: var(--pk-ink); font-weight: 600; font-variant-numeric: tabular-nums; } .pk-wl__row .pk-wl__m.is-in { color: #a8843f; } .is-dark .pk-wl__row .pk-wl__m.is-in { color: #dcc38f; }   /* 收入用香槟金 */
+.pk-wl__note { margin: 2px 0 0; font-size: 14px; line-height: 1.45; color: var(--pk-sub); }
+.pk-wl__box { margin: 0 -16px; overflow-x: clip; } .pk-wl__track { display: flex; align-items: flex-start; } .pk-wl__track.is-sliding { will-change: transform; }
+.pk-wl__pane { flex: none; width: 100%; box-sizing: border-box; padding: 0 16px; } .pk-wl__track:not(.is-sliding) > .pk-wl__pane:not(.is-on) { height: 0; overflow: hidden; visibility: hidden; }
 /* 滑卡时跟着手指走：旁边的卡斜一点、小一点、淡一点，正中那张摆正；反光也跟着滑过去。只靠浏览器自带的滚动动画，不支持的就不动 */
 @supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
   .pk-wl__card, .pk-wl__card::after { animation: pk-wl-flow linear both; animation-timeline: view(inline); } .pk-wl__card::after { animation-name: pk-wl-shine; }

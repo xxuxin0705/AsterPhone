@@ -677,38 +677,42 @@ export const VIEWS = {
     const T = R.filter(r => !['卡', '余额'].includes(r[0])).map(([t, what, v, cat, t4, who, note]) => ({ t: t || '', what: what || '', note: note || '', v: (/^\s*\+/.test(v) || cat === '收入' ? 1 : -1) * Math.abs(num(v)), cat: cat || '其他', t4: tail(t4), who: who || '' }));
     const cardOf = x => cards.find(c => c.t4 && c.t4 === x.t4) || cards[0], when = s => { const m = /(\d{4})\D(\d{1,2})\D(\d{1,2})(?:\s+(\d{1,2}:\d{2}))?/.exec(s); return m ? `${+m[2]}月${+m[3]}日${m[4] ? ' ' + m[4] : ''}` : s; };
     const FACE = ['香槟金', '玫瑰金', '曜黑', '深海蓝', '翡翠绿', '极光紫', '钛灰'], COL = ['#ff9f0a', '#ff375f', '#30b0c7', '#5e5ce6', '#34c759', '#bf5af2', '#8e8e93'];
-    let hide = false, pick = 0, side = '全部';
+    let hide = false;
     const money = [], cash = (txt, cls = '') => { const el = h('span.pk-wl__m' + cls, hide ? '****' : txt); el._t = txt; money.push(el); return el; };
     const eye = h('button.pk-wl__eye', { 'aria-label': '隐藏金额', onclick: () => { hide = !hide; eye.replaceChildren(icon(hide ? 'eyeOff' : 'eye', 20, 2)); money.forEach(el => { el.textContent = hide ? '****' : el._t; }); } }, icon('eye', 20, 2));
     const face = c => { const f = FACE.includes(c.face) ? c.face : c.kind === '信用卡' ? '曜黑' : c.kind === '共享' ? '玫瑰金' : FACE[[...c.name].reduce((a, x) => a + x.charCodeAt(0), 0) % FACE.length]; return FACE.indexOf(f); };
     const strip = h('div.pk-wl__cards', cards.map(c => { const [used, cap] = c.bal.split('/').map(num), credit = c.kind === '信用卡' && cap > 0;
-      return h('div.pk-wl__card', { dataset: { f: face(c) } }, h('div.pk-wl__top', h('b', c.name), h('small', c.kind)),
+      return h('div.pk-wl__slot', h('div.pk-wl__card', { dataset: { f: face(c) } }, h('div.pk-wl__top', h('b', c.name), h('small', c.kind)),
         credit ? h('div.pk-wl__bal', h('small', '已用'), cash(fmt(c.ccy, used)), h('i.pk-wl__bar', h('i', { style: { width: Math.min(100, used / cap * 100) + '%' } })), h('small', '额度 ', cash(fmt(c.ccy, cap))))
           : h('div.pk-wl__bal', h('small', c.kind === '共享' && c.mates.length ? '和 ' + c.mates.join('、') + ' 共用' : '余额'), cash(fmt(c.ccy, num(c.bal)))),
-        h('div.pk-wl__foot', h('span', c.t4 ? '•••• ' + c.t4 : ''), h('span', c.ccy))); }));
-    const fixed = money.length;   // 卡上的金额一直在；下面那块的每次重画时换掉
-    const at = () => Math.round(strip.scrollLeft / (strip.firstChild?.offsetWidth || 1));
-    const dots = h('div.pk-wl__dots', cards.map(() => h('i'))), seg = h('div.pk-wl__seg', ['全部', '支出', '收入'].map(k => h('button', { onclick: () => { side = k; if (cards[at()]) pick = at(); paint(); } }, k))), box = h('div');
-    // 换卡、换筛选只重画下面这一块，卡不动。不是共享卡却有「谁花的」：是 AI 把空着的那格省了，备注挤到了这一格
-    const paint = () => { const c = cards[pick], L = T.filter(x => cardOf(x) === c).map(x => x.note || c.kind === '共享' || !x.who ? x : { ...x, note: x.who }), out = L.filter(x => x.v < 0), total = -out.reduce((a, x) => a + x.v, 0);
-      [...dots.children].forEach((d, i) => d.classList.toggle('is-on', i === pick)); [...seg.children].forEach(b => b.classList.toggle('is-on', b.textContent === side));
+        h('div.pk-wl__foot', h('span', c.t4 ? '•••• ' + c.t4 : ''), h('span', c.ccy)))); }));
+    // 每张卡下面那块各画一份并排放着，滑卡时跟着一起左右挪；停稳后别的几份收起高度，页面不会多出一截空白
+    const dots = h('div.pk-wl__dots', cards.map(() => h('i'))), panes = cards.map(() => h('div.pk-wl__pane')), track = h('div.pk-wl__track', panes), sides = cards.map(() => '全部');
+    // 不是共享卡却有「谁花的」：是 AI 把空着的那格省了，附言挤到了这一格
+    const fill = n => { const c = cards[n], side = sides[n], L = T.filter(x => cardOf(x) === c).map(x => x.note || c.kind === '共享' || !x.who ? x : { ...x, note: x.who }), out = L.filter(x => x.v < 0), total = -out.reduce((a, x) => a + x.v, 0);
       const sum = (key, list) => [...list.reduce((m, x) => m.set(key(x), (m.get(key(x)) || 0) - x.v), new Map())].sort((a, b) => b[1] - a[1]);
       const pct = v => { const p = v / total * 100; return p < 1 ? '<1%' : Math.round(p) + '%'; }, cats = sum(x => x.cat, out), who = c.kind === '共享' ? sum(x => x.who || '没写', out) : [];
-      money.splice(fixed);
-      box.replaceChildren(...(total ? [h('div.pk-day', '这段时间花了 ', cash(fmt(c.ccy, total))),
+      panes[n].replaceChildren(...(total ? [h('div.pk-day', '这段时间花了 ', cash(fmt(c.ccy, total))),
         h('div.pk-card', h('div.pk-spend', cats.map(([, v], i) => h('i', { style: { flex: v, background: COL[i % COL.length] } }))),
           h('div.pk-spend__list', cats.map(([k, v], i) => h('div', h('i', { style: { background: COL[i % COL.length] } }), h('span', k), h('small', pct(v)), cash(fmt(c.ccy, v), '.is-num')))))] : []),
         ...(who.length ? [h('div.pk-day', '谁花了多少'), h('div.pk-card', h('div.pk-spend__list', who.map(([k, v]) => h('div', h('span', k), h('small', pct(v)), cash(fmt(c.ccy, v), '.is-num')))))] : []),
-        h('div.pk-day.pk-wl__head', '账单', seg),
-        list(L.filter(x => side === '全部' || (side === '收入') === (x.v > 0)).sort((a, b) => ts(b.t) - ts(a.t)).map(x => h(x.note ? 'button.pk-row.pk-wl__row' : 'div.pk-row.pk-wl__row', { onclick: x.note ? e => e.currentTarget.classList.toggle('is-open') : null }, h('div', h('b', x.what), cash(fmt(c.ccy, x.v, true), x.v > 0 ? '.is-in' : ''),
+        h('div.pk-day.pk-wl__head', '账单', h('div.pk-wl__seg', ['全部', '支出', '收入'].map(s => h('button' + (s === side ? '.is-on' : ''), { onclick: () => { sides[n] = s; fill(n); } }, s)))),
+        list(L.filter(x => side === '全部' || (side === '收入') === (x.v > 0)).sort((a, b) => ts(b.t) - ts(a.t)).map(x => h('div.pk-row.pk-wl__row', h('div', h('b', x.what), cash(fmt(c.ccy, x.v, true), x.v > 0 ? '.is-in' : ''),
           h('span', [when(x.t), x.cat, c.kind === '共享' && x.who].filter(Boolean).join(' · ')), x.note ? h('p.pk-wl__note', x.note) : null)))));
     };
-    // 滑的时候只挪小圆点，停稳了才换下面那块（滑到一半就换，下面会跟着跳）；换上时从淡一点浮上来，不会有空的一帧
-    let still;
-    strip.addEventListener('scroll', () => { const i = at(); if (!cards[i]) return;
-      [...dots.children].forEach((d, k) => d.classList.toggle('is-on', k === i)); clearTimeout(still);
-      still = setTimeout(() => { if (i === pick) return; pick = i; paint(); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) box.animate([{ opacity: .35, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.23, 1, .32, 1)' }); }, 140); }, { passive: true });
-    paint();
-    return [h('div.pk-wl__hd', h('span', cards.length + ' 张卡'), eye), strip, cards.length > 1 ? dots : null, box];
+    const on = i => { [...dots.children].forEach((d, k) => d.classList.toggle('is-on', k === i)); panes.forEach((x, k) => x.classList.toggle('is-on', k === i)); };
+    // 滑到第几张（带小数）。最后一张贴着右边停，停不到「张数 × 卡距」那么远，最后一段按实际能滑的距离算
+    const pos = () => { const step = (strip.firstChild?.offsetWidth || 1) + 12, a = (cards.length - 2) * step, x = strip.scrollLeft;
+      return x <= a ? x / step : cards.length - 2 + (x - a) / Math.max(1, strip.scrollWidth - strip.clientWidth - a); };
+    // 手指还按着（停在半路）不算停稳
+    let still, held = false;
+    const settle = () => { if (held) return; track.style.transform = `translateX(${-Math.round(pos()) * 100}%)`; track.classList.remove('is-sliding'); };
+    const later = () => { clearTimeout(still); still = setTimeout(settle, 140); };
+    strip.addEventListener('scroll', () => { const p = Math.min(cards.length - 1, Math.max(0, pos()));
+      track.classList.add('is-sliding'); track.style.transform = `translateX(${-p * 100}%)`; on(Math.round(p)); later(); }, { passive: true });
+    strip.addEventListener('touchstart', () => { held = true; }, { passive: true });
+    for (const t of ['touchend', 'touchcancel']) strip.addEventListener(t, () => { held = false; later(); }, { passive: true });
+    cards.forEach((_, k) => fill(k)); on(0);
+    return [h('div.pk-wl__hd', h('span', cards.length + ' 张卡'), eye), strip, cards.length > 1 ? dots : null, h('div.pk-wl__box', track)];
   },
 };
