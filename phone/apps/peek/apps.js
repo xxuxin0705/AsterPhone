@@ -166,7 +166,7 @@ const taInk = key => { const im = Object.assign(inkImg(key), { onclick: e => pla
 export const ava = (name, url) => h('i.pk-ava', url ? { style: { backgroundImage: `url("${url}")` } } : null);
 const ABC = ['', 'ABC', 'DEF', 'GHI', 'JKL', 'MNO', 'PQRS', 'TUV', 'WXYZ', '', '+', ''];
 /** 整页自己画的应用（不要公共的标题栏） */
-export const RAW = ['短信', '消息', '电话', '搜索', '相册', '备忘录'];
+export const RAW = ['短信', '消息', '电话', '搜索', '相册', '备忘录', '日历'];
 const of = (R, k) => R.filter(r => r[0] === k);
 // 一排分段按钮：点了只换下面那一块
 function tabs(names, show) {
@@ -637,20 +637,36 @@ export const VIEWS = {
     h('div.pk-sum', '合计 ', h('strong', '¥' + R.reduce((a, r) => a + yuan(r[1]) * (parseInt(r[2]) || 1), 0).toFixed(2)))],
   饿了吗: R => R.map(([shop, what, price, t, note]) => h('div.pk-card', h('div.pk-card__head', h('b', shop), h('span', '已送达')), h('p', what), h('div.pk-card__foot', h('time', t), h('strong', '¥' + yuan(price))), note && h('q', '备注：' + note))),
   // 日历：上面一张天气，下面五天一排（能往前往后翻），点哪天看哪天的事
-  日历: R => {
-    const w = R.find(r => r[0] === '天气'), L = R.filter(r => r !== w), now = time.isStory() ? time.story().date : new Date();
-    const key = s => { const m = /(?:(\d{4})[/.\-年])?(\d{1,2})[/.\-月](\d{1,2})/.exec(s || ''); return m ? `${+m[2]}-${+m[3]}` : s; }, kd = d => `${d.getMonth() + 1}-${d.getDate()}`;
-    let start = 0, pick = kd(now);
-    const strip = h('div.pk-days'), box = list();
-    const paint = () => {
-      strip.replaceChildren(h('button', { 'aria-label': '前五天', onclick: () => { start -= 5; paint(); } }, icon('back', 16, 2.4)), ...[0, 1, 2, 3, 4].map(i => { const d = new Date(now); d.setDate(d.getDate() + start + i); const k = kd(d);
-        return h('button.pk-days__d' + (k === pick ? '.is-on' : '') + (L.some(r => key(r[0]) === k) ? '.has' : ''), { onclick: () => { pick = k; paint(); } }, h('small', '日一二三四五六'[d.getDay()]), h('b', d.getDate())); }),
-        h('button', { 'aria-label': '后五天', onclick: () => { start += 5; paint(); } }, icon('chevron', 16, 2.4)));
-      const day = L.filter(r => key(r[0]) === pick);
-      box.replaceChildren(...(day.length ? day.map(([, t, what, where]) => h('div.pk-row.is-plan', h('time', t || '全天'), h('div', h('b', what), where && h('span', where)))) : [h('div.pk-row', h('span', '这天没有安排'))]));
-    };
-    paint();
-    return [w ? h('div.pk-weather', h('div', h('b', `${parseInt(w[2]) || 0}°`), h('span', w[1])), h('small', `最高 ${parseInt(w[3]) || 0}° · 最低 ${parseInt(w[4]) || 0}°`)) : null, strip, box];
+  // 日历：照 iPhone 的「日」视图。一周七天一页、左右滑着翻；选中那天的安排按钟点排在时间轴上，没写几点的放「全天」
+  日历: (R, push, D) => {
+    const st = time.isStory() ? time.story() : null, now = st ? new Date(st.date.getFullYear(), st.date.getMonth(), st.date.getDate(), st.hh, st.mm) : new Date();
+    const kd = d => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`, HH = 56, COL = ['#ff3b30', '#ff9500', '#34c759', '#007aff', '#af52de'];
+    const E = R.filter(r => r[0] !== '天气').map(([d, t, what, where]) => { const m = /(?:(\d{4})[/.\-年])?(\d{1,2})[/.\-月](\d{1,2})/.exec(d || ''), hm = /(\d{1,2})\s*[:：点]\s*(\d{1,2})?/.exec(t || '');
+      return m && { k: kd(new Date(+m[1] || now.getFullYear(), m[2] - 1, +m[3])), t: +new Date(+m[1] || now.getFullYear(), m[2] - 1, +m[3]), min: hm ? Math.min(23, +hm[1]) * 60 + Math.min(59, +hm[2] || 0) : -1, what, where }; }).filter(Boolean).sort((a, b) => a.min - b.min);
+    // 从最早的安排前两周，到最晚的安排后四周，凑成整周（离现在半年以上的不算，免得一条写错年份的把周条拉成几百页）
+    const all = [+now, ...E.map(e => e.t).filter(t => Math.abs(t - now) < 200 * 864e5)], d0 = new Date(Math.min(...all) - 14 * 864e5), end = Math.max(...all) + 28 * 864e5, weeks = [];
+    d0.setHours(0, 0, 0, 0); d0.setDate(d0.getDate() - d0.getDay());
+    for (const d = d0; d <= end || d.getDay(); d.setDate(d.getDate() + 1)) (d.getDay() ? weeks[weeks.length - 1] : weeks[weeks.push([]) - 1]).push(new Date(d));
+    let pick = kd(now);
+    const no = el => Object.assign(el, { onclick: () => toast(`这是${D.name}的手机，不可以乱动哦 (>﹏<)`) });
+    const month = h('span'), head = h('b.pk-cal__day'), allDay = h('div.pk-cal__all'), evs = h('div.pk-cal__evs');
+    const btns = new Map(), strip = h('div.pk-cal__weeks', weeks.map(w => h('div', w.map(d => { const b = h('button' + (kd(d) === kd(now) ? '.is-today' : '') + (E.some(e => e.k === kd(d)) ? '.has' : ''), { onclick: () => paint(d) }, h('small', '日一二三四五六'[d.getDay()]), h('b', d.getDate())); btns.set(kd(d), b); return b; }))));
+    const tl = h('div.pk-cal__tl', { style: { '--hh': HH + 'px' } }, Array.from({ length: 24 }, (_, i) => h('div', h('time', i ? `${String(i).padStart(2, '0')}:00` : ''))), evs);
+    // 点一天只换勾选、标题和那天的安排；周条不重画
+    const paint = (d, jump) => { btns.get(pick)?.classList.remove('is-on'); pick = kd(d); btns.get(pick)?.classList.add('is-on');
+      month.textContent = `${d.getMonth() + 1}月`; head.textContent = `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 – 周${'日一二三四五六'[d.getDay()]}`;
+      const day = E.filter(e => e.k === pick), timed = day.filter(e => e.min >= 0), hue = e => COL[[...e.what].reduce((a, ch) => a + ch.charCodeAt(0), 0) % COL.length];
+      allDay.replaceChildren(...day.filter(e => e.min < 0).map(e => h('div', { style: { '--c': hue(e) } }, e.what, e.where && h('small', e.where)))); allDay.hidden = !allDay.childElementCount;
+      // 挨得近（一小时内）的几件事并排，不叠在一起
+      const row = timed.map((e, i) => timed.filter((x, j) => j < i && e.min - x.min < 60).length), wide = timed.map((e, i) => 1 + Math.max(...timed.map((x, j) => Math.abs(x.min - e.min) < 60 ? row[j] : 0)));
+      evs.replaceChildren(...timed.map((e, i) => h('div.pk-cal__ev', { style: { '--c': hue(e), top: e.min / 60 * HH + 'px', left: `${row[i] / wide[i] * 100}%`, width: `${100 / wide[i]}%` } }, h('b', e.what), e.where && h('small', e.where))),
+        pick === kd(now) ? h('i.pk-cal__now', { style: { top: (now.getHours() * 60 + now.getMinutes()) / 60 * HH + 'px' } }) : null);
+      const b = tl.closest('.pk-app__body'); if (!b) return;
+      b.scrollTop = Math.max(0, (timed[0] ? timed[0].min : pick === kd(now) ? now.getHours() * 60 : 480) / 60 * HH - 24);
+      if (jump) strip.scrollLeft = weeks.findIndex(w => w.some(x => kd(x) === pick)) * strip.clientWidth; };
+    paint(now); requestAnimationFrame(() => paint(now, true));
+    return [h('div.pk-cal__head', h('div.pk-top2', no(h('button.pk-glass', month)), no(h('div.pk-glass.pk-cal__tools', ink('lines', 22, 2.2), icon('search', 22, 2.2), icon('plus', 22, 2.2)))), strip, head, allDay), tl,
+      h('div.pk-float', h('button.pk-glass', { onclick: () => paint(now, true) }, '今天'))];
   },
   // 钱包：余额点眼睛能藏起来；花掉的按分类画一条彩色的条，下面是每类多少钱，再下面是交易
   钱包: R => {
