@@ -384,6 +384,7 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 .pk-cal__months .has > span:not(:empty)::before { position: absolute; right: -1px; top: -1px; box-shadow: 0 0 0 2px var(--pk-page); }
 .pk-cal__months small { min-width: 20px; padding: 1px 0; border-radius: 9px; font-size: 12px; font-weight: 500; color: var(--pk-sub); font-variant-numeric: tabular-nums; }
 .pk-cal__months .is-today small { color: #ff3b30; font-weight: 700; } .pk-cal__months .is-on small { background: var(--pk-ink); color: var(--pk-page); } .pk-cal__months .is-on > span { box-shadow: 0 0 0 2px var(--pk-ink); }
+.pk-cal__months .is-today.is-on small { background: #ff3b30; color: #fff; } .pk-cal__months .is-today.is-on > span { box-shadow: 0 0 0 2px #ff3b30; }   /* 选中的是今天：照 iPhone 用红的，和别的日子分开 */
 .pk-cal__day { flex: 1; margin-top: 6px; padding: 18px 18px 110px; border-radius: 26px 26px 0 0; background: var(--pk-card); } .is-raw .pk-cal__day h3 { margin: 0 0 12px; font-size: 19px; }
 .pk-cal__mood { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: 16px; background: var(--pk-fill); font-size: 15px; line-height: 1.45; } .pk-cal__mood > span { flex: none; font-size: 26px; line-height: 1; }
 .pk-cal__row { display: flex; gap: 12px; margin-bottom: 10px; } .pk-cal__row > time { flex: none; width: 82px; padding-top: 14px; font-size: 13px; color: var(--pk-sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
