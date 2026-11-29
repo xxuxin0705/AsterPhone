@@ -687,7 +687,8 @@ export const VIEWS = {
           : h('div.pk-wl__bal', h('small', c.kind === '共享' && c.mates.length ? '和 ' + c.mates.join('、') + ' 共用' : '余额'), cash(fmt(c.ccy, num(c.bal)))),
         h('div.pk-wl__foot', h('span', c.t4 ? '•••• ' + c.t4 : ''), h('span', c.ccy))); }));
     const fixed = money.length;   // 卡上的金额一直在；下面那块的每次重画时换掉
-    const dots = h('div.pk-wl__dots', cards.map(() => h('i'))), seg = h('div.pk-wl__seg', ['全部', '支出', '收入'].map(k => h('button', { onclick: () => { side = k; paint(); } }, k))), box = h('div');
+    const at = () => Math.round(strip.scrollLeft / (strip.firstChild?.offsetWidth || 1));
+    const dots = h('div.pk-wl__dots', cards.map(() => h('i'))), seg = h('div.pk-wl__seg', ['全部', '支出', '收入'].map(k => h('button', { onclick: () => { side = k; if (cards[at()]) pick = at(); paint(); } }, k))), box = h('div');
     // 换卡、换筛选只重画下面这一块，卡不动。不是共享卡却有「谁花的」：是 AI 把空着的那格省了，备注挤到了这一格
     const paint = () => { const c = cards[pick], L = T.filter(x => cardOf(x) === c).map(x => x.note || c.kind === '共享' || !x.who ? x : { ...x, note: x.who }), out = L.filter(x => x.v < 0), total = -out.reduce((a, x) => a + x.v, 0);
       [...dots.children].forEach((d, i) => d.classList.toggle('is-on', i === pick)); [...seg.children].forEach(b => b.classList.toggle('is-on', b.textContent === side));
@@ -699,10 +700,14 @@ export const VIEWS = {
           h('div.pk-spend__list', cats.map(([k, v], i) => h('div', h('i', { style: { background: COL[i % COL.length] } }), h('span', k), h('small', pct(v)), cash(fmt(c.ccy, v), '.is-num')))))] : []),
         ...(who.length ? [h('div.pk-day', '谁花了多少'), h('div.pk-card', h('div.pk-spend__list', who.map(([k, v]) => h('div', h('span', k), h('small', pct(v)), cash(fmt(c.ccy, v), '.is-num')))))] : []),
         h('div.pk-day.pk-wl__head', '账单', seg),
-        list(L.filter(x => side === '全部' || (side === '收入') === (x.v > 0)).sort((a, b) => ts(b.t) - ts(a.t)).map(x => h(x.note ? 'button.pk-row.pk-wl__row' : 'div.pk-row.pk-wl__row', { onclick: x.note ? e => e.currentTarget.classList.toggle('is-open') : null }, h('div', h('b', x.what), h('span', [when(x.t), x.cat, c.kind === '共享' && x.who].filter(Boolean).join(' · ')), x.note ? h('p.pk-wl__note', x.note) : null),
-          cash(fmt(c.ccy, x.v, true), x.v > 0 ? '.is-in' : '')))));
+        list(L.filter(x => side === '全部' || (side === '收入') === (x.v > 0)).sort((a, b) => ts(b.t) - ts(a.t)).map(x => h(x.note ? 'button.pk-row.pk-wl__row' : 'div.pk-row.pk-wl__row', { onclick: x.note ? e => e.currentTarget.classList.toggle('is-open') : null }, h('div', h('b', x.what), cash(fmt(c.ccy, x.v, true), x.v > 0 ? '.is-in' : ''),
+          h('span', [when(x.t), x.cat, c.kind === '共享' && x.who].filter(Boolean).join(' · ')), x.note ? h('p.pk-wl__note', x.note) : null)))));
     };
-    strip.addEventListener('scroll', () => { const i = Math.round(strip.scrollLeft / (strip.firstChild?.offsetWidth || 1)); if (i !== pick && cards[i]) { pick = i; paint(); } }, { passive: true });
+    // 滑的时候只挪小圆点，停稳了才换下面那块（滑到一半就换，下面会跟着跳）；换上时从淡一点浮上来，不会有空的一帧
+    let still;
+    strip.addEventListener('scroll', () => { const i = at(); if (!cards[i]) return;
+      [...dots.children].forEach((d, k) => d.classList.toggle('is-on', k === i)); clearTimeout(still);
+      still = setTimeout(() => { if (i === pick) return; pick = i; paint(); if (!matchMedia('(prefers-reduced-motion: reduce)').matches) box.animate([{ opacity: .35, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.23, 1, .32, 1)' }); }, 140); }, { passive: true });
     paint();
     return [h('div.pk-wl__hd', h('span', cards.length + ' 张卡'), eye), strip, cards.length > 1 ? dots : null, box];
   },

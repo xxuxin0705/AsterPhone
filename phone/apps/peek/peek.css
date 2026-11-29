@@ -595,8 +595,9 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 .pk-spend__list .pk-wl__m.is-num { flex: none; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; } .pk-spend__list small { flex: none; width: 40px; text-align: right; }
 .pk-wl__head { display: flex; align-items: center; justify-content: space-between; } .pk-wl__seg { display: flex; padding: 2px; border-radius: 9px; background: var(--pk-fill); }
 .pk-wl__seg button { padding: 3px 10px; border: 0; border-radius: 7px; background: none; color: var(--pk-sub); font: inherit; font-size: 12px; cursor: pointer; } .pk-wl__seg button.is-on { background: var(--pk-card); color: var(--pk-ink); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
-.pk-wl__row { align-items: flex-start; } .pk-wl__row > div { flex: 1; min-width: 0; } .pk-wl__row > div > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.35; overflow-wrap: anywhere; } .pk-wl__row span { display: block; margin-top: 3px; }
-.pk-wl__row > .pk-wl__m { flex: none; margin: 1px 0 0 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; } .pk-wl__row > .pk-wl__m.is-in { color: #34c759; }
+.pk-wl__row > div { flex: 1; min-width: 0; } .pk-wl__row > div > b { display: block; white-space: normal; line-height: 1.35; overflow-wrap: anywhere; }
+.pk-wl__row > div > span { word-break: keep-all; overflow-wrap: anywhere; }   /* 时间 · 分类只在空格处换行，不把「交通」拆开 */
+.pk-wl__row .pk-wl__m { margin: 2px 0 1px; font-size: 17px; color: var(--pk-ink); font-weight: 600; font-variant-numeric: tabular-nums; } .pk-wl__row .pk-wl__m.is-in { color: #34c759; }
 .pk-wl__note { display: none; margin: 4px 0 0; font-size: 14px; line-height: 1.45; color: var(--pk-sub); } .pk-wl__row.is-open .pk-wl__note { display: block; } @media (prefers-reduced-motion: no-preference) { .pk-wl__row.is-open .pk-wl__note { animation: pk-wl-in .22s cubic-bezier(.23, 1, .32, 1); } }
 @keyframes pk-wl-in { from { opacity: 0; transform: translateY(-4px); } }
 /* 滑卡时跟着手指走：旁边的卡斜一点、小一点、淡一点，正中那张摆正；反光也跟着滑过去。只靠浏览器自带的滚动动画，不支持的就不动 */
