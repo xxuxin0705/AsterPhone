@@ -384,13 +384,12 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 .pk-cal__weeks .has::after { content: ''; position: absolute; bottom: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--pk-sub); }
 .pk-cal__weeks .is-on { background: var(--pk-ink); } .pk-cal__weeks .is-on :is(small, b) { color: var(--pk-page); } .pk-cal__weeks .is-on::after { background: var(--pk-page); }
 .pk-cal__day { display: block; margin-top: 12px; text-align: center; font-size: 18px; font-weight: 700; }
-.pk-cal__all { position: relative; display: flex; flex-direction: column; gap: 4px; margin: 10px 8px 0 64px; } .pk-cal__all[hidden] { display: none; }
-.pk-cal__all::before { content: '全天'; position: absolute; left: -40px; top: 6px; font-size: 13px; color: var(--pk-sub); }
-.pk-cal__all > div, .pk-cal__ev { box-sizing: border-box; padding: 5px 8px; border-radius: 8px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 18%, var(--pk-page)); color: color-mix(in srgb, var(--c) 55%, var(--pk-ink)); font-size: 14px; font-weight: 600; overflow: hidden; }
-:is(.pk-cal__all > div, .pk-cal__ev) small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; opacity: .8; }
+.pk-cal__ev { box-sizing: border-box; padding: 5px 8px; border-radius: 8px; border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 18%, var(--pk-page)); color: color-mix(in srgb, var(--c) 55%, var(--pk-ink)); font-size: 14px; font-weight: 600; overflow: hidden; }
+.pk-cal__ev small { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; opacity: .8; }
 .pk-cal__tl { position: relative; padding: 14px 0 110px; } .pk-cal__tl > div:not(.pk-cal__evs) { display: flex; align-items: flex-start; height: var(--hh); box-sizing: border-box; margin-left: 64px; border-top: .5px solid var(--pk-line); }
 .pk-cal__tl time { width: 50px; margin: -8px 0 0 -58px; text-align: right; font-size: 13px; color: var(--pk-sub); font-variant-numeric: tabular-nums; }
 .pk-cal__evs { position: absolute; inset: 14px 8px 0 66px; } .pk-cal__ev { position: absolute; min-height: calc(var(--hh) - 2px); border: 1px solid var(--pk-page); border-left: 3px solid var(--c); }
+.pk-cal__ev.is-all { top: 0; height: calc(var(--hh) * 24); padding: 0 8px; overflow: visible; } .pk-cal__ev.is-all > div { position: sticky; top: 212px; padding: 5px 0; }
 .pk-cal__now { position: absolute; left: -8px; right: 0; height: 0; border-top: 1.5px solid #ff3b30; } .pk-cal__now::before { content: ''; position: absolute; left: -4px; top: -5px; width: 9px; height: 9px; border-radius: 50%; background: #ff3b30; }
 /* 钱包：藏余额、按分类的条 */
 .pk-wallet > div { display: flex; align-items: center; justify-content: space-between; } .pk-wallet button { border: 0; background: none; padding: 0; color: #fff; opacity: .85; cursor: pointer; line-height: 0; }
