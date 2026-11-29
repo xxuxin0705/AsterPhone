@@ -13,7 +13,7 @@ const yuan = v => (parseFloat(String(v).replace(/[^\d.+-]/g, '')) || 0).toFixed(
 const list = kids => h('div.pk-list', kids);
 const face = (name, url) => h('i.pk-face', url ? { style: { backgroundImage: `url("${url}")` } } : name.slice(0, 1));
 // 这几个图标公共那套里没有（听筒、钟、九宫格、三条线、小云朵）：自己描的线条，借 icon() 的壳换一条路径
-const G = { call: 'M7.2 5.2C5.5 10 14 18.5 18.8 16.8', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5V12l3 2', lines: 'M4 7h16M7 12h10M10 17h4',
+const G = { brush: 'M20.5 3.5a2 2 0 0 0-2.8 0L9.5 11.7l2.8 2.8 8.2-8.2a2 2 0 0 0 0-2.8zM8.3 13.2c-1.9 0-3.3 1.5-3.3 3.3 0 1.4-1 2-2 2.3 1 1.2 2.6 1.7 4 1.7 2.3 0 4.1-1.8 4.1-4 0-.4-.1-.8-.2-1.2', call: 'M7.2 5.2C5.5 10 14 18.5 18.8 16.8', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5V12l3 2', lines: 'M4 7h16M7 12h10M10 17h4',
   pad: 'M6 5h.01M12 5h.01M18 5h.01M6 11h.01M12 11h.01M18 11h.01M6 17h.01M12 17h.01M18 17h.01',
   cloud: 'M7.5 15.5h9a3.5 3.5 0 0 0 .4-7A5 5 0 0 0 7.4 8a3.75 3.75 0 0 0 .1 7.5zM6 19.2h.01M3.8 21.4h.01',
   // 备忘录里的：文件夹、分享、三个点、清单、回形针、圈里一支笔
@@ -281,10 +281,11 @@ export const VIEWS = {
         L.splice(i, 1); slides.splice(i, 1)[0].remove(); strip.children[i].remove(); again();
         if (!L.length) return pop(); i = Math.min(i, L.length - 1); pager.scrollLeft = i * pager.clientWidth; paint(); } }, '删除照片'));
       const trash = h('button.pk-glass.is-round', { 'aria-label': '删除', onclick: e => { e.stopPropagation(); ask.hidden = !ask.hidden; } }, icon('trash', 22, 2));
-      const more = h('button.pk-glass.is-round', { 'aria-label': '更多', onclick: () => actionSheet('', [{ value: 'draw', label: '画出来' }]).then(v => v && busy(more, async s => {
+      // 画笔：还没画的点一下就画（转圈时再点一下取消）；画过的先问一句，免得手滑又花一次钱
+      const more = h('button.pk-glass.is-round', { 'aria-label': '画出来', onclick: () => (more._ac || !PICS.has(picKey(L[i])) ? Promise.resolve(1) : actionSheet('', [{ value: 'draw', label: '重画一张' }])).then(v => v && busy(more, async s => {
         const p = L[i], [pr, ref, cn] = lookOf(contact(D.id), `${p.what}，手机随手拍的照片${p.wide ? '〔横〕' : ''}`, p.en, resolveConn('image', 'peek')), u = await generateImage(pr, '查手机', cn, s, ref);
         if (!u) return; await kvSet(picKey(p), u); PICS.set(picKey(p), u); slides[i].firstChild._show(u); strip.children[i].firstChild._show(u); again(); toast('画好了');
-      }).catch(e => toast(e.message))) }, ink('more', 22, 2.8));
+      }).catch(e => toast(e.message))) }, ink('brush', 22, 1.9));
       const wrap = h('div.pk-ph__view', { onclick: e => { if (!ask.contains(e.target)) ask.hidden = true; } }, pager, card);
       push('', () => [h('div.pk-top2.pk-ph__vtop', h('button.pk-glass.is-round', { 'aria-label': '返回', onclick: pop }, icon('back', 22, 2.4)), pill, more), wrap,
         h('div.pk-ph__foot', strip, h('div.pk-ph__bar', no(h('button.pk-glass.is-round', { 'aria-label': '分享' }, ink('share', 22, 1.9))), h('div.pk-glass.pk-ph__mid', heart, tip, adj), trash), ask)], 'is-raw.pk-ph-full');
