@@ -30,7 +30,7 @@ export const FORMS = {
   电话: '对方｜呼入 / 呼出 / 未接（三选一）｜时间｜归属地（省 市，存了名字的熟人可以空着；用聊天软件打的写「语音通话」或「视频通话」）\n＃留言｜对方｜时间｜留言多长（分:秒）｜※留言里说的话（语音留言 0～3 条，没有就不写）\n＃联系人｜真名｜{{char}} 手机里存的备注｜这是谁（几个字）\n（通话记录里熟人（朋友、同事、家人）多一些，不要写和 {{user}} 的通话和留言；通话记录之外，再写 6～10 行联系人；通话记录、留言、短信里的「对方」都写真名，手机上会显示成备注。备注照 {{char}} 现在跟这个人的关系和熟悉程度存：熟人就是平时怎么叫就怎么存（名字、昵称、爱称），不熟的存全名或「姓 + 身份」；不要写成背地里给人起的外号，也不要停在刚认识时的印象）',
   购物车: '※商品｜价格（只写数字）｜数量｜店铺｜※为什么想买（{{char}} 心里的一句话）',
   饿了吗: '店名｜※点了什么｜花了多少（只写数字）｜时间｜※给商家的备注',
-  日历: '哪天（今天、明天、昨天，或者「3天后」「2天前」这样写；纪念日、生日这些知道是几月几号的，照记得的写几月几日，不写年）｜几点到几点（照真的那样写到分钟，比如 09:40-11:15，别全是整点；一整天的事空着）｜※什么事｜地点\n＃心情｜哪天（只写今天和过去的日子，写法同上）｜一个 emoji 表情｜※那天心里的一句话（可以带颜文字）\n（前几天做过的、接下来一两周打算做的都写；离今天近的几天每天写两三件，按 TA 平常一天怎么过来排，再远的只写要紧的；最近一两周每天一行心情）',
+  日历: '哪天（今天、明天、昨天、「3天后」「2天前」，或者几月几日，不写年）｜几点到几点（照真的那样写到分钟，比如 09:40-11:15，别全是整点；一整天的事空着）｜※什么事｜地点\n＃心情｜哪天（只写今天和过去的日子，写法同上）｜一个 emoji 表情｜※那天心里的一句话（可以带颜文字）\n（写上个月、这个月、下个月：离今天前后几天的每天写两三件，按 TA 平常一天怎么过来排，这几天每天一行心情；上个月和这个月更早的日子，照下面岁岁砂记着的事写，有事才写；下个月只写定好的安排，比如约好的、要考的、要去的）',
   钱包: '＃余额｜数字（只写这一行）\n时间｜※和谁 / 干什么｜金额（花掉的前面写 -，收到的写 +）｜分类（餐饮、购物、交通、娱乐、人情、其他 里选一个）',
   消息: `和谁聊（人名；群聊写「群：群名」）｜时间｜这句谁说的｜※内容
 ＃备注｜{{user}}｜{{char}} 给 {{user}} 存的备注名（只写这一行）
@@ -102,16 +102,17 @@ const keepOld = (old, add) => { const fresh = new Set(add.map(noteKey)), now = t
 const had = L => { L = L.filter(r => r[0] !== '心声').slice(0, 40); if (!L.length) return '';
   return `\n（手机里已经有下面这些，都还在，不用再写。这次只写从那以后新记的（隔了几个小时就一两条，隔了几天三五条），长短照上面说的拉开；改了哪条就用原来的种类和标题，写改完的全文；心声照常写一条现在的）\n`
     + L.map(r => `${r[0]}《${takeTr(String(r[1] || ''))[0]}》${String((r[0] === '已删' ? r[3] : r[4]) || '').split('//')[0].slice(0, 30)}`).join('\n') + '\n'; };
-// 日历只写前后两周：去岁岁砂里找这两周的——这几天发生过的事、落在这两周里的纪念日 / 生日，让 AI 照着写，别和记忆对不上、别自己编日子
+// 日历写上个月、这个月、下个月：去岁岁砂里找上个月初到今天发生过的事（挑要紧的 30 件）、落在这三个月里的纪念日 / 生日，让 AI 照着写，别和记忆对不上、别自己编日子
 const calList = async c => {
   if (!state.apps.memory.on) return '';
   const d = await memLoad().catch(() => null); if (!d) return '';
-  const st = time.isStory() ? time.story().date : new Date(), t0 = new Date(st.getFullYear(), st.getMonth(), st.getDate()), md = x => `${x.getMonth() + 1}月${x.getDate()}日`;
-  const near = x => Math.abs(x - t0) <= 14 * 864e5;
-  const days = daysOf(c, d).map(x => { const [m, dd] = x.md.split('-').map(Number); return [[-1, 0, 1].map(k => new Date(t0.getFullYear() + k, m - 1, dd)).find(near), x.what]; }).filter(x => x[0]);
-  const evs = evOf(c, d).filter(e => !e.off && e.at).map(e => [new Date(e.at.replace(/-/g, '/')), e]).filter(([x]) => near(x)).sort((a, b) => a[0] - b[0]).slice(-20);
+  const st = time.isStory() ? time.story().date : new Date(), t0 = new Date(st.getFullYear(), st.getMonth(), st.getDate()), from = new Date(t0.getFullYear(), t0.getMonth() - 1, 1), to = new Date(t0.getFullYear(), t0.getMonth() + 2, 0);
+  const md = x => `${x.getMonth() + 1}月${x.getDate()}日`, inside = x => x >= from && x <= to;
+  const days = daysOf(c, d).map(x => { const [m, dd] = x.md.split('-').map(Number); return [[-1, 0, 1].map(k => new Date(t0.getFullYear() + k, m - 1, dd)).find(inside), x.what]; }).filter(x => x[0]);
+  const evs = evOf(c, d).filter(e => !e.off && e.at).map(e => [new Date(e.at.replace(/-/g, '/')), e]).filter(([x]) => x >= from && x <= t0)
+    .sort((a, b) => b[1].imp - a[1].imp || b[0] - a[0]).slice(0, 30).sort((a, b) => a[0] - b[0]);
   const L = [...days.map(([x, w]) => `${md(x)} ${w}`), ...evs.map(([x, e]) => `${md(x)}${e.part ? ' ' + e.part : ''} ${e.title}`)];
-  return L.length ? `\n（岁岁砂里记着这两周的这些事，日历照这个写，别对不上，也别另编日子：${L.join('；')}）` : '';
+  return L.length ? `\n（岁岁砂里记着这几个月的这些事，日历照这个写，别对不上，也别另编日子：${L.join('；')}）` : '';
 };
 const pairKey = (a, b) => 'peek:pair:' + [a, b].sort().join('|');
 const said = (m, who, me) => ({ who, me, t: shortTime(m.at), text: m.type === 'text' ? m.text : previewOf(m) });
@@ -228,9 +229,11 @@ export async function make(c, names, done) {
     [...got.备忘录 || [], ...got.相册 || []].forEach(r => { const m = /^(\d{1,3})\s*(?:天前)?\s*(?:(\d{1,2})[:：](\d{2}))?$/.exec(String(r[2] || '').trim()); if (r[0] === '心声' || !m) return;
       let t = new Date(nowT.getFullYear(), nowT.getMonth(), nowT.getDate() - m[1], m[2] ? +m[2] : 0, m[3] ? +m[3] : 0); if (t > nowT) t = nowT;
       r[2] = `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}` + (m[2] ? ` ${p2(t.getHours())}:${p2(t.getMinutes())}` : ''); });
-    // 日历也一样，只让它写「3天后」「昨天」，将来的不用掐到现在
-    (got.日历 || []).forEach(r => { const at = r[0] === '心情' ? 1 : 0, w = String(r[at] || '').trim(), m = /^(\d{1,3})\s*天\s*(之?[前后])$/.exec(w), k = { 今天: 0, 明天: 1, 后天: 2, 大后天: 3, 昨天: -1, 前天: -2 }[w]; if (!m && k == null) return;
-      const t = new Date(nowT.getFullYear(), nowT.getMonth(), nowT.getDate() + (k ?? (/前/.test(m[2]) ? -m[1] : +m[1]))); r[at] = `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}`; });
+    // 日历也一样：「3天后」「昨天」按剧情时间换；只写了几月几日（不写年）的，挑离现在最近的那一年（年底写下个月的一月不会算成今年一月），将来的不用掐到现在
+    (got.日历 || []).forEach(r => { const at = r[0] === '心情' ? 1 : 0, w = String(r[at] || '').trim(), m = /^(\d{1,3})\s*天\s*(之?[前后])$/.exec(w), k = { 今天: 0, 明天: 1, 后天: 2, 大后天: 3, 昨天: -1, 前天: -2 }[w], md = /^(\d{1,2})月(\d{1,2})[日号]?$/.exec(w);
+      const t = md ? [-1, 0, 1].map(y => new Date(nowT.getFullYear() + y, md[1] - 1, +md[2])).sort((a, b) => Math.abs(a - nowT) - Math.abs(b - nowT))[0]
+        : m || k != null ? new Date(nowT.getFullYear(), nowT.getMonth(), nowT.getDate() + (k ?? (/前/.test(m[2]) ? -m[1] : +m[1]))) : null;
+      if (t) r[at] = `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}`; });
     const d = (await kvGet('peek:' + c.id).catch(() => null)) || { apps: {} }, ok = names.filter(n => got[n] && got[n].length);
     // 和手机里别的联系人的私聊另存一份两个人共用的，剩下的（群、不认识的人、备注、草稿）留在 TA 自己这份里
     if (got.消息) {
