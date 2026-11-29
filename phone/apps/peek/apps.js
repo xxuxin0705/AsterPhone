@@ -659,7 +659,7 @@ export const VIEWS = {
     const paint = (d, jump) => { btns.get(pick)?.classList.remove('is-on'); pick = kd(d); btns.get(pick)?.classList.add('is-on');
       const mo = mood.get(pick), L = E.filter(e => e.k === pick);
       box.replaceChildren(h('h3', `${d.getMonth() + 1}月${d.getDate()}日 周${'日一二三四五六'[d.getDay()]}`), mo ? h('p.pk-cal__mood', h('span', mo[2]), mo[3]) : null,
-        ...(L.length ? L.map(e => h('div.pk-cal__row' + (e.past ? '.is-past' : ''), h('time', e.min < 0 ? '全天' : [e.min, e.end].filter(v => v >= 0).map(v => `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`).map(t => h('span', t))), h('div', h('b', e.what), e.where && h('small', e.where)))) : [h('p.pk-cal__none', '这天没有安排')]));
+        ...(L.length ? L.map(e => h('div.pk-cal__row' + (e.past ? '.is-past' : ''), h('time', e.min < 0 ? '全天' : [e.min, e.end].filter(v => v >= 0).map(v => `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`).join('-')), h('div', h('b', e.what), e.where && h('small', e.where)))) : [h('p.pk-cal__none', '这天没有安排')]));
       if (jump) { grid.scrollLeft = (ym(d) - m0) * grid.clientWidth; head(ym(d)); } };
     paint(now); head(ym(now)); requestAnimationFrame(() => paint(now, true));
     return [h('div.pk-top2.pk-cal__top', title, no(h('div.pk-glass.pk-cal__tools', icon('search', 22, 2.2), icon('plus', 22, 2.2)))),

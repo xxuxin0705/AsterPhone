@@ -11,7 +11,7 @@ import * as time from '../../core/time.js';
 import { log } from '../../core/log.js';
 import { nameOf, personaOf, parenTr, takeTr, memoAdd, noteOf, historyText, sharedWith, fixInk, inkText, newInks, inkImages, sawInks, oneLineSvg, drawTip } from '../chat/engine.js';
 import { previewOf, callName } from '../chat/msgtypes.js';
-import { chatMsgs } from '../../core/memory.js';
+import { chatMsgs, memoryFor, daysOf, load as memLoad } from '../../core/memory.js';
 import { picKey } from '../../core/photos.js';
 
 export const S = () => state.apps.peek ||= { every: 0, count: 6, fill: false, fillMax: 3 };
@@ -30,7 +30,7 @@ export const FORMS = {
   电话: '对方｜呼入 / 呼出 / 未接（三选一）｜时间｜归属地（省 市，存了名字的熟人可以空着；用聊天软件打的写「语音通话」或「视频通话」）\n＃留言｜对方｜时间｜留言多长（分:秒）｜※留言里说的话（语音留言 0～3 条，没有就不写）\n＃联系人｜真名｜{{char}} 手机里存的备注｜这是谁（几个字）\n（通话记录里熟人（朋友、同事、家人）多一些，不要写和 {{user}} 的通话和留言；通话记录之外，再写 6～10 行联系人；通话记录、留言、短信里的「对方」都写真名，手机上会显示成备注。备注照 {{char}} 现在跟这个人的关系和熟悉程度存：熟人就是平时怎么叫就怎么存（名字、昵称、爱称），不熟的存全名或「姓 + 身份」；不要写成背地里给人起的外号，也不要停在刚认识时的印象）',
   购物车: '※商品｜价格（只写数字）｜数量｜店铺｜※为什么想买（{{char}} 心里的一句话）',
   饿了吗: '店名｜※点了什么｜花了多少（只写数字）｜时间｜※给商家的备注',
-  日历: '哪天（今天、明天、昨天，或者「3天后」「2天前」这样写，不写几月几日）｜几点到几点（写成 09:00-11:30；一整天的事空着）｜※什么事｜地点\n＃心情｜哪天（只写今天和过去的日子，写法同上）｜一个 emoji 表情｜※那天心里的一句话（可以带颜文字）\n（前几天做过的、接下来一两周打算做的都写；离今天近的几天每天写两三件，按 TA 平常一天怎么过来排，再远的只写要紧的；最近一两周每天一行心情）',
+  日历: '哪天（今天、明天、昨天，或者「3天后」「2天前」这样写；纪念日、生日这些知道是几月几号的，照记得的写几月几日，不写年）｜几点到几点（照真的那样写到分钟，比如 09:40-11:15，别全是整点；一整天的事空着）｜※什么事｜地点\n＃心情｜哪天（只写今天和过去的日子，写法同上）｜一个 emoji 表情｜※那天心里的一句话（可以带颜文字）\n（前几天做过的、接下来一两周打算做的都写；离今天近的几天每天写两三件，按 TA 平常一天怎么过来排，再远的只写要紧的；最近一两周每天一行心情）',
   钱包: '＃余额｜数字（只写这一行）\n时间｜※和谁 / 干什么｜金额（花掉的前面写 -，收到的写 +）｜分类（餐饮、购物、交通、娱乐、人情、其他 里选一个）',
   消息: `和谁聊（人名；群聊写「群：群名」）｜时间｜这句谁说的｜※内容
 ＃备注｜{{user}}｜{{char}} 给 {{user}} 存的备注名（只写这一行）
@@ -102,6 +102,9 @@ const keepOld = (old, add) => { const fresh = new Set(add.map(noteKey)), now = t
 const had = L => { L = L.filter(r => r[0] !== '心声').slice(0, 40); if (!L.length) return '';
   return `\n（手机里已经有下面这些，都还在，不用再写。这次只写从那以后新记的（隔了几个小时就一两条，隔了几天三五条），长短照上面说的拉开；改了哪条就用原来的种类和标题，写改完的全文；心声照常写一条现在的）\n`
     + L.map(r => `${r[0]}《${takeTr(String(r[1] || ''))[0]}》${String((r[0] === '已删' ? r[3] : r[4]) || '').split('//')[0].slice(0, 30)}`).join('\n') + '\n'; };
+// 岁岁砂里记着的纪念日、生日：日历照这个写，别自己编一个日子
+const dayList = async c => { if (!state.apps.memory.on) return ''; const L = daysOf(c, await memLoad().catch(() => ({ days: [] })));
+  return L.length ? `\n（记得的日子，日历里照这个写：${L.map(x => `${+x.md.slice(0, 2)}月${+x.md.slice(3)}日 ${x.what}`).join('；')}）` : ''; };
 const pairKey = (a, b) => 'peek:pair:' + [a, b].sort().join('|');
 const said = (m, who, me) => ({ who, me, t: shortTime(m.at), text: m.type === 'text' ? m.text : previewOf(m) });
 /** c 的手机里有什么：AI 写的各应用（apps）、和别的联系人的聊天（pairs：两个人共用一份，谁的手机里看都一样）、你手机里真有的聊天（real：和你的私聊、TA 在的群） */
@@ -197,12 +200,13 @@ export async function make(c, names, done) {
       const story = storyText(S().floors || 30) || '（暂无）', now = time.isStory() ? time.story() : null;
       const ch = chatForContact(c.id, false), history = ch ? historyText(await getMsgs(ch.id), c, 30) : '（还没有聊过）';   // 手机上和你刚聊的：TA 手机里的东西要跟得上   // 正文只发最近几楼（TA 的设置里选）：发得越多越慢，也越容易被接口的审核拦下
       old = names.includes('相册') ? await noEn(c) : [];
+      const days = names.includes('日历') ? await dayList(c) : '';
       const pics = names.includes('备忘录') ? newInks(c) : [], images = await inkImages(pics);   // 共用的备忘录里新画的，TA 这次也一起看（和私聊里一样，看过就不再带）
       const raw = await generate({ conn: connOf(), system: '', app: '查手机', stop, images, resume: S().fill ? S().fillMax || 3 : 0,
         prompt: compose('peek', { char: c.name || nameOf(c), user: myName(), persona: personaOf(c) || '（没有写）', user_persona: myPersona() || '（没有写）',
-          world: await worldText(story + '\n' + history, [c], 'peek').catch(() => ''), story, history, people: [myName(), ...friends().filter(x => x.id !== c.id).map(x => x.name || nameOf(x))].map(n => '- ' + n).join('\n'),
+          world: [await worldText(story + '\n' + history, [c], 'peek').catch(() => ''), ...(await memoryFor([c], story + '\n' + history).catch(() => ['']))].filter(Boolean).join('\n\n'), story, history, people: [myName(), ...friends().filter(x => x.id !== c.id).map(x => x.name || nameOf(x))].map(n => '- ' + n).join('\n'),
           time: now ? `${now.date.toLocaleDateString('zh-CN')} ${now.hh}:${String(now.mm).padStart(2, '0')}` : new Date().toLocaleString('zh-CN'),
-          count: S().count || 6, apps: names.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : n === '相册' ? askEn(old) : ''}`).join('\n'), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
+          count: S().count || 6, apps: names.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : n === '相册' ? askEn(old) : n === '日历' ? days : ''}`).join('\n'), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
       const got = parse(oneLineSvg(raw));
       if (!/^zh/.test(speakIn(c))) await toOrig(got, n => { step = `AI 写好了，有 ${n} 处没写全，机翻核对…`; });
       if (!Object.values(got).some(r => r.length)) throw new Error('AI 回的不是手机内容：' + String(raw).slice(0, 60));

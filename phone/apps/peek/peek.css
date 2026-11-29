@@ -386,7 +386,7 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 .pk-cal__months .is-today small { color: #ff3b30; font-weight: 700; } .pk-cal__months .is-on small { background: var(--pk-ink); color: var(--pk-page); } .pk-cal__months .is-on > span { box-shadow: 0 0 0 2px var(--pk-ink); }
 .pk-cal__day { flex: 1; margin-top: 6px; padding: 18px 18px 110px; border-radius: 26px 26px 0 0; background: var(--pk-card); } .is-raw .pk-cal__day h3 { margin: 0 0 12px; font-size: 19px; }
 .pk-cal__mood { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: 16px; background: var(--pk-fill); font-size: 15px; line-height: 1.45; } .pk-cal__mood > span { flex: none; font-size: 26px; line-height: 1; }
-.pk-cal__row { display: flex; gap: 12px; margin-bottom: 10px; } .pk-cal__row > time { flex: none; display: flex; flex-direction: column; gap: 2px; width: 44px; padding-top: 13px; font-size: 14px; color: var(--pk-ink); font-variant-numeric: tabular-nums; } .pk-cal__row > time > span + span { color: var(--pk-sub); }
+.pk-cal__row { display: flex; gap: 12px; margin-bottom: 10px; } .pk-cal__row > time { flex: none; width: 82px; padding-top: 14px; font-size: 13px; color: var(--pk-sub); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pk-cal__row > div { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 16px; background: var(--pk-fill); border-left: 3px solid var(--tint); } .pk-cal__row b { display: block; font-size: 16px; font-weight: 600; } .pk-cal__row small { display: block; margin-top: 3px; font-size: 13px; color: var(--pk-sub); }
 .pk-cal__row.is-past { opacity: .5; } .pk-cal__none { margin: 0; color: var(--pk-sub); font-size: 15px; }
 /* 钱包：藏余额、按分类的条 */
