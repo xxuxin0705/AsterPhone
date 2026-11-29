@@ -124,7 +124,7 @@ export function trBtn(layer, root) {
   if (!slot || layer.querySelector('.pk-tl') || !layer.querySelector('.pk-trs, .pk-trx')) return;
   const btn = h('button.pk-glass.is-round.pk-tl' + (zh ? '.is-on' : ''), { 'aria-label': '翻译', onclick: () => flipAll(root) }, zh ? '原' : '译');
   const last = slot.lastElementChild;
-  if ((slot.children.length > 2 && last.matches('button')) || last.matches('.pk-nt__pill, .pk-nt__r')) last.before(btn); else slot.append(btn);
+  if (last && ((slot.children.length > 2 && last.matches('button')) || last.matches('.pk-nt__pill, .pk-nt__r'))) last.before(btn); else slot.append(btn);   // 顶栏是空的（钱包、购物车这些没有返回键的）也要放得进去
 }
 export const ink = (k, size, w) => { const s = icon('info', size, w); s.firstChild.setAttribute('d', G[k]); return s; };
 // 备忘录里画的图单独存在 kv 里（apps/memo/draw.js）；读过的记着，重画这一页时直接用，不空一下
@@ -665,16 +665,45 @@ export const VIEWS = {
     return [h('div.pk-top2.pk-cal__top', title, no(h('div.pk-glass.pk-cal__tools', icon('search', 22, 2.2), icon('plus', 22, 2.2)))),
       h('div.pk-cal__week', [...'日一二三四五六'].map(w => h('span', w))), grid, box, h('div.pk-float', h('button.pk-glass', { onclick: () => paint(now, true) }, '今天'))];
   },
-  // 钱包：余额点眼睛能藏起来；花掉的按分类画一条彩色的条，下面是每类多少钱，再下面是交易
+  // 钱包：上面一排卡（左右滑换卡），卡面是 TA 挑的质感色，写着币种和卡号后四位，信用卡是已用 / 额度，共享卡写和谁共用；
+  // 下面是这张卡的：花了多少、按分类的彩条、共享卡每人花了多少、账单（全部 / 支出 / 收入）。点眼睛藏起所有金额。以前只有一个「余额」的当成一张卡
   钱包: R => {
-    const bal = R.find(r => r[0] === '余额'), L = R.filter(r => r !== bal), out = L.filter(r => !/^\s*\+/.test(r[2])), total = out.reduce((a, r) => a + +yuan(r[2].replace(/[+-]/g, '')), 0);
-    const cats = [...out.reduce((m, r) => m.set(r[3] || '其他', (m.get(r[3] || '其他') || 0) + +yuan(r[2].replace(/[+-]/g, ''))), new Map())].sort((a, b) => b[1] - a[1]);
-    const COL = ['#ff9f0a', '#ff375f', '#30b0c7', '#5e5ce6', '#34c759', '#8e8e93'];
-    const money = h('b', '¥' + yuan(bal ? bal[1] : 0)), eye = h('button', { 'aria-label': '隐藏余额', onclick: () => { const hide = eye.classList.toggle('is-off'); money.textContent = hide ? '¥ ****' : '¥' + yuan(bal ? bal[1] : 0); eye.replaceChildren(icon(hide ? 'eyeOff' : 'eye', 18, 2)); } }, icon('eye', 18, 2));
-    return [h('div.pk-wallet', h('div', h('span', '余额'), eye), money),
-      total ? [h('div.pk-day', '这段时间花了 ¥' + total.toFixed(2)), h('div.pk-card', h('div.pk-spend', cats.map(([, v], i) => h('i', { style: { flex: v, background: COL[i % COL.length] } }))),
-        h('div.pk-spend__list', cats.map(([k, v], i) => h('div', h('i', { style: { background: COL[i % COL.length] } }), h('span', k), h('small', Math.round(v / total * 100) + '%'), h('b', '¥' + v.toFixed(2))))))] : null,
-      h('div.pk-day', '最近的交易'),
-      list(L.map(([t, what, v, cat]) => h('div.pk-row', h('div', h('b', what), h('span', [t, cat].filter(Boolean).join(' · '))), h('strong' + (/^\s*\+/.test(v) ? '.is-in' : ''), (/^\s*\+/.test(v) ? '+' : '-') + yuan(String(v).replace(/[+-]/g, ''))))))];
+    const num = v => parseFloat(String(v ?? '').replace(/[^\d.-]/g, '')) || 0;
+    const fmt = (ccy, v, sign) => { let f; try { f = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: ccy }); } catch (e) { f = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY' }); }
+      return (sign && v > 0 ? '+' : sign && v < 0 ? '-' : '') + f.format(sign ? Math.abs(v) : v); };
+    const old = R.find(r => r[0] === '余额'), tail = v => (String(v || '').match(/\d{4}/) || [''])[0];
+    let cards = R.filter(r => r[0] === '卡').map(([, name, kind, ccy, bal, t4, face, mates]) => ({ name: name || '卡', kind: kind || '储蓄卡', ccy: (/[A-Z]{3}/.exec(String(ccy || '').toUpperCase()) || ['CNY'])[0], bal: String(bal || '0'), t4: tail(t4), face, mates: String(mates || '').split(/[、,，\s]+/).filter(Boolean) }));
+    if (!cards.length) cards = [{ name: '余额', kind: '储蓄卡', ccy: 'CNY', bal: old ? old[1] : '0', t4: '', face: '', mates: [] }];
+    const T = R.filter(r => !['卡', '余额'].includes(r[0])).map(([t, what, v, cat, t4, who]) => ({ t: t || '', what: what || '', v: (/^\s*\+/.test(v) ? 1 : -1) * Math.abs(num(v)), cat: cat || '其他', t4: tail(t4), who: who || '' }));
+    const cardOf = x => cards.find(c => c.t4 && c.t4 === x.t4) || cards[0], when = s => { const m = /(\d{4})\D(\d{1,2})\D(\d{1,2})(?:\s+(\d{1,2}:\d{2}))?/.exec(s); return m ? `${+m[2]}月${+m[3]}日${m[4] ? ' ' + m[4] : ''}` : s; };
+    const FACE = ['香槟金', '玫瑰金', '曜黑', '深海蓝', '翡翠绿', '极光紫', '钛灰'], COL = ['#ff9f0a', '#ff375f', '#30b0c7', '#5e5ce6', '#34c759', '#bf5af2', '#8e8e93'];
+    let hide = false, pick = 0, side = '全部';
+    const money = [], cash = (txt, cls = '') => { const el = h('span.pk-wl__m' + cls, hide ? '****' : txt); el._t = txt; money.push(el); return el; };
+    const eye = h('button.pk-wl__eye', { 'aria-label': '隐藏金额', onclick: () => { hide = !hide; eye.replaceChildren(icon(hide ? 'eyeOff' : 'eye', 20, 2)); money.forEach(el => { el.textContent = hide ? '****' : el._t; }); } }, icon('eye', 20, 2));
+    const face = c => { const f = FACE.includes(c.face) ? c.face : c.kind === '信用卡' ? '曜黑' : c.kind === '共享' ? '玫瑰金' : FACE[[...c.name].reduce((a, x) => a + x.charCodeAt(0), 0) % FACE.length]; return FACE.indexOf(f); };
+    const strip = h('div.pk-wl__cards', cards.map(c => { const [used, cap] = c.bal.split('/').map(num), credit = c.kind === '信用卡' && cap > 0;
+      return h('div.pk-wl__card', { dataset: { f: face(c) } }, h('div.pk-wl__top', h('b', c.name), h('small', c.kind)),
+        credit ? h('div.pk-wl__bal', h('small', '已用'), cash(fmt(c.ccy, used)), h('i.pk-wl__bar', h('i', { style: { width: Math.min(100, used / cap * 100) + '%' } })), h('small', '额度 ', cash(fmt(c.ccy, cap))))
+          : h('div.pk-wl__bal', h('small', c.kind === '共享' && c.mates.length ? '和 ' + c.mates.join('、') + ' 共用' : '余额'), cash(fmt(c.ccy, num(c.bal)))),
+        h('div.pk-wl__foot', h('span', c.t4 ? '•••• ' + c.t4 : ''), h('span', c.ccy))); }));
+    const fixed = money.length;   // 卡上的金额一直在；下面那块的每次重画时换掉
+    const dots = h('div.pk-wl__dots', cards.map(() => h('i'))), seg = h('div.pk-wl__seg', ['全部', '支出', '收入'].map(k => h('button', { onclick: () => { side = k; paint(); } }, k))), box = h('div');
+    // 换卡、换筛选只重画下面这一块，卡不动
+    const paint = () => { const c = cards[pick], L = T.filter(x => cardOf(x) === c), out = L.filter(x => x.v < 0), total = -out.reduce((a, x) => a + x.v, 0);
+      [...dots.children].forEach((d, i) => d.classList.toggle('is-on', i === pick)); [...seg.children].forEach(b => b.classList.toggle('is-on', b.textContent === side));
+      const sum = (key, list) => [...list.reduce((m, x) => m.set(key(x), (m.get(key(x)) || 0) - x.v), new Map())].sort((a, b) => b[1] - a[1]);
+      const pct = v => { const p = v / total * 100; return p < 1 ? '<1%' : Math.round(p) + '%'; }, cats = sum(x => x.cat, out), who = c.kind === '共享' ? sum(x => x.who || '没写', out) : [];
+      money.splice(fixed);
+      box.replaceChildren(...(total ? [h('div.pk-day', '这段时间花了 ', cash(fmt(c.ccy, total))),
+        h('div.pk-card', h('div.pk-spend', cats.map(([, v], i) => h('i', { style: { flex: v, background: COL[i % COL.length] } }))),
+          h('div.pk-spend__list', cats.map(([k, v], i) => h('div', h('i', { style: { background: COL[i % COL.length] } }), h('span', k), h('small', pct(v)), cash(fmt(c.ccy, v), '.is-num')))))] : []),
+        ...(who.length ? [h('div.pk-day', '谁花了多少'), h('div.pk-card', h('div.pk-spend__list', who.map(([k, v]) => h('div', h('span', k), h('small', pct(v)), cash(fmt(c.ccy, v), '.is-num')))))] : []),
+        h('div.pk-day.pk-wl__head', '账单', seg),
+        list(L.filter(x => side === '全部' || (side === '收入') === (x.v > 0)).sort((a, b) => (b.t > a.t) - (b.t < a.t)).map(x => h('div.pk-row.pk-wl__row', h('div', h('b', x.what), h('span', [when(x.t), x.cat, c.kind === '共享' && x.who].filter(Boolean).join(' · '))),
+          cash(fmt(c.ccy, x.v, true), x.v > 0 ? '.is-in' : '')))));
+    };
+    strip.addEventListener('scroll', () => { const i = Math.round(strip.scrollLeft / (strip.firstChild?.offsetWidth || 1)); if (i !== pick && cards[i]) { pick = i; paint(); } }, { passive: true });
+    paint();
+    return [h('div.pk-wl__hd', h('span', cards.length + ' 张卡'), eye), strip, cards.length > 1 ? dots : null, box];
   },
 };
