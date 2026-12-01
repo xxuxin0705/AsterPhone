@@ -71,7 +71,7 @@ function flipAll(root) {
 export function pull(body) {
   let last = null, off = 0;
   const set = () => body.style.setProperty('--pull', (Math.sign(off) * Math.min(140, Math.abs(off) * .4)).toFixed(1) + 'px');
-  body.addEventListener('touchstart', e => { last = e.target.closest('[data-no-swipe]') ? null : e.touches[0].clientY; off = 0; body.classList.remove('is-back'); }, { passive: true });   // 在画布这类地方按下的不拖（画画时整页跟着抖）
+  body.addEventListener('touchstart', e => { const c = e.target.closest('[data-no-swipe]'); last = c && body.contains(c) ? null : e.touches[0].clientY; off = 0; body.classList.remove('is-back'); }, { passive: true });   // 在画布这类地方按下的不拖（画画时整页跟着抖）；查手机整个外框也带着这个记号（挡你手机的右滑返回），那个不算
   body.addEventListener('touchmove', e => {
     if (last == null) return;
     const y = e.touches[0].clientY, dy = y - last; last = y;
