@@ -66,6 +66,8 @@
 .pk-app__bar { flex: none; height: 44px; margin-top: 34px; padding: 0 8px; display: flex; align-items: center; }
 .pk-app__bar button { display: flex; align-items: center; border: 0; background: none; padding: 0 4px 0 0; color: var(--tint); font: inherit; cursor: pointer; }
 .pk-app > h1 { flex: none; margin: 0; padding: 0 20px 8px; font-size: 34px; font-weight: 700; letter-spacing: .3px; }
+/* 首页没有返回键：顶栏不占一行，「译」和大标题落在同一行（钱包、购物车、音乐…） */
+.pk-app__bar:not(:has(> button:not(.pk-tl))) { position: absolute; top: 0; left: 0; right: 0; z-index: 1; padding: 0 20px; } .pk-app__bar:not(:has(> button:not(.pk-tl))) + h1 { margin-top: 34px; line-height: 44px; }
 .pk-app > h2 { position: absolute; top: 34px; left: 90px; right: 90px; height: 44px; margin: 0; line-height: 44px; text-align: center; font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .pk-app__body { flex: 1; overflow-y: auto; overflow-x: hidden; touch-action: pan-y; overscroll-behavior: none; padding: 4px 16px 40px; -webkit-overflow-scrolling: touch; }
 .pk-app__home { position: absolute; left: 50%; bottom: 0; width: 180px; height: 26px; margin-left: -90px; border: 0; background: none; padding: 0; cursor: pointer; }
