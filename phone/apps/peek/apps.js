@@ -94,7 +94,7 @@ export function iosPage(app, id, cls = '') {
   return { el, body };
 }
 // 照 iPhone 的左滑 / 右滑：这一行跟着手指走、露出后面的圆按钮，过了一半就停在打开的样子；点按钮做事，点这一行或别的地方收回。
-// left：左滑露出的（在右边），right：右滑露出的（在左边），每个 [图标, 颜色, 点了做什么]。贴着左边缘起手的留给「右滑返回」
+// left：左滑露出的（在右边），right：右滑露出的（在左边），每个 [图标, 颜色, 点了做什么]。贴着左边缘起手的、没有 right 的行往右滑，都留给「右滑返回」
 let opened = null;
 export const gone = w => w.animate([{ height: w.offsetHeight + 'px', opacity: 1 }, { height: 0, opacity: 0 }], { duration: 260, easing: 'ease-in' }).finished.then(() => w.remove());   // 删掉的那一行收起来
 export function swipe(row, left = [], right = []) {
@@ -104,11 +104,12 @@ export function swipe(row, left = [], right = []) {
   let s = null, x = 0, dragged = false;   // dragged：刚拖完，紧跟着的那下 click 不算点
   const go = v => { x = v; row.style.transform = v ? `translateX(${v}px)` : ''; wrap.classList.toggle('is-open', !!v); };
   const shut = () => { go(0); if (opened === shut) opened = null; };
-  row.addEventListener('pointerdown', e => { dragged = false; if (e.clientX - wrap.getBoundingClientRect().left < 24) return; e.stopPropagation(); s = { x0: e.clientX - x, y0: e.clientY, on: false, id: e.pointerId }; });
+  row.addEventListener('pointerdown', e => { dragged = false; if (e.clientX - wrap.getBoundingClientRect().left < 24) return; if (right.length || x) e.stopPropagation(); s = { x0: e.clientX - x, y0: e.clientY, on: false, id: e.pointerId }; });
   row.addEventListener('pointermove', e => {
     if (!s || e.pointerId !== s.id) return;
     const dx = e.clientX - s.x0, dy = Math.abs(e.clientY - s.y0);
-    if (!s.on) { if (Math.abs(dx - x) > 8 && Math.abs(dx - x) > dy * 1.3) { s.on = true; row.setPointerCapture(e.pointerId); wrap.classList.add('is-drag'); if (opened && opened !== shut) opened(); } else { if (dy > 10) s = null; return; } }
+    if (!s.on) { if (Math.abs(dx - x) > 8 && Math.abs(dx - x) > dy * 1.3) { if (!x && !right.length && dx > 0) { s = null; dragged = true; return; } s.on = true; row.setPointerCapture(e.pointerId); wrap.classList.add('is-drag'); if (opened && opened !== shut) opened(); } else { if (dy > 10) s = null; return; } }
+    e.stopPropagation();   // 这一行接手了：外面的「右滑返回」别再跟着动（自己手机从右边缘起手往左滑，它也会当成返回）
     const v = Math.max(left.length ? -wL - 40 : 0, Math.min(right.length ? wR + 40 : 0, dx));
     row.style.transform = `translateX(${v}px)`; wrap.classList.add('is-open');
   });
@@ -193,7 +194,7 @@ export function bigTitle(head, big) {
 export const far = (a, b) => { const day = t => String(t || '').replace(/\s*\d{1,2}:\d{2}.*$/, ''), min = t => { const m = /(\d{1,2}):(\d{2})/.exec(t || ''); return m ? m[1] * 60 + +m[2] : null; };
   return day(a) !== day(b) || min(a) == null || min(b) == null || Math.abs(min(b) - min(a)) >= 60; };
 function messenger(threads, push, D, pop, o) {
-  // 左滑删除、右滑标成已读 / 未读（照作者录的 iPhone 视频）：都只记在这部手机自己的数据里（D.hide / D.unread），你那边真的聊天不动
+  // 左滑露出已读 / 未读和删除（右滑是返回）：都只记在这部手机自己的数据里（D.hide / D.unread），你那边真的聊天不动
   const seen = D.read ||= [], hid = D.hide ||= [], marked = D.unread ||= [], k = x => o.key + x.title;
   const isNew = x => marked.includes(k(x)) || (!x.msgs[x.msgs.length - 1].me && !seen.includes(k(x)));
   const setNew = (x, on) => { marked.splice(0, marked.length, ...marked.filter(y => y !== k(x))); if (on) marked.push(k(x)); else if (!seen.includes(k(x))) seen.push(k(x)); saveRead(D); };
@@ -208,14 +209,15 @@ function messenger(threads, push, D, pop, o) {
         h('div.pk-bub' + (m.me ? '.is-me' : '') + (!n || n.me !== m.me || n.t !== m.t || far(m.t, n.t) || (x.group && n.who !== m.who) ? '.is-tail' : ''), m.text)]; }),
     o.spam && o.spam(x) ? h('div.pk-spam', h('span', '不认识此商家？'), h('button', '报告垃圾信息')) : null,
     h('div.pk-float', h('button.pk-glass.is-round', { 'aria-label': '更多' }, icon('plus', 22, 2.2)), h('div.pk-glass.pk-find', h('span', '信息 · ' + o.kind), icon('mic', 20, 2)))], 'is-raw.pk-sms'); };
-  const head = h('div.pk-top2', h('button.pk-glass', '编辑'), h('b', o.title), h('button.pk-glass.is-round', { 'aria-label': '筛选' }, ink('lines', 22, 2.2))), big = h('h1', o.title);
-  bigTitle(head, big);
-  return [head, big,
+  // 大标题和右上角按钮同一行；不要「编辑」（作者定的）
+  const head = h('div.pk-top2.is-big', h('h1', o.title), h('div.pk-nt__r', h('button.pk-glass.is-round', { 'aria-label': '筛选' }, ink('lines', 22, 2.2))));
+  return [head,
     h('div.pk-msgs', threads.map(x => { const last = x.msgs[x.msgs.length - 1], row = h('button.pk-msg' + (isNew(x) ? '.is-new' : ''), { onclick: () => open(x, row) },
       ava(x.title, x.avatar), h('div', h('b', h('span', x.title), h('time', when(last.t)), icon('chevron', 14, 2.6)),
         h('span', x.draft ? [h('em.is-draft', '草稿'), x.draft] : (x.group && !last.me ? last.who + '：' : '') + last.text)));
-      return swipe(row, [['trash', '#ff3b30', async w => { if (!await dialog({ title: '删除这段对话？', confirm: '删除', danger: true })) return; hid.push(k(x)); saveRead(D); gone(w); }]],
-        [['chatdots', '#007aff', () => { const on = !isNew(x); setNew(x, on); row.classList.toggle('is-new', on); unread += on ? 1 : -1; }]]); })),
+      // 已读 / 未读和删除都是左滑露出来；往右滑是返回（作者定的）
+      return swipe(row, [['chatdots', '#007aff', () => { const on = !isNew(x); setNew(x, on); row.classList.toggle('is-new', on); unread += on ? 1 : -1; }],
+        ['trash', '#ff3b30', async w => { if (!await dialog({ title: '删除这段对话？', confirm: '删除', danger: true })) return; hid.push(k(x)); saveRead(D); gone(w); }]]); })),
     h('div.pk-float', h('div.pk-glass.pk-find', icon('search', 22, 2.4), h('span', '搜索'), icon('mic', 20, 2)), h('button.pk-glass.is-round', { 'aria-label': '写信息' }, icon('edit', 22, 2)))];
 }
 

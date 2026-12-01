@@ -83,7 +83,7 @@ export function open() {
   let sw = null;
   // 按在能左右滑、又不在最左边的东西上（钱包的卡、日历的月、大图）：往右滑是翻回上一张，不是返回
   const inScroll = t => { for (let el = t; el && el !== stage; el = el.parentElement) if (el.scrollLeft > 4) return true; return false; };   // 吸附停稳时可能差一两像素
-  stage.addEventListener('pointerdown', e => { if (stage.classList.contains('is-open') && !e.target.closest('.pk-tabs, .pk-swipe') && !inScroll(e.target)) sw = { x: e.clientX, y: e.clientY, t: performance.now(), el: layers[layers.length - 1], on: false }; });
+  stage.addEventListener('pointerdown', e => { if (stage.classList.contains('is-open') && !e.target.closest('.pk-tabs') && !inScroll(e.target)) sw = { x: e.clientX, y: e.clientY, t: performance.now(), el: layers[layers.length - 1], on: false }; });
   stage.addEventListener('pointermove', e => {
     if (!sw) return;
     const dx = e.clientX - sw.x, dy = Math.abs(e.clientY - sw.y);

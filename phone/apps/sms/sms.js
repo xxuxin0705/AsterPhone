@@ -12,7 +12,7 @@ import * as nav from '../../core/nav.js';
 import { shell } from '../../core/shell.js';
 import { renderBadges } from '../home/home.js';
 import { nameOf, personaOf, worldBlock, takeTr, trHow, parseReply } from '../chat/engine.js';
-import { iosPage, swipe, gone, ava, when, far, bigTitle } from '../peek/apps.js';
+import { iosPage, swipe, gone, ava, when, far } from '../peek/apps.js';
 
 const jobs = {}, views = new Map();
 const person = n => state.contacts.find(p => [p.name, p.nick, p.remark].includes(n));
@@ -53,19 +53,18 @@ async function reply(t, stop) {
 
 export function open(opts = {}) {
   const { el, body } = iosPage('sms', 'sms-main');
-  const head = h('div.pk-top2', h('b', '信息')), big = h('h1', '信息'), box = h('div.pk-msgs');
-  bigTitle(head, big);
-  // 左滑删除、右滑标成已读 / 未读（照作者录的 iPhone 视频）
+  const head = h('div.pk-top2.is-big', h('h1', '信息')), box = h('div.pk-msgs');
+  // 左滑露出已读 / 未读和删除；往右滑是返回（作者定的）
   const del = async (t, w) => {
     if (!await dialog({ title: '删除这段对话？', confirm: '删除', danger: true })) return;
     jobs[t.id]?.abort(); state.sms.splice(state.sms.indexOf(t), 1); save(); sig = key(); gone(w); };
   const row = t => { const m = t.list.at(-1), r = h('button.pk-msg' + (t.unread ? '.is-new' : ''), { onclick: () => thread(t) }, ava(title(t), face(t)),
       h('div', h('b', h('span', title(t)), h('time', when(at(m))), icon('chevron', 14, 2.6)), h('span', mk(m))));
-    return swipe(r, [['trash', '#ff3b30', w => del(t, w)]], [['chatdots', '#007aff', () => { t.unread = t.unread ? 0 : 1; r.classList.toggle('is-new', !!t.unread); save(); sig = key(); }]]); };
+    return swipe(r, [['chatdots', '#007aff', () => { t.unread = t.unread ? 0 : 1; r.classList.toggle('is-new', !!t.unread); save(); sig = key(); }], ['trash', '#ff3b30', w => del(t, w)]]); };
   const key = () => state.sms.map(t => t.id + t.list.length + !!t.unread).join();
   let sig = null;
   const paint = () => { const s = key(); if (s === sig) return; sig = s; box.replaceChildren(...(state.sms.length ? state.sms.map(row) : [h('p.pk-meta', '还没有短信')])); };
-  paint(); el._onShow = paint; body.append(head, big, box);
+  paint(); el._onShow = paint; body.append(head, box);
   if (opts.chat) { const t = state.sms.find(x => x.id === opts.chat); if (t) setTimeout(() => thread(t)); }
   return el;
 }
