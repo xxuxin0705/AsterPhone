@@ -478,8 +478,8 @@ export const VIEWS = {
       if (D.seen && n.r[6]) { e.currentTarget.classList.remove('is-new'); D.seen(n.r); } open(n); } }, h('b', n.t || bare(n, lines(n)[0] || '新建备忘录')),
       h('span', n.d && h('time', n.k === '已删' && day(n.d) ? `还剩 ${Math.max(1, 30 - Math.floor((now - day(n.d)) / 864e5))} 天` : when(n.d)), n.k === '心声' ? [icon('lock', 13, 2.2), '已锁定'] : bare(n, lines(n)[n.t ? 0 : 1] || '无更多文本')),
       n.k === '共用' ? h('small', icon('users', 14, 1.8), `与 ${n.to || '别人'} 共用`) : all && h('small', ink('folder', 14, 1.8), n.f || '备忘录'), n.r && drawn(n.r)[0] && pic(drawn(n.r)[0], 'pk-nt__thumb')),
-      [['share', '#0a84ff', () => (D.share ? D.share(n.r) : nope()), '共享'], ['folder', '#5e5ce6', () => (D.move ? D.move([n.r]) : nope()), '移动'], ['trash', 'var(--tint)', w => del(n.r, w), '删除']],
-      n.r && n.k !== '已删' ? [['pin', '#ff9f0a', w => pin(n.r, w), n.r[7] ? '取消置顶' : '置顶']] : []), { _q: (n.t + n.body + n.f).toLowerCase(), _n: n });
+      // 置顶也放进左滑；往右滑是返回（作者定的）
+      [...n.r && n.k !== '已删' ? [['pin', '#ff9f0a', w => pin(n.r, w), n.r[7] ? '取消置顶' : '置顶']] : [], ['share', '#0a84ff', () => (D.share ? D.share(n.r) : nope()), '共享'], ['folder', '#5e5ce6', () => (D.move ? D.move([n.r]) : nope()), '移动'], ['trash', 'var(--tint)', w => del(n.r, w), '删除']]), { _q: (n.t + n.body + n.f).toLowerCase(), _n: n });
     let fold = false;   // 「置顶」那一段收起来没有（点段标题收起 / 展开）
     // 一个文件夹（sel 从现在的全部里挑出这一页的）：按多久以前分段，每段一张卡片；底下的搜索是真的（只在这一页里找）
     const folder = (name, sel, all, focus) => { let find;
@@ -605,7 +605,8 @@ export const VIEWS = {
       通话: () => { let f = '全部'; const L = h('div.pk-calls', calls.map(call));
         const pick = async () => { const v = await actionSheet('筛选', ['全部', '未接来电', '语音留言'].map(label => ({ value: label, label, active: label === f }))); if (!v || v === f) return;
           f = v; L.replaceChildren(...(v === '语音留言' ? notes.map(note) : calls.filter(r => v === '全部' || miss(r[1])).map(call))); };
-        const top = h('div.pk-top2', h('button.pk-glass', '编辑'), h('b', '通话'), h('button.pk-glass.is-round', { 'aria-label': '筛选', onclick: pick }, ink('lines', 20, 2.2))), big = h('h1', '通话'); bigTitle(top, big); return [top, big, L]; },
+        // 不要「编辑」，大标题和筛选同一行（作者定的）
+        const top = h('div.pk-top2.is-big', h('h1', '通话'), h('div.pk-nt__r', h('button.pk-glass.is-round', { 'aria-label': '筛选', onclick: pick }, ink('lines', 20, 2.2)))); return [top, L]; },
       通讯录: () => {
         const by = new Map(); of(R, '联系人').map(r => r.length > 3 ? r[2] || r[1] : r[1]).sort(sortZh).forEach(n => { const k = initial(n); (by.get(k) || by.set(k, []).get(k)).push(n); });
         const secs = [...by].sort((a, b) => (a[0] === '#') - (b[0] === '#') || a[0].localeCompare(b[0]));
