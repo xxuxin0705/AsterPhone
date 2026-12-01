@@ -37,7 +37,7 @@ export const FORMS = {
 ＃草稿｜对谁｜※打了没发出去的话（有才写，最多两行）
 （写 3～5 个对话，每个 6～12 句，同一个对话的挨着写、按先后；{{char}} 自己说的那句「这句谁说的」写「自己」；不要写和 {{user}} 的聊天，那个手机里已经有了；可以有 {{user}} 不在的群）`,
   论坛: '＃树洞｜※{{char}} 在论坛树洞里匿名发的心事（一两句到一小段，不点名）\n（写 2～4 条）',
-  音乐: '＃资料｜粉丝数（只写数字）｜等级（1～10）｜一共听了多少小时（只写数字）\n＃关注｜关注的歌手（用顿号隔开）\n（这两行各写一行就够）',
+  音乐: '＃资料｜粉丝数（只写数字）｜等级（1～10）｜一共听了多少小时（只写数字）\n＃最近｜歌名 - 歌手（最近在听的歌，一行一首，5～10 行，只从下面 {{char}} 的歌单里挑，照最近的剧情和心情挑，最近听的写在前面）\n＃搜索｜最近搜过的词（5～8 个，用顿号隔开，最近搜的在前面：歌名、歌手、记不全的一句歌词、跟最近的事有关的词）\n＃关注｜关注的歌手（用顿号隔开）\n（资料、搜索、关注各写一行）',
   屏幕使用时间: '应用名｜今天用了多少分钟（只写数字）\n（写 6～8 个，从多到少）',
   相册: `＃图库｜这张照片拍的是什么（一句话写清画面；拍到人就写名字，TA 自己也写名字或「自拍」，别用「少年」「他」代替；横着拍的在最后加「〔横〕」）｜几天前几点拍的（写「天数 时:分」，天数今天是 0）｜地点｜从哪来（相机拍的写「相机」，截屏写「截屏」，别的 App 里存下来的写那个 App 的名字）
 ＃隐藏｜画面｜几天前几点｜地点（不想被人看到的，有才写）
@@ -105,6 +105,9 @@ const had = L => { L = L.filter(r => r[0] !== '心声').slice(0, 40); if (!L.len
   return `\n（手机里已经有下面这些，都还在，不用再写。这次只写从那以后新记的（隔了几个小时就一两条，隔了几天三五条），长短照上面说的拉开；改了哪条就用原来的种类和标题，写改完的全文；心声照常写一条现在的）\n`
     + L.map(r => `${r[0]}《${takeTr(String(r[1] || ''))[0]}》${String((r[0] === '已删' ? r[3] : r[4]) || '').split('//')[0].slice(0, 30)}`).join('\n') + '\n'; };
 // 日历写上个月、这个月、下个月：去岁岁砂里找上个月初到今天发生过的事（挑要紧的 30 件）、落在这三个月里的纪念日 / 生日，让 AI 照着写，别和记忆对不上、别自己编日子
+// 音乐「最近播放」只能从 TA 歌单里已有的歌里挑（真能放的歌，不另去搜）：把歌单写给 AI
+const songList = async c => { const L = (await import('../../core/music.js')).charSongs(c);
+  return L.length ? `\n${c.name || nameOf(c)} 的歌单里有这些歌：\n${[...new Set(L.map(s => `${s.name} - ${s.artist}`))].slice(0, 80).join('\n')}` : '\n（还没有歌单：「＃最近」那几行不写）'; };
 const calList = async c => {
   if (!state.apps.memory.on) return '';
   const d = await memLoad().catch(() => null); if (!d) return '';
@@ -218,13 +221,13 @@ export async function make(c, names, done) {
       const story = storyText(S().floors || 30) || '（暂无）', now = time.isStory() ? time.story() : null;
       const ch = chatForContact(c.id, false), history = ch ? historyText(await getMsgs(ch.id), c, 30) : '（还没有聊过）';   // 手机上和你刚聊的：TA 手机里的东西要跟得上   // 正文只发最近几楼（TA 的设置里选）：发得越多越慢，也越容易被接口的审核拦下
       old = names.includes('相册') ? await noEn(c) : [];
-      const days = names.includes('日历') ? await calList(c) : '';
+      const days = names.includes('日历') ? await calList(c) : '', songs = names.includes('音乐') ? await songList(c) : '';
       const pics = names.includes('备忘录') ? newInks(c) : [], images = await inkImages(pics);   // 共用的备忘录里新画的，TA 这次也一起看（和私聊里一样，看过就不再带）
       const raw = await generate({ conn: connOf(), system: '', app: '查手机', stop, images, resume: S().fill ? S().fillMax || 3 : 0,
         prompt: compose('peek', { char: c.name || nameOf(c), user: myName(), persona: personaOf(c) || '（没有写）', user_persona: myPersona() || '（没有写）',
           world: await worldText(story + '\n' + history, [c], 'peek').catch(() => ''), story, history, people: [myName(), ...friends().filter(x => x.id !== c.id).map(x => x.name || nameOf(x))].map(n => '- ' + n).join('\n'),
           time: now ? `${now.date.toLocaleDateString('zh-CN')} ${now.hh}:${String(now.mm).padStart(2, '0')}` : new Date().toLocaleString('zh-CN'),
-          count: S().count || 6, apps: names.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : n === '相册' ? askEn(old) : n === '日历' ? days : ''}`).join('\n'), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
+          count: S().count || 6, apps: names.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : n === '相册' ? askEn(old) : n === '日历' ? days : n === '音乐' ? songs : ''}`).join('\n'), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
       const got = parse(oneLineSvg(raw));
       if (!/^zh/.test(speakIn(c))) await toOrig(got, n => { step = `AI 写好了，有 ${n} 处没写全，机翻核对…`; });
       if (!Object.values(got).some(r => r.length)) throw new Error('AI 回的不是手机内容：' + String(raw).slice(0, 60));

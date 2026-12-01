@@ -719,10 +719,12 @@ export async function charPick(c, onStep, stop, raw) {   // raw：一起挑时�
   raw = raw ?? await generate({ conn: resolveConn('text', 'chat'), system: '', app: '角色歌单', stop, resume: M().fill ? M().fillMax || 3 : 0,
     prompt: compose('charSongs', { char: c.name || nameOf(c), persona: personaOf(c) || '（没有更多资料）', story: storyText(6) || '（暂无）', existing: existingOf(c) }) });
   // 一行一首（不用 JSON：AI 在感想里写个引号 JSON 就坏了；回到一半断了，前面的歌也能用）；「备选：」开头的是这个歌单的备选
-  let cur = { name: '喜欢的音乐', intro: '' }; const todo = [];
+  let cur = { name: '喜欢的音乐', intro: '' }, follows = null; const todo = [], rank = [];   // 排行、关注：查手机里 TA 的音乐用（听歌排行、关注的歌手）
   for (const t of String(raw).replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').split('\n').map(x => x.trim())) {
-    const m = t.match(/^(歌单|路人|备选)[:：]\s*(.+)$/), [a, b = ''] = (m ? m[2] : t).split(/[|｜]/).map(x => x.trim());
-    if (m && m[1] === '歌单') cur = { name: bare(a) || '喜欢的音乐', intro: b };
+    const m = t.match(/^(歌单|路人|备选|排行|关注)[:：]\s*(.+)$/), [a, b = ''] = (m ? m[2] : t).split(/[|｜]/).map(x => x.trim());
+    if ((m && m[1] === '排行') || (!m && /^\d+$/.test(b) && /\s[-–—]\s/.test(a))) rank.push((m ? m[2] : t).split(/[|｜]/).map(x => x.trim()));   // AI 把「排行」写成一行标题、下面才列歌的，也认得出来（后面是次数不是感想）
+    else if (m && m[1] === '关注') follows = m[2].split(/[、,，/]/).map(x => x.trim()).filter(Boolean);
+    else if (m && m[1] === '歌单') cur = { name: bare(a) || '喜欢的音乐', intro: b };
     else if (m && m[1] === '路人') { if (todo.length && b) (todo.at(-1).others = todo.at(-1).others || []).push({ name: a, text: b }); }
     else if (/\s[-–—]\s/.test(a)) todo.push({ song: a.replace(/^(\d+[.、)）]|[-*•])\s*/, ''), thought: b, spare: !!m, ...cur });
   }
@@ -746,6 +748,12 @@ export async function charPick(c, onStep, stop, raw) {   // raw：一起挑时�
     if (s && await put(x, s)) { need[x.name]--; used++; }
   }
   if (miss.length) log('warn', '角色歌单', `${miss.length} 首在音源里没搜到：${miss.join('、')}`);
+  // 排行只认 TA 歌单里已经有的歌（不另去搜），编号去掉再对；「这一周」记成生成那会儿听的，过了一周自己就不算这周了。一首都对不上就留着上次的
+  const all = charSongs(c), name = q => q.replace(/^(no\.?\s*\d+|\d+[.、)）:：])\s*/i, '').split(/\s[-–—]\s/)[0].trim().toLowerCase();
+  const top = rank.map(([q, n, w]) => { const s = all.find(x => x.name.toLowerCase() === name(q)), k = Math.min(9999, Math.max(1, parseInt(n) || 1)); return s && { s, n: k, w: Math.min(Math.max(0, parseInt(w) || 0), k, 500) }; }).filter(Boolean);
+  if (top.length) { c.rank = top; c.rankAt = Date.now(); }
+  if (follows) c.follows = follows;
+  if (top.length || follows) commit('contacts');
   if (!got.length && !dup) throw new Error('AI 挑的歌一首都没搜到');
   return { got, miss: miss.length, dup, used, short: Object.values(need).reduce((a, b) => a + b, 0) };
 }
