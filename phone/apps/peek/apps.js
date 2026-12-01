@@ -216,7 +216,9 @@ function messenger(threads, push, D, pop, o) {
       ava(x.title, x.avatar), h('div', h('b', h('span', x.title), h('time', when(last.t)), icon('chevron', 14, 2.6)),
         h('span', x.draft ? [h('em.is-draft', '草稿'), x.draft] : (x.group && !last.me ? last.who + '：' : '') + last.text)));
       // 已读 / 未读和删除都是左滑露出来；往右滑是返回（作者定的）
-      return swipe(row, [['chatdots', '#007aff', () => { const on = !isNew(x); setNew(x, on); row.classList.toggle('is-new', on); unread += on ? 1 : -1; }],
+      // 没读的这条：按钮是「标成已读」（打勾）；读过的：「标成未读」（带点）
+      const rd = on => on ? 'msgread' : 'msgunread';
+      return swipe(row, [[rd(isNew(x)), '#007aff', w => { const on = !isNew(x); setNew(x, on); row.classList.toggle('is-new', on); unread += on ? 1 : -1; w.querySelector('.pk-swipe__b').replaceChildren(icon(rd(on), 22, 2)); }],
         ['trash', '#ff3b30', async w => { if (!await dialog({ title: '删除这段对话？', confirm: '删除', danger: true })) return; hid.push(k(x)); saveRead(D); gone(w); }]]); })),
     h('div.pk-float', h('div.pk-glass.pk-find', icon('search', 22, 2.4), h('span', '搜索'), icon('mic', 20, 2)), h('button.pk-glass.is-round', { 'aria-label': '写信息' }, icon('edit', 22, 2)))];
 }

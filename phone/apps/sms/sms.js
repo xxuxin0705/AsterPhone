@@ -60,7 +60,8 @@ export function open(opts = {}) {
     jobs[t.id]?.abort(); state.sms.splice(state.sms.indexOf(t), 1); save(); sig = key(); gone(w); };
   const row = t => { const m = t.list.at(-1), r = h('button.pk-msg' + (t.unread ? '.is-new' : ''), { onclick: () => thread(t) }, ava(title(t), face(t)),
       h('div', h('b', h('span', title(t)), h('time', when(at(m))), icon('chevron', 14, 2.6)), h('span', mk(m))));
-    return swipe(r, [['chatdots', '#007aff', () => { t.unread = t.unread ? 0 : 1; r.classList.toggle('is-new', !!t.unread); save(); sig = key(); }], ['trash', '#ff3b30', w => del(t, w)]]); };
+    const rd = on => on ? 'msgread' : 'msgunread';   // 没读的：按钮是「标成已读」（打勾）；读过的：「标成未读」（带点）
+    return swipe(r, [[rd(t.unread), '#007aff', w => { t.unread = t.unread ? 0 : 1; r.classList.toggle('is-new', !!t.unread); save(); sig = key(); w.querySelector('.pk-swipe__b').replaceChildren(icon(rd(t.unread), 22, 2)); }], ['trash', '#ff3b30', w => del(t, w)]]); };
   const key = () => state.sms.map(t => t.id + t.list.length + !!t.unread).join();
   let sig = null;
   const paint = () => { const s = key(); if (s === sig) return; sig = s; box.replaceChildren(...(state.sms.length ? state.sms.map(row) : [h('p.pk-meta', '还没有短信')])); };
