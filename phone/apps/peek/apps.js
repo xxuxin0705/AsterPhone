@@ -510,9 +510,9 @@ export const VIEWS = {
       if (focus) find.focus({ preventScroll: true });
     };
     const S = calc(), ALL = x => x.notes, SH = x => x.notes.filter(n => n.k === '共用');
-    const head = h('div.pk-top2', h('i'), h('b', '文件夹'), h('div.pk-nt__r', no(h('button.pk-glass.is-round', { 'aria-label': '新建文件夹', onclick: D.folder }, ink('folder', 22, 1.9))), no(h('button.pk-glass', '编辑')))), big = h('h1', '文件夹'); bigTitle(head, big);
+    const head = h('div.pk-top2.is-big', h('h1', '文件夹'), h('div.pk-nt__r', no(h('button.pk-glass.is-round', { 'aria-label': '新建文件夹', onclick: D.folder }, ink('folder', 22, 1.9))), no(h('button.pk-glass', '编辑'))));   // 大标题和右边的按钮同一行（作者定的）
     const frow = (name, sel, all, ic = ink('folder', 24, 1.7)) => h('button.pk-row', { onclick: () => folder(name, sel, all) }, ic, h('b', name), h('span', '' + sel(S).length), icon('chevron', 16, 2.2));
-    return [head, big, SH(S).length ? h('div.pk-nt__card', frow('共享', SH, false, icon('users', 24, 1.7))) : null, h('h3.pk-nt__f', 'iCloud', icon('chevron', 15, 2.8)),
+    return [head, SH(S).length ? h('div.pk-nt__card', frow('共享', SH, false, icon('users', 24, 1.7))) : null, h('h3.pk-nt__f', 'iCloud', icon('chevron', 15, 2.8)),
       h('div.pk-nt__card', frow('全部备忘录', ALL, true), [...new Set(['', ...S.notes.map(fo)])].map(f => frow(f ? S.notes.find(n => fo(n) === f).f : '备忘录', x => x.notes.filter(n => fo(n) === f))),
         S.bin.length ? frow('最近删除', x => x.bin, false, icon('trash', 24, 1.7)) : null),
       h('div.pk-float', h('button.pk-glass.pk-find', { onclick: () => folder('全部备忘录', ALL, true, true) }, icon('search', 22, 2.4), h('span', '搜索'), icon('mic', 20, 2)), write(''))];

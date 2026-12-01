@@ -141,7 +141,7 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 /* 信息、电话：照作者 iPhone 录屏量的（那台手机 393 宽，这里按 400 宽折算）。整页白底，顶上和底下的按钮是玻璃的，底下那排浮在内容上面 */
 .pk-app.is-raw { background: var(--pk-page); }
 .is-raw .pk-app__body { display: flex; flex-direction: column; padding: 0; }
-.is-raw h1 { margin: 6px 16px 12px; font-size: 36px; font-weight: 700; line-height: 1.1; }
+.is-raw h1 { margin: 6px 16px 12px; font-size: 36px; font-weight: 700; line-height: 1.1; } .is-raw .pk-top2.is-big { padding-inline: 16px; } .is-raw .pk-top2.is-big h1 { margin: 0; }
 .pk-glass { border: 0; height: 44px; padding: 0 16px; border-radius: 22px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--pk-ink); font-weight: 500; font-size: 18px; line-height: 1; font-family: inherit; cursor: pointer;
   /* 液态玻璃（照作者存的那份做法）：后面的东西看得清、跟着滚动一直在变，只是提亮、加饱和；左上右下各一道边缘光。
      边上往里折那一下（SVG 位移滤镜）试过：作者的安卓上整块按钮和后面的气泡都糊了，不用 */
