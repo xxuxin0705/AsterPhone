@@ -1,6 +1,6 @@
 // TA 手机里的各个应用，照苹果自带应用的样子排。每个：rows（AI 写的一行行）→ 页面里的内容；push(标题, 内容, 类名) 再盖一层详情。
 import { h, sortZh, onLongPress } from '../../core/util.js';
-import { icon, actionSheet, dialog, busy, toast } from '../../core/ui.js';
+import { icon, actionSheet, dialog, busy, toast, sheet } from '../../core/ui.js';
 import { kvGet, kvSet, kvDel, contact, state, commit } from '../../core/store.js';
 import { generateImage, resolveConn, flat, lookOf } from '../../core/api.js';
 import * as time from '../../core/time.js';
@@ -600,8 +600,19 @@ export const VIEWS = {
     const box = h('div.pk-pane'), nick = nicks(D), me = [myName(), nick.get(myName())], calls = [...D.calls, ...R.filter(r => r[0] !== '联系人' && r[0] !== '留言' && !me.includes(r[0]))].sort((a, b) => ts(b[2]) - ts(a[2])), notes = of(R, '留言').filter(r => !me.includes(r[1])), num = h('div.pk-pad__num'), nm = who => nick.get(who) || who;
     const miss = k => /未接/.test(k), place = (s, who) => !s || /\d\s*[分秒:：]|^\d+$/.test(s) ? (/\d{3}/.test(who) ? '未知' : '手机') : s;   // 以前存的这一格是通话时长，不是归属地
     // D.dial / D.note：你自己的「电话」App 也用这一页，那边按了真打、点留言能听；查手机里没有，就只是样子
-    const callBtn = (who, loc) => h('i.pk-dial', D.dial ? { onclick: e => { e.stopPropagation(); D.dial(who, loc); } } : null, fill('call', 22));
-    const call = r => { const [who, kind = '', t, loc] = r, el = h('div.pk-call' + (miss(kind) ? '.is-miss' : ''), ava(nm(who), D.face?.(who)), h('div', h('b', nm(who)), h('span', h('em', '主号'), place(loc, who))), h('time', when(t)), callBtn(who, loc));
+    const callBtn = (who, loc) => h('i.pk-dial', { onclick: e => { e.stopPropagation(); D.dial ? D.dial(who, loc) : toast(`这是${D.name}的手机，不可以乱动哦 (>﹏<)`); } }, fill('call', 22));
+    // 有留言的未接来电：名字下面写「语音留言」，点开看留言（照 iPhone）。留言和那通未接是同一个人、同一时间；以前生成的没对齐，就配同一个人时间最近、还没配过的那通
+    const vm = new Map(), mc = n => calls.filter(r => miss(r[1]) && r[0] === n[1] && !vm.has(r));
+    // 先把时间一字不差的都配上，剩下的再去找最近的（不然前一条会抢走后一条正好对上的那通）
+    notes.forEach(n => { const r = n.x ? calls.find(r => r.x === n.x) : mc(n).find(r => r[2] === n[2]); if (r) vm.set(r, n); });
+    const done = new Set(vm.values());
+    notes.filter(n => !n.x && !done.has(n)).forEach(n => { const r = mc(n).sort((a, b) => Math.abs(ts(a[2]) - ts(n[2])) - Math.abs(ts(b[2]) - ts(n[2])))[0]; if (r) vm.set(r, n); });
+    // 留言的字和页面上别的字一样过 trs：几段各带翻译、换过语言的都对得上，开着时照页面现在是原文还是译文
+    const listen = n => { if (D.note) return D.note(n); const [, who, t, len, text = ''] = n, p = h('p.as-ph-vm__text', text.replace(/\s*\/\/\s*/g, '\n')); trs(p);   // 「//」是分段，卡片里换成换行
+      const ss = [...p.querySelectorAll('.pk-trs')]; let on = zh;
+      const tr = ss.length ? h('button', { onclick: () => { on = !on; ss.forEach(x => { x.textContent = on ? x._z : x._a; }); tr.textContent = on ? '原' : '译'; } }, on ? '原' : '译') : null;
+      sheet({ title: `${nm(who)} 的语音留言`, content: h('div.as-ph-vm', h('small', [when(t), len].filter(Boolean).join(' · ')), p, tr ? h('div.as-ph-vm__acts', tr) : null) }); };
+    const call = r => { const [who, kind = '', t, loc] = r, n = vm.get(r), el = h('div.pk-call' + (miss(kind) ? '.is-miss' : ''), n ? { onclick: () => listen(n) } : null, ava(nm(who), D.face?.(who)), h('div', h('b', nm(who)), h('span', n ? '语音留言' : [h('em', '主号'), place(loc, who)])), h('time', when(t)), callBtn(who, loc));
       return D.del ? swipe(el, [['trash', '#ff3b30', w => D.del(r, w)]]) : el; };
     const note = r => { const [, who, t, len, text] = r; return h('div.pk-call.is-note', D.note ? { onclick: () => D.note(r) } : null, ava(nm(who), D.face?.(who)), h('div', h('b', nm(who)), h('span', h('em', '主号'), len || '00:00'), h('p', `“${text || ''}”`)), h('time', when(t)), callBtn(who)); };
     const head = (t, go) => h('div.pk-sec', h('b', t), h('button', { onclick: go }, '查看全部'));
