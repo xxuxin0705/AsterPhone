@@ -142,6 +142,8 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 .pk-app.is-raw { background: var(--pk-page); }
 .is-raw .pk-app__body { display: flex; flex-direction: column; padding: 0; }
 .is-raw h1 { margin: 6px 16px 12px; font-size: 36px; font-weight: 700; line-height: 1.1; } .is-raw .pk-top2.is-big { padding-inline: 16px; margin-bottom: 14px; } .is-raw .pk-top2.is-big h1 { margin: 0; }
+/* 往上滑：大标题缩到一半（17px）贴在左边；滑进顶上的内容被磨成雾，越往上越糊、往下渐渐清楚 */
+.is-raw .pk-top2.is-big h1 { transform-origin: left center; transition: scale .35s cubic-bezier(.23, 1, .32, 1); } .is-raw .pk-top2.is-big.is-up h1 { scale: .5; }
 .pk-glass { border: 0; height: 44px; padding: 0 16px; border-radius: 22px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--pk-ink); font-weight: 500; font-size: 18px; line-height: 1; font-family: inherit; cursor: pointer;
   /* 液态玻璃（照作者存的那份做法）：后面的东西看得清、跟着滚动一直在变，只是提亮、加饱和；左上右下各一道边缘光。
      边上往里折那一下（SVG 位移滤镜）试过：作者的安卓上整块按钮和后面的气泡都糊了，不用 */
@@ -239,6 +241,9 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
    左右伸出页面外再被裁掉 */
 .is-raw .pk-top2.is-chat::before { display: none; }   /* 对话页顶上不垫：只有头像、名字、返回那几块玻璃（作者定的） */
 .is-raw .pk-top2:not(.pk-web__top)::before { inset: 0 -24px -6px; background: linear-gradient(var(--pk-page) calc(100% - 6px), transparent); }
+/* 信息、文件夹、通话：没滑时顶上什么都不垫；往上滑了才把滑进去的内容磨成雾（写在上面那条后面，盖得住） */
+.is-raw .pk-top2.is-big::before { inset: 0 -24px -28px; background: color-mix(in srgb, var(--pk-page) 55%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); -webkit-mask-image: linear-gradient(#000 55%, transparent); mask-image: linear-gradient(#000 55%, transparent); opacity: 0; transition: opacity .25s; }
+.is-raw .pk-top2.is-big.is-up::before { opacity: 1; }
 .is-raw .pk-float::before { inset: -6px 0 -16px; background: linear-gradient(transparent, var(--pk-page) 6px); }   /* 底下也一样：只留很短的一截变淡 */
 /* 对话页底下更透：只是淡淡发白，滑过去的气泡还看得见（照作者录的 iPhone 视频） */
 .is-raw .pk-top2.is-chat ~ .pk-float::before { inset: -12px 0 -16px; background: linear-gradient(transparent, color-mix(in srgb, var(--pk-page) 45%, transparent) 60%, color-mix(in srgb, var(--pk-page) 70%, transparent)); }

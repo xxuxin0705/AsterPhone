@@ -80,6 +80,8 @@ export function pull(body) {
     const was = off; off += dy; if (was && Math.sign(off) !== Math.sign(was)) off = 0; set();
   }, { passive: true });
   body.addEventListener('touchend', () => { if (!off) return; off = 0; body.classList.add('is-back'); set(); }, { passive: true });
+  // 标题和按钮同一行的页（信息、文件夹、通话）：往上滑了，大标题缩成小标题、顶上那块磨成雾（照 iPhone 录屏）。抓 capture：哪一层在滚都接得到
+  body.addEventListener('scroll', e => { const hd = e.target.querySelector?.('.pk-top2.is-big'); hd && hd.classList.toggle('is-up', e.target.scrollTop > 6); }, { passive: true, capture: true });
 }
 // 你自己手机里照 iPhone 画的页（电话、短信）：和查手机同一套样子；照 393 宽量的整体缩放，日间 / 夜间跟着手机，外语右上一个「译」
 export function iosPage(app, id, cls = '') {
