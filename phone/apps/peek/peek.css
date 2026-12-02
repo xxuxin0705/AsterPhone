@@ -616,3 +616,24 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 } }
 @keyframes pk-wl-flow { 0% { transform: perspective(900px) rotateY(16deg) scale(.88); opacity: .6; } 50% { transform: none; opacity: 1; } 100% { transform: perspective(900px) rotateY(-16deg) scale(.88); opacity: .6; } }
 @keyframes pk-wl-shine { from { transform: translateX(-55%); } to { transform: translateX(55%); } }
+
+/* 购物车：一张热敏小票，从出纸口打印出来（steps 一顿一顿的，像打印机） */
+.pk-rc__slot { position: relative; margin: 6px 4px 0; padding-top: 8px; overflow: hidden; }
+.pk-rc__slot::before { content: ''; position: absolute; z-index: 1; top: 0; left: 0; right: 0; height: 12px; border-radius: 6px; background: #2c2c2e; box-shadow: inset 0 -3px 4px rgb(0 0 0 / .55); }
+.pk-rc { position: relative; padding: 22px 18px 30px; background: #fbfaf5; color: #2b2b2b; font: 14px/1.6 ui-monospace, 'SF Mono', Menlo, monospace; transition: transform .5s cubic-bezier(.23, 1, .32, 1);
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 14px 100%; }
+@media (prefers-reduced-motion: no-preference) { .pk-rc { animation: pk-rc-print 1.4s steps(18) both; } }
+@keyframes pk-rc-print { from { clip-path: inset(0 0 100% 0); } }   /* 从抬头开始一行行露出来 */
+.pk-rc.is-torn { transform: translateY(14px) rotate(-3deg); }
+.pk-rc__top { display: grid; justify-items: center; gap: 2px; padding-bottom: 12px; border-bottom: 1px dashed #b9b5aa; } .pk-rc__top b { font-size: 17px; letter-spacing: 2px; } .pk-rc__top small { font-size: 12px; color: #888; }
+.pk-rc__shop { padding: 12px 0; border-bottom: 1px dashed #b9b5aa; } .pk-rc__shop > b { display: block; font-size: 13px; color: #888; }
+.pk-rc__row { position: relative; margin-top: 8px; overflow-wrap: anywhere; }
+.pk-rc__line { display: flex; justify-content: space-between; gap: 12px; color: #777; } .pk-rc__line b { color: #2b2b2b; font-weight: 600; }
+.pk-rc__row > small { display: block; font-size: 12px; color: #a09c92; }
+.pk-rc__pen { display: block; margin: 4px 0 2px 8px; font: italic 15px/1.45 'Kaiti SC', STKaiti, KaiTi, cursive; color: #2f58c4; transform: rotate(-1.2deg); transform-origin: left; }
+.pk-rc__row:has(.pk-rc__stamp) .pk-rc__pen { padding-right: 70px; }   /* 心里话别被章盖住 */
+.pk-rc__stamp { position: absolute; right: 2px; bottom: -10px; display: grid; place-items: center; width: 64px; height: 64px; border: 2px solid #d6302b; border-radius: 50%; color: #d6302b; font: 700 11px/1 system-ui, sans-serif; letter-spacing: -.5px; font-style: normal; transform: rotate(-14deg); opacity: .85; mix-blend-mode: multiply; pointer-events: none; }
+.pk-rc__sum { display: flex; justify-content: space-between; align-items: baseline; padding-top: 12px; } .pk-rc__sum b { font-size: 17px; }
+.pk-rc__code { height: 40px; margin: 16px 12px 6px; background: repeating-linear-gradient(90deg, #2b2b2b 0 2px, #0000 2px 4px, #2b2b2b 4px 5px, #0000 5px 8px, #2b2b2b 8px 11px, #0000 11px 12px, #2b2b2b 12px 13px, #0000 13px 17px); }
+.pk-rc__end { display: block; text-align: center; font-size: 12px; color: #999; letter-spacing: 2px; }
+.pk-rc__pay { display: block; margin: 18px auto 4px; padding: 10px 44px; border: 0; border-radius: 999px; background: var(--tint); color: #fff; font-size: 16px; font-weight: 600; transition: transform .16s cubic-bezier(.23, 1, .32, 1); } .pk-rc__pay:active { transform: scale(.97); }

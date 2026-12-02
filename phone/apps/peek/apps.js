@@ -651,8 +651,17 @@ export const VIEWS = {
     tab('通话');
     return [box, float];
   },
-  购物车: R => [...R.map(([name, price, n, shop, why]) => h('div.pk-card', h('small', shop), h('b', name), h('div.pk-card__foot', h('strong', '¥' + yuan(price)), h('span', '×' + (parseInt(n) || 1))), why && h('q', why))),
-    h('div.pk-sum', '合计 ', h('strong', '¥' + R.reduce((a, r) => a + yuan(r[1]) * (parseInt(r[2]) || 1), 0).toFixed(2)))],
+  // 购物车是一张小票：从出纸口一行行「打印」出来，按店分段；TA 的心里话像拿笔写在边上；买给你的盖个红章；点结算小票被撕一下（作者定的）
+  购物车: (R, push, D) => {
+    const me = [myName(), nicks(D).get(myName())], d = time.isStory() ? time.story().date : new Date(), cnt = r => parseInt(r[2]) || 1;
+    const item = ([name, price, , , why, days, who], k) => h('div.pk-rc__row', h('div', name), h('div.pk-rc__line', h('span', `${yuan(price)} × ${k}`), h('b', (yuan(price) * k).toFixed(2))),
+      parseInt(days) > 0 ? h('small', `加购 ${parseInt(days)} 天`) : null, why ? h('i.pk-rc__pen', why) : null, me.includes(String(who || '').trim()) ? h('em.pk-rc__stamp', '送你的？') : null);
+    const paper = h('div.pk-rc', h('div.pk-rc__top', h('b', '购 物 清 单'), h('small', `${D.name} · ${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`)),
+      [...new Set(R.map(r => r[3] || ''))].map(s => h('div.pk-rc__shop', h('b', s || '其他'), R.filter(r => (r[3] || '') === s).map(r => item(r, cnt(r))))),
+      h('div.pk-rc__sum', h('span', `共 ${R.reduce((a, r) => a + cnt(r), 0)} 件`), h('b', '合计 ¥' + R.reduce((a, r) => a + yuan(r[1]) * cnt(r), 0).toFixed(2))), h('div.pk-rc__code'), h('small.pk-rc__end', '* 谢 谢 惠 顾 *'));
+    const pay = h('button.pk-rc__pay', { onclick: () => { paper.classList.add('is-torn'); setTimeout(() => { paper.classList.remove('is-torn'); toast(`这是${D.name}的购物车哦，不能替 TA 付钱 (>﹏<)`); }, 650); } }, '结算');
+    return [h('div.pk-rc__slot', paper), pay];
+  },
   饿了吗: R => R.map(([shop, what, price, t, note]) => h('div.pk-card', h('div.pk-card__head', h('b', shop), h('span', '已送达')), h('p', what), h('div.pk-card__foot', h('time', t), h('strong', '¥' + yuan(price))), note && h('q', '备注：' + note))),
   // 日历：上面一张天气，下面五天一排（能往前往后翻），点哪天看哪天的事
   // 日历：上面一整个月（左右滑换月），每天一个圆——TA 那天的心情表情，没写心情就用那天第一件事配的表情（旧的没配表情的是个小点）；下面列选中那天的心情和安排，过去的变浅
