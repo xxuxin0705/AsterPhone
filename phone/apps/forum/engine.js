@@ -54,6 +54,10 @@ export async function addPosts(ps) {
   if (add.length) land?.(add);
   return add.length;
 }
+/** 查手机里 TA 回了你的帖：{ 帖子 id: [楼层] } 接到你论坛那条帖底下 */
+export async function addFloors(by) {
+  await toReal(d => { for (const p of d.posts) if (by[p.id]) { p.floors = [...p.floors || [], ...by[p.id]]; p.cmts = Math.max(p.cmts || 0, p.floors.length); } });
+}
 let land = null;
 export const onLand = f => { land = f; };
 // 最多留 300 条：超了删最旧的，收藏的不删
@@ -270,6 +274,8 @@ function floorOf(l, p, all, mine) {
   const to = m[2] === '楼主' ? 'op' : m[2] ? (all[+m[2] - 1] || {}).id || 'op' : '';
   return { id: uid('ff'), by, to, text, tr, likes: rnd(40), ...time.stamp() };
 }
+// 我发的帖谁能看（发帖时选；仅自己可见的不出评论）
+const VISN = { fans: '这条只有关注了楼主的人看得到，来评论的只会是楼主的粉丝。', friends: '这条发在好友圈：只有和楼主互相关注的熟人看得到，路人看不到、不会来评论。' };
 /** 给这条帖出几层楼（自己发的帖、以前没带评论的帖第一次点开，或者「再来一些」） */
 export async function thread(p, stop, { focus = '', count } = {}) {
   await load();
@@ -277,7 +283,7 @@ export async function thread(p, stop, { focus = '', count } = {}) {
   const raw = await generate({ conn: resolveConn('text', 'forum'), system: '', app: '论坛', stop,
     prompt: compose('forumThread', { thread: threadText(p), platform: platform(), story: st, time: time.forPrompt(), count: count || (first ? '10～15' : '5～8'),
       world: (await worldBlock(st, anon ? [] : crowd(), '', '', false, 'forum')).world, people: anon ? '（匿名区：名字都写「匿名 几号」，同一个人编号不变，楼主写「楼主」）' : posters('local'),
-      lang: langRule(p.board, trHow(''), '每个人用自己的语言'), focus: [mineNote(p), focus].filter(Boolean).join('\n'),
+      lang: langRule(p.board, trHow(''), '每个人用自己的语言'), focus: [mineNote(p), VISN[p.vis], focus].filter(Boolean).join('\n'),
       atme: atMe(p.board), likes: anon ? '' : likesAsk(p) }) });
   const list = p.floors || [], add = [], mine = new Set(myNames()), likes = [];
   for (const l of clean(raw).split('\n').map(x => x.trim()).filter(Boolean)) {
@@ -294,9 +300,9 @@ export async function thread(p, stop, { focus = '', count } = {}) {
   return add;
 }
 /** 我发帖：马上存好、返回这条（别人的回复由页面接着找 AI） */
-export async function post({ board, title = '', text, tr = '', pic = '', rp = '', dev = '' }) {
+export async function post({ board, title = '', text, tr = '', pic = '', rp = '', dev = '', vis = '' }) {
   await load();
-  const p = { id: uid('fp'), board, by: meBy(board === 'anon'), title: title.slice(0, 40), text, tr, img: '', pic, rp, dev, likes: 0, cmts: 0, reposts: 0, floors: [], ...time.stamp() };
+  const p = { id: uid('fp'), board, by: meBy(board === 'anon'), title: title.slice(0, 40), text, tr, img: '', pic, rp, dev, likes: 0, cmts: 0, reposts: 0, floors: [], ...time.stamp(), ...(vis && { vis }) };
   D.posts.unshift(p); prune(); await save();
   return p;
 }

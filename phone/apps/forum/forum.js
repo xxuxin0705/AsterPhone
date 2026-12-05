@@ -100,13 +100,13 @@ async function atPick(t) {
 }
 /** 我 @ 了谁：出评论时让 TA 来 */
 const atNote = text => { const ns = [...new Set([...text.matchAll(AT)].map(m => m[1]))]; return ns.length ? `里面 @ 了 ${ns.join('、')}，被 @ 的人看到了会来回（用 TA 的网名）。` : ''; };
-/** 正文 + 翻译：上下对照时翻译常显示；「点了才显示」时显示按钮，点一下这一条在原文 / 中文之间换 */
-function tx(o, cls) {
-  const t = h('div.' + cls, rich(o.text));
-  if (!o.tr) return [t];
-  let zh = false;
-  return [t, h('div.as-fo-post__tr', o.tr), h('button.as-fo-trbtn', { onclick: function (e) { e.stopPropagation(); zh = !zh; t.replaceChildren(...rich(zh ? o.tr : o.text)); this.textContent = zh ? '查看原文' : '查看翻译'; } }, '查看翻译')];
-}
+/** 外语只显示一种：右上角「译」一下，整个论坛的原文 / 中文一起换（只换字，不重画） */
+const isZh = () => phone().dataset.forumZh === '1';
+function trEl(o, el, f = x => [x]) { const show = () => el.replaceChildren(...f(isZh() && o.tr ? o.tr : o.text)); if (o.tr) { el.classList.add('as-fo-tx'); el._flip = show; } show(); return el; }
+const tx = (o, cls) => [trEl(o, h('div.' + cls), rich)];
+// 这一页没有外语就不显示（CSS）
+// 按钮上的字（译 / 原）跟着手机上的记号走（CSS），换了底部标签也对得上
+const trTog = () => h('button.as-navbar__btn.as-fo-trtog', { 'aria-label': '原文 / 中文', onclick: () => { phone().dataset.forumZh = isZh() ? '' : '1'; document.querySelectorAll('.as-fo-tx').forEach(e => e._flip()); } });
 function likeBtn(o) {
   const n = h('span.as-fo-act__n', E.fmt(o.likes));
   const b = h('button.as-fo-act.is-like' + (o.liked ? '.is-on' : ''), { 'aria-label': '赞', dataset: { n: o.likes || 0 }, onclick: e => {
@@ -159,10 +159,10 @@ function postMenu(p) {
 }
 function editPost(p) {
   // 发成外语的帖子：改的是中文那份，改了按映像里我说的语言重翻
-  const zh = p.tr || p.text, nt = noTitle() && p.title, title = input({ value: p.title || '', placeholder: '标题' }), body = textarea({ value: nt ? p.title + '\n' + zh : zh, rows: 6, placeholder: '正文' }), from = fromChip(p.dev);
-  editSheet('编辑', [noTitle() ? null : field('标题', title), field('正文', body), field('来自', from), liveTr(body).box].filter(Boolean), () => {
+  const zh = p.tr || p.text, nt = noTitle() && p.title, title = input({ value: p.title || '', placeholder: '标题' }), body = textarea({ value: nt ? p.title + '\n' + zh : zh, rows: 6, placeholder: '正文' }), from = fromChip(p.dev), vis = p.by.k === 'me' && !p.by.anon && visChip(p.vis);
+  editSheet('编辑', [noTitle() ? null : field('标题', title), field('正文', body), field('来自', from), vis && field('谁能看', vis), liveTr(body).box].filter(Boolean), () => {
     const t = body.value.trim(); if (!t) { toast('写点什么'); return false; }
-    p.title = noTitle() ? '' : title.value.trim().slice(0, 40); p.dev = from.value;
+    p.title = noTitle() ? '' : title.value.trim().slice(0, 40); p.dev = from.value; if (vis) { if (vis.value) p.vis = vis.value; else delete p.vis; }
     (t === zh ? Promise.resolve() : myOut(t).then(([x, z]) => { p.text = x; p.tr = z; })).then(() => {
       E.save(); document.querySelectorAll(`article.as-fo-post[data-id="${p.id}"]`).forEach(a => a.replaceWith(card(p, a.classList.contains('is-full')))); applyTexts(); });
   });
@@ -196,12 +196,12 @@ function card(p, full) {
     g ? h('div.as-fo-post__group' + (g.base ? '.is-base' : ''), { onclick: e => { e.stopPropagation(); openBoard(g.id); } }, h('span.as-fo-post__gicon', g.name.slice(0, 1)), h('span.as-fo-post__gname', g.name)) : null,
     h('span.as-fo-post__ava', { onclick: toUser }, ava(p.by, 42, true), w.v ? h('i.as-fo-post__badge.is-' + w.v) : null),
     h('div.as-fo-post__head', h('span.as-fo-post__name' + (w.vip ? '.is-vip' : ''), { onclick: toUser }, w.name), vipEl(w, true), w.v ? vMark() : null,
-      h('span.as-fo-post__meta', h('span.as-fo-post__time', when(p.at)), p.dev || w.ip ? h('span.as-fo-post__from', '来自 ', h('b', p.dev || w.ip)) : null, g ? h('span.as-fo-post__in', g.name) : null)),
+      h('span.as-fo-post__meta', h('span.as-fo-post__time', when(p.at)), p.vis ? h('span.as-fo-post__vis', VIS.find(y => y[0] === p.vis)[1]) : null, p.dev || w.ip ? h('span.as-fo-post__from', '来自 ', h('b', p.dev || w.ip)) : null, g ? h('span.as-fo-post__in', g.name) : null)),
     followBtn(p.by), postMenu(p),
     p.title && !noTitle() ? h('div.as-fo-post__title', p.title) : null,
     ...tx(p.title && noTitle() ? { ...p, text: p.title + '\n' + p.text } : p, 'as-fo-post__text'),   // 微博没有标题：以前带标题的帖，标题当正文第一行
     picEl(p), p.rp ? rpEl(p) : null,
-    top ? h('div.as-fo-post__hotcmt', h('b', E.floorWho(p, top) + '：'), top.text) : null,
+    top ? h('div.as-fo-post__hotcmt', h('b', E.floorWho(p, top) + '：'), trEl(top, h('span'))) : null,
     h('span.as-fo-post__count', E.fmt(p.cmts)),
     h('div.as-fo-post__acts', act('repost', p.reposts, e => { e.stopPropagation(); repost(p); }), act('comment', p.cmts, full ? null : e => { e.stopPropagation(); openPost(p); }), likeBtn(p)));
 }
@@ -231,6 +231,13 @@ async function askFrom(title, cur, ip) {
 function fromChip(v) {
   const b = h('button.as-fo-acc', { onclick: async e => { e.stopPropagation(); const x = await askFrom('来自', b.value); if (x != null) paint(x); } });
   const paint = x => { b.value = x; b.textContent = x ? '来自 ' + x : '来自'; };
+  paint(v || ''); return b;
+}
+/** 我发的帖谁能看：公开 / 粉丝 / 好友圈 / 仅自己（照微博） */
+const VIS = [['', '公开'], ['fans', '粉丝可见'], ['friends', '好友圈'], ['self', '仅自己可见']];
+function visChip(v) {
+  const b = h('button.as-fo-acc', { onclick: async e => { e.stopPropagation(); const x = await actionSheet('谁能看', VIS.map(([k, label]) => ({ value: k || 'all', label, active: k === b.value }))); if (x) paint(x === 'all' ? '' : x); } });
+  const paint = x => { b.value = x; b.textContent = VIS.find(y => y[0] === x)[1]; };
   paint(v || ''); return b;
 }
 function accChip() {
@@ -291,11 +298,12 @@ function writePage(o) {
 /** 发帖：选版块 / 小组、来自；微博样式没有标题 */
 function compose(b0) {
   let board = ['follow', 'all'].includes(b0) || !E.groupOf(b0) ? 'global' : b0;
-  const from = fromChip(''), where = h('div.as-fo-pick', E.boards().map(g => h('button' + (g.id === board ? '.is-on' : ''), { dataset: { b: g.id }, onclick: () => {
-    board = g.id; where.querySelectorAll('button').forEach(x => x.classList.toggle('is-on', x.dataset.b === board));
+  const from = fromChip(''), vis = visChip(''), where = h('div.as-fo-pick', E.boards().map(g => h('button' + (g.id === board ? '.is-on' : ''), { dataset: { b: g.id }, onclick: () => {
+    board = g.id; where.querySelectorAll('button').forEach(x => x.classList.toggle('is-on', x.dataset.b === board)); vis.hidden = board === 'anon';   // 匿名区没有谁能看
   } }, g.base ? word('forum.tab.' + g.id) : g.name)));
-  writePage({ head: word('forum.post.new'), ph: noTitle() ? '分享新鲜事…' : '正文', title: !noTitle(), pic: true, chips: [where, from], done: async x => {
-    const p = await E.post({ board, ...x, dev: from.value }); landed([p]); openPost(p);
+  vis.hidden = board === 'anon';
+  writePage({ head: word('forum.post.new'), ph: noTitle() ? '分享新鲜事…' : '正文', title: !noTitle(), pic: true, chips: [where, from, vis], done: async x => {
+    const p = await E.post({ board, ...x, dev: from.value, vis: board === 'anon' ? '' : vis.value }); landed([p]); openPost(p);
   } });
 }
 
@@ -368,7 +376,7 @@ function homePane(feeds, isHome) {
     for (const [k, el] of Object.entries(made)) el.hidden = k !== f;
   }
   return { el: box, title: sw, left: isHome ? [h('button.as-fo-navgroups', { onclick: openGroups }, W('forum.group'))] : [],
-    right: [navBtn('search', '搜索', () => openSearch('')), refresh, h('span.as-fo-navpost', navBtn('edit', word('forum.post.new'), () => compose(R.feed)))].filter(Boolean),
+    right: [navBtn('search', '搜索', () => openSearch('')), ...E.isLent() ? [trTog()] : [refresh, trTog(), h('span.as-fo-navpost', navBtn('edit', word('forum.post.new'), () => compose(R.feed)))]],   // TA 手机里不刷新、不替 TA 发帖
     first: () => show(cur), feed: () => cur };
 }
 /* ---------- 消息：动态（关注的人新发的）/ 提醒（评论、赞）/ 私信；样子定有哪几栏 ---------- */
@@ -385,7 +393,7 @@ function received(d) {
   return out.sort((a, b) => b.f.at - a.f.at);
 }
 const sigOf = d => d.posts.length + ':' + d.posts.reduce((n, p) => n + (p.floors || []).length + (p.likes || 0), 0);
-const snip = (p, o) => (o.pic ? h('img.as-fo-cmt__pic', { src: o.pic, alt: '' }) : h('div.as-fo-cmt__snip', o.title || o.text));
+const snip = (p, o) => (o.pic ? h('img.as-fo-cmt__pic', { src: o.pic, alt: '' }) : (o.title ? h('div.as-fo-cmt__snip', o.title) : trEl(o, h('div.as-fo-cmt__snip'))));
 /** 消息里的一条：谁、做了什么、什么时候，下面是内容，右边是原帖 */
 function noteRow(p, o, by, k, body, right = snip(p, p)) {
   return h('div.as-fo-cmt', { onclick: () => openPost(p) },
@@ -396,7 +404,7 @@ const replyBtns = (p, f) => h('div.as-fo-cmt__btns', h('button.as-fo-cmt__btn', 
 /** 消息里三栏的东西（新的在前）：{ at 时间, el() 画这一条 }；还没点开看过的算未读 */
 const NOTES = {
   at: d => {   // 别人的帖子、评论里 @ 了我的网名
-    const me = E.myNames(), hit = t => me.some(n => String(t).includes('@' + n)), got = [];
+    const me = [...E.myNames(), ...state.forum.ta?.names || []], hit = t => me.some(n => String(t).includes('@' + n)), got = [];
     for (const p of d.posts) {
       if (!mine(p.by) && !p.by.anon && hit(p.text)) got.push({ at: p.at, el: () => noteRow(p, p, p.by, 'forum.at.post', tx(p, 'as-fo-cmt__text'), p.pic ? snip(p, p) : null) });
       for (const f of p.floors || []) if (!mine(floorBy(p, f)) && hit(f.text)) got.push({ at: f.at, el: () => noteRow(p, f, floorBy(p, f), 'forum.at.cmt', [...tx(f, 'as-fo-cmt__text'), replyBtns(p, f)]) });
@@ -404,7 +412,7 @@ const NOTES = {
     return got;
   },
   cmts: d => received(d).map(({ p, f, up }) => ({ at: f.at, el: () => noteRow(p, f, floorBy(p, f), up ? 'forum.cmt.reply' : 'forum.cmt.post',
-    [...tx(f, 'as-fo-cmt__text'), up ? h('div.as-fo-cmt__quote', `@${E.floorWho(p, up)}：${up.text}`) : null, replyBtns(p, f)]) })),
+    [...tx(f, 'as-fo-cmt__text'), up ? h('div.as-fo-cmt__quote', `@${E.floorWho(p, up)}：`, trEl(up, h('span'))) : null, replyBtns(p, f)]) })),
   likes: d => {   // 谁赞了我的帖子、我的评论；没留名字的路人合成一条「还有 N 人」
     const got = [];
     for (const p of d.posts) for (const o of [p, ...(p.floors || [])]) {
@@ -430,7 +438,7 @@ function markBadges() {
   });
 }
 function openNotes(k) {
-  const pg = page({ app: 'forum', id: 'forum-' + k, title: word('forum.inbox.' + k), back: true }), list = h('div.as-fo-cmts');
+  const pg = page({ app: 'forum', id: 'forum-' + k, title: word('forum.inbox.' + k), back: true, right: [trTog()] }), list = h('div.as-fo-cmts');
   E.load().then(d => {
     const r = NOTES[k](d).sort((a, b) => b.at - a.at);
     list.replaceChildren(...(r.length ? r.map(x => x.el()) : [empty('还没有消息')])); applyTexts();
@@ -444,7 +452,7 @@ function dynRows(d) {
     const g = E.groupOf(p.board);
     return h('div.as-fo-dyn', { onclick: () => openPost(p) }, h('span.as-fo-dyn__ava', { onclick: e => { e.stopPropagation(); openUser(p.by); } }, ava(p.by, 44, true)),
       h('div.as-fo-dyn__main', h('div.as-fo-dyn__who', h('b', E.who(p.by).name), ' ', g && !g.base ? word('forum.dyn.in').replace('{g}', g.name) : word('forum.dyn.post')),
-        h('div.as-fo-dyn__text', p.text), p.pic ? h('img.as-fo-dyn__pic', { src: p.pic, alt: '' }) : null, h('div.as-fo-dyn__time', when(p.at))));
+        trEl(p, h('div.as-fo-dyn__text')), p.pic ? h('img.as-fo-dyn__pic', { src: p.pic, alt: '' }) : null, h('div.as-fo-dyn__time', when(p.at))));
   }) : [empty('还没有动态')];
 }
 function inboxPane() {
@@ -462,16 +470,16 @@ function inboxPane() {
     markBadges(); E.load().then(d => { if (sigOf(d) === sig) return; sig = sigOf(d); dyn.replaceChildren(...dynRows(d)); applyTexts(); });   // 有新东西才重画
     E.dmList().then(ds => { const g = ds.map(x => keyOf(x.by) + x.list.length).join(); if (g === dsig) return; dsig = g; dmBox.replaceChildren(...(ds.length ? ds.map(dmRow) : [empty('还没有私信')])); });
   };
-  return { el: h('div.as-fo-inbox', ...panes), title: sw, onShow, right: [navBtn('gear', '设置', openSettings)] };
+  return { el: h('div.as-fo-inbox', ...panes), title: sw, onShow, right: [trTog(), navBtn('gear', '设置', openSettings)] };
 }
 /* ---------- 私信（照真微博） ---------- */
-const dmRow = d => { const m = d.list.at(-1); return h('button.as-fo-dmrow', { onclick: () => openDm(d.by) }, ava(d.by, 48, true), h('span.as-fo-dmrow__main', h('b', E.who(d.by).name), h('small', m.pic ? '[图片]' : m.text)), h('small.as-fo-dmrow__at', when(m.at))); };
+const dmRow = d => { const m = d.list.at(-1); return h('button.as-fo-dmrow', { onclick: () => openDm(d.by) }, ava(d.by, 48, true), h('span.as-fo-dmrow__main', h('b', E.who(d.by).name), m.pic ? h('small', '[图片]') : trEl(m, h('small'))), h('small.as-fo-dmrow__at', when(m.at))); };
 /** 一个人的私信：TA 回过以前只能发 2 条文字；发出去不自动回，点「让 TA 回」才找 AI。营销号那个键是「投稿」：上次投完以后发的合成一篇，营销号回句「收到」就发出来 */
 async function openDm(by) {
   const d = await E.dmOf(by), w = E.who(by), k = keyOf(by), bot = by.k === 'bot';
-  const pg = page({ app: 'forum', id: 'forum-dm', title: w.name, back: true });
+  const pg = page({ app: 'forum', id: 'forum-dm', title: w.name, back: true, right: [trTog()] });
   const bubble = m => h('div.as-fo-dm__msg' + (m.me ? '.is-me' : ''), m.me ? null : h('span', { onclick: () => openUser(by) }, ava(by, 36, true)),
-    h('div.as-fo-dm__bub', m.pic ? h('img', { src: m.pic, alt: '' }) : m.text, m.tr ? h('small', m.tr) : null));
+    h('div.as-fo-dm__bub', m.pic ? h('img', { src: m.pic, alt: '' }) : trEl(m, h('span'))));
   const list = h('div.as-fo-dm__list', d.list.map(bubble));
   const add = () => { list.append(...d.list.slice(list.children.length).map(bubble)); pg.body.scrollTop = pg.body.scrollHeight; paint(); };
   const note = h('div.as-fo-dm__note', '在对方回复你之前，你只能发送 2 条文字消息。');
@@ -511,12 +519,12 @@ function mePane(p) {
   const bar = h('div.as-fo-editbar', { hidden: true }, h('span', ib('download', '导入', importMe), ib('upload', '导出', exportMe), ib('bookmark', '存成套装', () => saveSet('me:' + E.F().cur))), h('b', '编辑主页'), h('span', h('button.is-done', { onclick: () => edit(false) }, '完成')));
   const edit = on => { bar.hidden = !on; R.meEdit(on); if (!on) toast('已保存'); };
   p.el.querySelector('.as-navbar').append(bar);   // 盖在原来的顶栏上，高度、位置都跟顶栏一样
-  return { el: box, title: E.who({ k: 'me', id: E.curAcc().id }).name, onShow: () => {}, right: [navBtn('search', '搜索', () => openSearch('')), navBtn('edit', '编辑主页', () => edit(true)), navBtn('gear', '设置', openSettings)] };
+  return { el: box, title: E.who({ k: 'me', id: E.curAcc().id }).name, onShow: () => {}, right: [navBtn('search', '搜索', () => openSearch('')), navBtn('edit', '编辑主页', () => edit(true)), trTog(), navBtn('gear', '设置', openSettings)] };
 }
 /** 发现 / 小组页：样子放哪些积木；发现页第一块是搜索框时放到顶栏 */
 function blocksPane(kind, title) {
   const bl = look().layout[kind] || [], top = kind === 'discover' && bl[0] === 'search';
-  const right = kind === 'discover' ? [jobBtn('feed:global', () => [icon('repeat', 20, 1.9)], () => feedTo('global'))] : [];
+  const right = [trTog(), ...(kind === 'discover' ? [jobBtn('feed:global', () => [icon('repeat', 20, 1.9)], () => feedTo('global'))] : [])];
   return { el: h('div.as-fo-blocks', (top ? bl.slice(1) : bl).map(b => BLOCK[b]())), title: top ? BLOCK.search() : title, right };
 }
 /** 微博首页左上角「超话」：小组页单独打开 */
@@ -529,7 +537,6 @@ export function open() {
   applyLook();
   // 样子都是照 393 宽的真手机量的：手机窄就整体缩一点，宽就放一点，看着和真 App 一样大（打开时算一次）
   phone().style.setProperty('--fo-zoom', (phone().clientWidth / 393).toFixed(3));
-  phone().dataset.forumTr = E.A().tr || 'both';
   const p = page({ app: 'forum', id: 'forum-home', title: '论坛', large: true, back: true, cls: 'as-fo-root' });
   const titleEl = p.nav.querySelector('.as-navbar__title'), right = p.nav.querySelector('.as-navbar__right'), left = h('span.as-fo-navleft');
   titleEl.before(left);
@@ -553,7 +560,7 @@ export function open() {
     right.replaceChildren(...(x.right || []));
     p.el.dataset.tab = tabs[i].page; p.body.scrollTop = 0; applyTexts();
   }
-  p.el.append(h('button.as-fo-fab', { 'aria-label': word('forum.post.new'), onclick: () => compose(R.feed) }, icon('edit', 22, 2)), bar);
+  p.el.append(E.isLent() ? '' : h('button.as-fo-fab', { 'aria-label': word('forum.post.new'), onclick: () => compose(R.feed) }, icon('edit', 22, 2)), bar);
   p.body.addEventListener('scroll', () => p.el.classList.toggle('is-up', p.body.scrollTop > 200), { passive: true });   // 「我」：背景图翻上去了，顶栏变白
   R = { el: p.el, feed: 'global' };
   show(0); markBadges();
@@ -570,7 +577,7 @@ function floorEl(p, f, i) {
     h('span.as-fo-floor__ava', { onclick: e => { e.stopPropagation(); const u = f.by.op ? p.by : f.by; if (!u.anon) openUser(u); } }, ava(f.by.op ? p.by : f.by, 32, true)),
     h('div.as-fo-floor__main',
       h('div.as-fo-floor__who', h('span.as-fo-floor__name' + (w.vip ? '.is-vip' : ''), w.name), vipEl(w, true), w.v ? vMark() : null, f.by.op ? W('forum.op', 'span.as-fo-floor__op') : null, to ? h('span.as-fo-floor__to', '回复 ' + to) : null),
-      up ? h('div.as-fo-floor__quote', h('b', E.floorWho(p, up) + '：'), up.text) : null,
+      up ? h('div.as-fo-floor__quote', h('b', E.floorWho(p, up) + '：'), trEl(up, h('span'))) : null,
       ...tx(f, 'as-fo-floor__text'),
       h('div.as-fo-floor__meta', no ? h('span.as-fo-floor__no', no.replace('{n}', i + 1)) : null, h('span.as-fo-floor__time', when(f.at)), likeBtn(f))));
 }
@@ -589,12 +596,13 @@ function replySheet(p, to, floors) {
   } });
 }
 function openPost(p) {
-  const pg = page({ app: 'forum', id: 'forum-post', title: E.groupName(p.board) || word('forum.act.comment'), back: true, right: [jobBtn('thread:' + p.id, () => [icon('chatdots', 22, 1.8)], () => ask())] });
+  const pg = page({ app: 'forum', id: 'forum-post', title: E.groupName(p.board) || word('forum.act.comment'), back: true, right: [trTog(), jobBtn('thread:' + p.id, () => [icon('chatdots', 22, 1.8)], () => ask())] });
   pg.el.dataset.post = p.id;
   const floors = h('div.as-fo-floors', (p.floors || []).map((f, i) => floorEl(p, f, i)));
   // 出评论只在点了才出（右上的评论键、底下「再来一些」）：自己发的帖、投的稿也一样
   // 楼里我说过、还没人接的那几层：直接从楼层里找，不另外记
   const ask = () => {
+    if (p.vis === 'self') { toast('仅自己可见，别人看不到'); return; }
     const fl = p.floors || [], wait = fl.map((f, i) => [f, i]).filter(([f, i]) => mine(floorBy(p, f)) && !fl.slice(i + 1).some(x => !mine(floorBy(p, x)) && (x.to === f.id || !f.to)));   // 我说的那层后面还没有别人回它（没指名回谁的，后面有人说话就算接了）
     const q = wait.map(([f, i]) => { const up = f.to && f.to !== 'op' && fl.find(x => x.id === f.to); return `${myName()}（${E.who(f.by).name}）在 ${i + 1} 楼${up ? '回复了' + E.floorWho(p, up) : '说'}：「${f.text}」。${up ? '被回复的人要回 TA。' : ''}${atNote(f.text)}`; }).join('\n');
     return runThread(p, q ? { focus: q + '\n别人想回就回。', count: '3～6' } : fl.length ? {} : { count: '10～15', focus: [p.sub ? `这条是 ${myName()} 匿名投的稿，营销号替 TA 发出来；网友不知道是谁投的。` : '', atNote(p.text)].filter(Boolean).join('') });
@@ -635,7 +643,7 @@ const tintOf = u => tints.get(u) || tints.set(u, new Promise(ok => {
 const same = (a, b) => !a.anon && a.k === b.k && (a.id ? a.id === b.id : a.name === b.name);
 function openUser(by) {
   // 右上「···」：编辑资料（别人的也能改，改的只是论坛里看到的样子）、装扮
-  const pg = page({ app: 'forum', id: 'forum-user', title: E.who(by).name, back: true, right: [navBtn('more', '更多', async () => {
+  const pg = page({ app: 'forum', id: 'forum-user', title: E.who(by).name, back: true, right: [trTog(), navBtn('more', '更多', async () => {
     const x = await actionSheet(E.who(by).name, [{ value: 'edit', label: '编辑资料', icon: 'edit' }, { value: 'dress', label: '装扮', icon: 'palette' }]);
     if (x === 'dress') v.decorate();
     if (x === 'edit') editUser(by, v);
@@ -842,7 +850,7 @@ function userView(by, host) {
 /* ---------- 小组页（豆瓣的小组 / 微博的超话、同城、树洞 / 推特的社群） ---------- */
 function openBoard(id) {
   const g = E.groupOf(id); if (!g) return;
-  const pg = page({ app: 'forum', id: 'forum-board', title: g.name, back: true, right: [jobBtn('feed:' + id, () => [icon('repeat', 20, 1.9)], () => feedTo(id)), navBtn('edit', word('forum.post.new'), () => compose(id))] });
+  const pg = page({ app: 'forum', id: 'forum-board', title: g.name, back: true, right: [trTog(), jobBtn('feed:' + id, () => [icon('repeat', 20, 1.9)], () => feedTo(id)), navBtn('edit', word('forum.post.new'), () => compose(id))] });
   const join = !g.base && h('button.as-fo-join' + (g.joined ? '.is-on' : ''), { onclick: () => { g.joined = !g.joined; commit('forum'); join.classList.toggle('is-on', g.joined); join.replaceChildren(W(g.joined ? 'forum.joined' : 'forum.join')); applyTexts(); } }, W(g.joined ? 'forum.joined' : 'forum.join'));
   const list = h('div');
   pg.body.append(h('div.as-fo-boardhead', h('span.as-fo-board__icon', g.name.slice(0, 1)), h('div.as-fo-boardhead__main', h('b.as-fo-boardhead__name', g.name),
@@ -861,7 +869,7 @@ function openHot() {
 }
 /* ---------- 搜索：先在存着的帖子里找；「全网搜」按这个词刷一批（一次调用） ---------- */
 function openSearch(q0) {
-  const pg = page({ app: 'forum', id: 'forum-search', title: '搜索', back: true });
+  const pg = page({ app: 'forum', id: 'forum-search', title: '搜索', back: true, right: [trTog()] });
   const q = input({ value: q0, placeholder: '搜索' }), res = h('div.as-fo-list');
   const find = async () => {
     const k = q.value.trim(), d = await E.load();
@@ -891,7 +899,6 @@ function openSettings() {
   pg.body.append(h('div.as-fo-set', group('', [item({ icon: 'user', title: '我的号', chevron: true, onClick: openAccounts }), item({ icon: 'star', color: 'orange', title: '营销号', chevron: true, onClick: openBots }),
     item({ icon: 'users', color: 'green', title: '熟人', chevron: true, onClick: openPeople })]),
     group('', [region]),
-    group('显示', [field('外语', segmented([['both', '上下对照'], ['tap', '点了才显示']], A.tr, v => { A.tr = v; commit('apps'); phone().dataset.forumTr = v; }))]),
     group('刷新', [field('一次刷几条', segmented([4, 6, 8, 10].map(n => [n, String(n)]), A.count || 6, v => { A.count = v; commit('apps'); })), toggleItem({ title: '刷新时帮我发帖' }, !!A.mePost, v => { A.mePost = v; commit('apps'); })])));
   nav.push(pg.el);
 }

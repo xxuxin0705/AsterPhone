@@ -44,9 +44,10 @@
 .as-fo-post__title { margin-top: 10px; font: 700 16px/1.4 var(--font-ui); }
 .as-fo-post__text { margin-top: 8px; font: 400 15px/1.6 var(--font-ui); white-space: pre-wrap; overflow-wrap: anywhere; }
 .as-fo-topic { color: var(--fo-link); cursor: pointer; }
-.as-fo-post__tr { margin-top: 4px; font: 400 13.5px/1.55 var(--font-ui); color: var(--fo-ink-2); white-space: pre-wrap; }
-.as-fo-trbtn { justify-self: start; border: 0; background: none; padding: 4px 0 0; color: var(--fo-link); font: 400 13px/1.2 var(--font-ui); cursor: pointer; }
-.as-phone[data-forum-tr="tap"] .as-fo-post__tr, .as-phone:not([data-forum-tr="tap"]) .as-fo-trbtn { display: none; }
+.as-fo-trtog { font: 600 16px/1 var(--font-ui); }
+.as-fo-trtog::after { content: '译'; }
+.as-phone[data-forum-zh="1"] .as-fo-trtog::after { content: '原'; }
+.as-page:not(:has(.as-fo-tx)) .as-fo-trtog { display: none; }
 .as-fo-post__img { width: 100%; border: 0; text-align: left; margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: var(--fo-soft); color: var(--fo-ink-2); font: 400 13px/1.5 var(--font-ui); display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
 .as-fo-post__img svg { flex: none; margin-top: 2px; }
 button.as-fo-post__img.is-busy { justify-content: center; color: var(--fo-accent); }

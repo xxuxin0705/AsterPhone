@@ -19,18 +19,18 @@ export async function forumAs(c) {
   const L = (await (await import('./gen.js')).load(c)).apps.论坛 || {}, hide = new Set(L.hide || []), rows = (L.rows || []).map((r, i) => [r, i]).filter(([r, i]) => r.slice(1).some(Boolean) && !hide.has(i));
   const of = k => rows.filter(([r]) => r[0] === k);
   const post = ([, i], j, by, title, body, likes) => { const [text, tr] = takeTr(body || ''); return { id: 'pk' + i, board: by.anon ? 'anon' : 'global', by, title: takeTr(title || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: '', likes: parseInt(likes) || 3 + (text.length * 7) % 90, cmts: 0, reposts: 0, floors: [], at: Date.now() - (j + 1) * 9e6 }; };
-  const net = (x, j) => post(x, j, { k: 'n', name: x[0][1] || '网友' }, x[0][2], x[0][3], x[0][4]);
+  const net = (x, j) => { const by = E.byName(x[0][1] || '网友', 'global'); return post(x, j, by.k === 'c' && by.id === c.id ? { k: 'me', id: 'ta' } : by, x[0][2], x[0][3], x[0][4]); };   // 网名对得上手机里的人就是那个人
   const tree = of('树洞').map((x, j) => post(x, j, { k: 'me', id: 'ta', anon: true, no: 0 }, '', x[0][1]));
   const [so, sz] = takeTr((of('搜索')[0] || [[]])[0][1] || ''), cut = t => t.split(/[、,，]/).map(x => x.trim()).filter(Boolean), A = cut(so), Z = cut(sz);
   const ta = { favs: of('收藏').map(net), liked: of('赞过').map((x, j) => ({ ...net(x, j), liked: true })), drafts: of('草稿').map((x, j) => post(x, j, { k: 'me', id: 'ta' }, x[0][1], x[0][2])),
-    search: A.map((x, i) => A.length === Z.length && Z[i] !== x ? `${x} · ${Z[i]}` : x) };
+    search: A.map((x, i) => A.length === Z.length && Z[i] !== x ? `${x} · ${Z[i]}` : x), names: [c.name, c.nick, c.remark, nameOf(c)].filter(Boolean) };   // 有人 @ TA 的真名、备注也算 @ 到
   const mine = Object.fromEntries(real.accounts.map(a => [a.id, E.accName(a)])), you = id => ({ k: 'n', name: mine[id] || mine.main });
   const swap = by => by && by.k === 'c' && by.id === c.id ? { ...by, k: 'me', id: 'ta' } : by && by.k === 'me' ? { ...by, id: undefined, ...you(by.id) } : by;
   const fix = o => ({ ...o, by: swap(o.by), ...(o.likers ? { likers: o.likers.map(swap) } : {}) });
   const dms = {};
   for (const [k, d] of Object.entries(D.dms || {})) { const [acc, who] = k.split('>'); if (who === 'c:' + c.id && d.list.length) dms['ta>n:' + mine[acc]] = { by: you(acc), list: d.list.map(m => ({ ...m, me: !m.me })), sub: d.list.length }; }
   const pm = {};
-  for (const [r] of of('私信')) { const [text, tr] = takeTr(r[3] || ''); if (text && r[1]) (pm['ta>n:' + r[1]] ||= { by: { k: 'n', name: r[1] }, list: [] }).list.push({ me: /自己/.test(r[2]), text, tr }); }
+  for (const [r] of of('私信')) { const [text, tr] = takeTr(r[3] || ''); const b0 = r[1] && E.byName(r[1], 'global'), by = b0?.anon ? { k: 'n', name: r[1].slice(0, 20) } : b0; if (text && by && !(by.k === 'c' && by.id === c.id)) (pm['ta>' + E.keyOf(by)] ||= { by, list: [] }).list.push({ me: /自己/.test(r[2]), text, tr }); }
   Object.entries(pm).forEach(([k, d], j) => { d.list.forEach((m, i) => { m.at = Date.now() - (j * 3 + 1) * 36e5 - (d.list.length - i) * 6e4; }); dms[k] ||= { ...d, sub: d.list.length }; });
   const over = { ...real.over }, decos = { ...real.decos, 'me:ta': real.decos['c:' + c.id] };
   real.accounts.forEach(a => { const k = 'n:' + mine[a.id]; over[k] = { avatar: a.avatar || (a.id === 'main' ? myAvatar() : ''), v: a.v, vip: a.vip, ip: a.ip }; decos[k] = real.decos['me:' + a.id]; });
@@ -38,7 +38,7 @@ export async function forumAs(c) {
   state.forum = { ...real, accounts: [{ ...real.people[c.id], ...(real.over || {})['c:' + c.id], id: 'ta', as: 'c:' + c.id, name: w.name, avatar: w.avatar || '', v: w.v, vip: w.vip, ip: w.ip }], cur: 'ta', over, decos, seen: {}, ta,
     follows: [...real.accounts.map(a => 'n:' + mine[a.id]), ...E.onForum().filter(x => x.id !== c.id).map(x => 'c:' + x.id)] };
   const fx = p => ({ ...fix(p), floors: (p.floors || []).map(fix) });
-  E.lend({ posts: [...tree, ...of('推荐').map(net), ...D.posts.map(fx)], dms, fix: fx,
+  E.lend({ posts: [...tree, ...of('推荐').map(net), ...D.posts.filter(p => p.vis !== 'self' || p.by.k !== 'me').map(fx)], dms, fix: fx,
     drop: async id => { if (!/^pk\d+$/.test(id)) return; const d = await kvGet('peek:' + c.id); if (d?.apps?.论坛?.at !== L.at) return; (d.apps.论坛.hide ||= []).push(+id.slice(2)); await kvSet('peek:' + c.id, d); } });   // 进来以后又生成过：下标对不上新的那份，不记
   show(open(), () => { state.forum = shadow.forum; delete shadow.forum; E.lend(null); commit('forum'); });
 }
