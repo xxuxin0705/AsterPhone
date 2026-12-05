@@ -4,7 +4,7 @@ import { icon, actionSheet, dialog, busy, toast, sheet } from '../../core/ui.js'
 import { kvGet, kvSet, kvDel, contact, state, commit, nickIn } from '../../core/store.js';
 import { generateImage, resolveConn, flat, lookOf } from '../../core/api.js';
 import * as time from '../../core/time.js';
-import { saveRead, DT, ts, S as peekCfg } from './gen.js';
+import { saveRead, agoAt, DT, ts, S as peekCfg } from './gen.js';
 import { picKey as photoKey } from '../../core/photos.js';
 import { nameOf, inksFor, autoInk, sharedWith, drawn, INKLINE } from '../chat/engine.js';
 import { myName } from '../../core/promptstore.js';
@@ -12,6 +12,9 @@ import { myName } from '../../core/promptstore.js';
 // 钱照 TA 用的币种写（AI 在「我的」那行写的三个字母；不是真币种就当人民币）：人民币 ¥、日元 JP¥、美元 US$
 const cur = code => { const k = String(code || '').trim().toUpperCase(), F = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: Intl.supportedValuesOf('currency').includes(k) ? k : 'CNY' });
   return { F, money: n => { const P = F.formatToParts(n); return [h('small', P.filter(x => x.type === 'currency').map(x => x.value).join('')), P.filter(x => x.type !== 'currency' && x.type !== 'literal').map(x => x.value).join('')]; } }; };
+// 订单详情的下单时间照真 App 写到秒（AI 只写到分，秒按订单凑一个，同一单每次一样）；以前存下的「几天前」（AI 写歪了没换成日期）这里补换
+const nowS = () => { const st = time.isStory() ? time.story() : null; return st ? new Date(st.date.getFullYear(), st.date.getMonth(), st.date.getDate(), st.hh, st.mm) : new Date(); }, fixT = t => ts(t) ? t : agoAt(t, nowS()) || t;
+const fullT = (t, salt) => { const v = ts(t), d = new Date(v), p2 = n => String(n).padStart(2, '0'); return v ? `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2([...String(salt)].reduce((a, c) => a + c.charCodeAt(0), 0) % 60)}` : t || ''; };
 const yuan = v => (parseFloat(String(v).replace(/[^\d.+-]/g, '')) || 0).toFixed(2);
 const list = kids => h('div.pk-list', kids);
 const face = (name, url) => h('i.pk-face', url ? { style: { backgroundImage: `url("${url}")` } } : name.slice(0, 1));
@@ -662,7 +665,7 @@ export const VIEWS = {
     const seen = new Map(), shop = s => { const k = untr(s)[1].trim() || String(s || '').trim(); return seen.get(k) ?? (seen.set(k, s), s); }, rows = k => R.filter(r => r[0] === k);
     // 以前只有购物车一种行：商品｜价格｜数量｜店铺｜心里话｜加购天数｜买给谁
     const cart = [...rows('购物车').map(r => r.slice(1)), ...R.filter(r => !['购物车', '订单', '消息', '卡片', '推荐', '通知', '评价', '足迹', '收藏', '我的'].includes(r[0])).map(([a, p, n, s, , days, who]) => [a, '', p, n, s, '', days, who])].map(r => (r[4] = shop(r[4]), r));
-    const orders = rows('订单').map(r => { r = r.slice(1); r[5] = shop(r[5]); return r; }).sort((a, b) => ts(b[7]) - ts(a[7]));
+    const orders = rows('订单').map(r => { r = r.slice(1); r[5] = shop(r[5]); r[7] = fixT(r[7]); return r; }).sort((a, b) => ts(b[7]) - ts(a[7]));
     // 店铺聊天：消息和卡片（确认地址 / 推荐 / 评价客服）按店分、按时间排；推荐的商品另写在「推荐」行，挂在那家店的推荐卡上
     const chats = groupBy(R.filter(r => r[0] === '消息' || r[0] === '卡片').map(r => [r[0], shop(r[1]), ...r.slice(2)]), 1).map(([k, L]) => [k, L.sort((a, b) => ts(a[2]) - ts(b[2]))]).sort((a, b) => ts(b[1].at(-1)[2]) - ts(a[1].at(-1)[2]));
     const recs = rows('推荐').map(r => [shop(r[1]), ...r.slice(2)]), notes = groupBy(rows('通知').sort((a, b) => ts(a[2]) - ts(b[2])), 1), foot = rows('足迹'), favs = rows('收藏').map(r => (r[4] = shop(r[4]), r)), my = rows('我的')[0] || [];
@@ -683,7 +686,7 @@ export const VIEWS = {
         logi ? h('div.tb-card.tb-line', ic('truck', 22, 1.8), h('div', h('b', logi), h('span', '物流最新'))) : null,
         who || addr ? h('div.tb-card.tb-line', ic('loc', 22, 1.8), h('div', h('b', who || ''), h('span', addr || ''))) : null,
         h('div.tb-card', h('div.tb-shop', h('b', sh || '店铺'), icon('chevron', 12, 2.4)), goods(o.slice(1))),
-        h('div.tb-card.tb-info', h('div', h('span', '实付款'), price(paid)), h('div', h('span', '下单时间'), h('span', stamp(t))), h('div', h('span', '订单编号'), h('span', String(ts(t)).slice(-12).padStart(12, '6'))))]); };
+        h('div.tb-card.tb-info', h('div', h('span', '实付款'), price(paid)), h('div', h('span', '下单时间'), h('span', fullT(t, o[1] + o[5]))), h('div', h('span', '订单编号'), h('span', String(ts(t)).slice(-12).padStart(12, '6'))))]); };
     const order = o => { const [st, , , paid, , sh] = o;
       return h('div.tb-card.tb-order', { onclick: () => detail(o) }, h('div.tb-shop', h('b', sh || '店铺'), icon('chevron', 12, 2.4), h('em', SAY[st] || st)), goods(o.slice(1)),
         h('div.tb-paid', '实付款 ', price(paid)), h('div.tb-btns', (BTN[st] || []).map((b, i, a) => h('button' + (i === a.length - 1 ? '.is-main' : ''), { onclick: e => { e.stopPropagation(); no(); } }, b)))); };
@@ -776,7 +779,7 @@ export const VIEWS = {
     const no = () => toast(`这是${D.name}的手机，不可以乱动哦 (>﹏<)`), rows = k => R.filter(r => r[0] === k), my = rows('我的')[0] || [], { F, money } = cur(my[3]);
     const seen = new Map(), shop = s => { const k = untr(s)[1].trim() || String(s || '').trim(); return seen.get(k) ?? (seen.set(k, s), s); };
     // 以前只有一种行：店名｜点了什么｜花了多少｜时间｜备注，都当已送达
-    const orders = [...rows('订单').map(r => r.slice(1)), ...R.filter(r => !['订单', '店铺', '我的'].includes(r[0])).map(([s, what, p, t, note]) => [s, '已送达', what, p, t, note])].filter(o => String(o[0] || '').trim()).map(o => (o[0] = shop(o[0]), o)).sort((a, b) => ts(b[4]) - ts(a[4]));
+    const orders = [...rows('订单').map(r => r.slice(1)), ...R.filter(r => !['订单', '店铺', '我的'].includes(r[0])).map(([s, what, p, t, note]) => [s, '已送达', what, p, t, note])].filter(o => String(o[0] || '').trim()).map(o => (o[0] = shop(o[0]), o[4] = fixT(o[4]), o)).sort((a, b) => ts(b[4]) - ts(a[4]));
     const shops = rows('店铺').filter(r => String(r[1] || '').trim()).map(r => { r = r.slice(1); r[0] = shop(r[0]); return r; }), st = o => String(o[1] || '已送达').trim();
     const c = contact(D.id), nk = (c && nickIn(c, 'eat')) || D.name, ncn = c?.nickCn?.eat, nick = ncn && ncn !== nk ? `${nk}[翻译：${ncn}]` : nk;
     const PAL = ['#fde8d4', '#fff1c9', '#e6f2df', '#fbe2e2', '#ece4f7', '#e1eef7'], hue = x => PAL[[...String(x)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % PAL.length], ic = (k, z, w) => (G[k] ? ink : icon)(k, z, w);
@@ -812,7 +815,7 @@ export const VIEWS = {
       return [h('div.el-status', h('b', off ? '订单已取消' : '订单已送达'), off ? null : h('small', '感谢你对饿了吗的信任，期待再次光临')),
         h('div.el-card', h('div.el-oh', tile(o[0], o[10], '.is-s'), h('b', o[0]), icon('chevron', 12, 2.4)), items(o).map(x => h('div.el-line', h('span', x))), h('div.el-total', h('span', '实付'), price(o[3]))),
         parseInt(o[8]) ? h('div.el-card.el-rv', h('b', '我的评价'), stars(parseInt(o[8])), o[9] ? h('p', o[9]) : null, o[11] ? h('div.el-reply', h('b', '商家回复'), h('p', o[11])) : null) : off ? null : rateBar('这份体验，值得被记录'),
-        h('div.el-card.el-kv', [['备注', o[5]], ['送达地址', o[7]], ['骑手', o[6]], ['下单时间', stamp(o[4])], ['订单号', String(ts(o[4])).slice(-12).padStart(12, '8')]].filter(([, v]) => v).map(([k, v]) => h('div', h('span', k), h('span', v))))]; });
+        h('div.el-card.el-kv', [['备注', o[5]], ['送达地址', o[7]], ['骑手', o[6]], ['下单时间', fullT(o[4], o[0] + o[2])], ['订单号', String(ts(o[4])).slice(-12).padStart(12, '8')]].filter(([, v]) => v).map(([k, v]) => h('div', h('span', k), h('span', v))))]; });
     // 订单卡照真外卖 App：店名一行，下面一大张图、点的第一样和件数、实付；配送中多一条骑手，送到了还没评的底下一排灰星
     const BT = { 配送中: ['联系商家', '联系骑手'], 已取消: ['再来一单'] };
     const card = o => { const s = st(o), L = items(o), B = BT[s] || (parseInt(o[8]) ? ['再来一单'] : ['评价', '再来一单']);

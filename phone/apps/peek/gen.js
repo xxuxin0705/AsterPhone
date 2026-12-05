@@ -146,6 +146,12 @@ export async function load(c) {
   return d;
 }
 
+// 「几天前 时:分」换成那天的「年/月/日 时:分」（now 是剧情里的现在）；只写了钟点的是今天（不然「14:20」会拆成 1 天前 4:20）；
+// AI 有时把几天前写成负数（「-2 13:20」）；算出来比现在还晚的算现在。认不出来的回 null
+export const agoAt = (v, now) => { v = String(v || '').trim(); if (/^\d{1,2}[:：]\d{2}$/.test(v)) v = '0 ' + v;
+  const m = /^-?(\d{1,3})\s*(?:天前)?\s*(?:(\d{1,2})[:：](\d{2}))?$/.exec(v); if (!m) return null;
+  let t = new Date(now.getFullYear(), now.getMonth(), now.getDate() - m[1], m[2] ? +m[2] : 0, m[3] ? +m[3] : 0); if (t > now) t = now;
+  const p2 = n => String(n).padStart(2, '0'); return `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}` + (m[2] ? ` ${p2(t.getHours())}:${p2(t.getMinutes())}` : ''); };
 /** 记下 TA 手机里哪些信息看过、左滑删了、标成未读，相册里删了、点了喜欢的（只存这几项，别的照旧） */
 export async function saveRead(D) { const d = (await kvGet('peek:' + D.id).catch(() => null)) || { apps: {} }; Object.assign(d, { read: D.read, hide: D.hide, unread: D.unread, fav: D.fav, fx: D.fx }); await kvSet('peek:' + D.id, d).catch(() => {}); }
 
@@ -240,11 +246,8 @@ export async function make(c, names, done) {
     if (!got) return;
     const moved = got.备忘录 ? await toOurs(c, got.备忘录) : 0;
     // 备忘录、相册、钱包的时间让 AI 只写「几天前 几点几分」，这里按剧情时间换成年月日 时:分（让它直接写日期，常写成别的年份）；算出来比现在还晚的算现在
-    const st = time.isStory() ? time.story() : null, nowT = st ? new Date(st.date.getFullYear(), st.date.getMonth(), st.date.getDate(), st.hh, st.mm) : new Date(), p2 = v => String(v).padStart(2, '0');
-    const ago = v => { v = String(v || '').trim(); if (/^\d{1,2}[:：]\d{2}$/.test(v)) v = '0 ' + v;   // 只写了钟点的是今天（不然「14:20」会拆成 1 天前 4:20）
-      const m = /^-?(\d{1,3})\s*(?:天前)?\s*(?:(\d{1,2})[:：](\d{2}))?$/.exec(v);   // AI 有时把几天前写成负数（「-2 13:20」） if (!m) return null;
-      let t = new Date(nowT.getFullYear(), nowT.getMonth(), nowT.getDate() - m[1], m[2] ? +m[2] : 0, m[3] ? +m[3] : 0); if (t > nowT) t = nowT;
-      return `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}` + (m[2] ? ` ${p2(t.getHours())}:${p2(t.getMinutes())}` : ''); };
+    const st = time.isStory() ? time.story() : null, nowT = st ? new Date(st.date.getFullYear(), st.date.getMonth(), st.date.getDate(), st.hh, st.mm) : new Date();
+    const ago = v => agoAt(v, nowT);
     [...got.备忘录 || [], ...got.相册 || []].forEach(r => { const t = r[0] !== '心声' && ago(r[2]); if (t) r[2] = t; });
     (got.钱包 || []).forEach(r => { const t = r[0] !== '卡' && ago(r[0]); if (t) r[0] = t; });   // 钱包的账单也一样
     (got.购物车 || []).forEach(r => { const i = { 订单: 8, 消息: 2, 卡片: 2, 通知: 2, 评价: 5 }[r[0]], t = i && ago(r[i]); if (t) r[i] = t; });   // 订单、店铺消息、通知的时间
