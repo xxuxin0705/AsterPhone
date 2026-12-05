@@ -679,7 +679,7 @@ export const VIEWS = {
     const detail = o => { const [st, , , paid, , sh, , t, who, addr, logi, note] = o;
       page('订单详情', () => [h('div.tb-status', h('b', SAY[st] || st), st === '退款售后' && note ? h('span', '退款原因：', h('span', note)) : null),
         logi ? h('div.tb-card.tb-line', ic('truck', 22, 1.8), h('div', h('b', logi), h('span', '物流最新'))) : null,
-        who || addr ? h('div.tb-card.tb-line', ic('loc', 22, 1.8), h('div', h('b', who || '', mine(who) ? h('em.tb-gift', '送你的') : null), h('span', addr || ''))) : null,
+        who || addr ? h('div.tb-card.tb-line', ic('loc', 22, 1.8), h('div', h('b', who || ''), h('span', addr || ''))) : null,
         h('div.tb-card', h('div.tb-shop', h('b', sh || '店铺'), icon('chevron', 12, 2.4)), goods(o.slice(1))),
         h('div.tb-card.tb-info', h('div', h('span', '实付款'), price(paid)), h('div', h('span', '下单时间'), h('span', stamp(t))), h('div', h('span', '订单编号'), h('span', String(ts(t)).slice(-12).padStart(12, '6'))))]); };
     const order = o => { const [st, , , paid, , sh] = o;
