@@ -112,7 +112,8 @@ export function open() {
     if (!how) return;
     const f = how === 'new' ? await pickFile() : how === 'box' ? w.src : null; if (how !== 'off' && !f) return;
     const r = how === 'off' ? null : await cropImage(f, stage.clientWidth / stage.clientHeight, 1100, false, { fx: how === 'box' ? w.fx : [1, 1], box: how === 'box' ? w.box : null }); if (how !== 'off' && !r) return;
-    await setWall(c, r); if (r) D.wall = r; else delete D.wall; paintWall();
+    try { await setWall(c, r); } catch (e) { toast('没存上：' + e.message); return; }
+    if (r) D.wall = r; else delete D.wall; paintWall();
   }
   const library = () => h('div.pk-list', h('button.pk-row', { onclick: wall }, h('b', '壁纸'), icon('chevron', 16, 2.2)));
   function openApp(name) {

@@ -18,7 +18,10 @@ export const S = () => state.apps.peek ||= { every: 0, count: 6, fill: false, fi
 /** 查手机找 AI 用哪个接口、哪个模型：没另选接口就跟聊天；模型能在用着的接口里另挑一个（按接口各记各的，换了接口不会串） */
 export const connOf = () => { const P = S().conn || {}, c = resolveConn('text', 'chat', P.text); return withModel(c, c && (P.models || {})[c.id]); };
 /** 换 TA 手机的壁纸（w = cropImage 给的 { img, src, box, fx }，空的就是恢复默认） */
-export async function setWall(c, w) { const d = (await kvGet('peek:' + c.id).catch(() => null)) || { apps: {} }; if (w) d.wall = w; else delete d.wall; await kvSet('peek:' + c.id, d); }
+// 查手机这份（kv 'peek:'+id）一次只改一处：读、改、写排队，几处同时改（生成、TA 手机里的论坛、已读…）不会互相盖掉；读不到就报错，不拿空的去盖
+let pq = Promise.resolve();
+export function edit(id, fn) { const r = pq.then(async () => { const d = (await kvGet('peek:' + id)) || { apps: {} }; await fn(d); await kvSet('peek:' + id, d); return d; }); pq = r.catch(() => {}); return r; }
+export async function setWall(c, w) { await edit(c.id, d => { if (w) d.wall = w; else delete d.wall; }); }
 
 /** 能生成的应用：名字 → 给 AI 看的一行怎么写 */
 // 每行第一格前面的「＃」= 这一格是行名（照抄），「※」= 这一格是 TA 写的、说的、看的字：TA 说外语时要写成「中文[原文：外文]」。
@@ -43,6 +46,7 @@ export const FORMS = {
 ＃推荐｜发帖人的网名｜※标题｜※正文｜几个赞｜几条评论｜几次转发｜来自（手机型号或客户端）
 ＃收藏｜发帖人的网名｜※标题｜※正文｜几个赞｜几条评论｜几次转发｜来自
 ＃赞过｜发帖人的网名｜※标题｜※正文｜几个赞｜几条评论｜几次转发｜来自
+＃关注｜{{char}} 在论坛关注的号（网名，用顿号隔开，5～15 个：认识的人、喜欢的博主、网友；下面列的手机里的人只写 {{char}} 认识的）
 ＃搜索｜※最近搜过的词（5～8 个，用顿号隔开，最近搜的在前面）
 ＃私信｜对方的网名｜这句谁说的（自己 / 对方）｜※内容
 ＃回帖｜{{user}} 的帖子编号（下面列的那几条）｜※{{char}} 在那条帖子底下回的话
@@ -123,7 +127,8 @@ const foList = async c => {
   const P = ((await kvGet('forum:' + win.key).catch(() => null)) || { posts: [] }).posts, who = c.name || nameOf(c), me = myName();
   const E = await import('../forum/engine.js'), W = (await import('../forum/looks.js')).word, A = (shadow.forum || state.forum).accounts, ns = [c.name, c.nick, c.remark, nameOf(c), E.netName(c)].filter(Boolean), L = P.filter(p => p.by.k === 'c' && p.by.id === c.id).slice(0, 5);
   const U = P.filter(p => p.by.k === 'me' && !p.by.anon && p.vis !== 'self' && !(p.floors || []).some(f => f.by.k === 'c' && f.by.id === c.id)).slice(0, 8);
-  return { ids: U.map(p => p.id), t: (W('forum.title.need') === 'no' ? `\n这个论坛像「${W('forum.platform')}」，不用标题：所有「标题」格一律空着。` : '') + (L.length ? `\n${who} 以前在论坛发过这些（别再发一样的）：\n${L.map(p => '- ' + (p.tr || p.text).slice(0, 60)).join('\n')}` : '')
+  const kn = E.onForum().filter(x => x.id !== c.id).map(x => `${E.netName(x)}（${nameOf(x)}）`);
+  return { ids: U.map(p => p.id), t: `\n论坛上的熟人（网名（真名））：${[`${E.accName(A.find(a => a.id === 'main'))}（${me}）`, ...kn].join('、')}` + (W('forum.title.need') === 'no' ? `\n这个论坛像「${W('forum.platform')}」，不用标题：所有「标题」格一律空着。` : '') + (L.length ? `\n${who} 以前在论坛发过这些（别再发一样的）：\n${L.map(p => '- ' + (p.tr || p.text).slice(0, 60)).join('\n')}` : '')
     + (U.length ? `\n下面这些帖 ${who} 看得到（大号是 ${me} 的，小号别人不知道是谁；@ 了 ${who} 的一定回，别的大多也会回）：\n${U.map((p, i) => `${i + 1}. （${E.accName(A.find(a => a.id === p.by.id))}${p.by.id === 'main' ? `，就是 ${me}` : ''} 发的）${ns.some(n => p.text.includes('@' + n)) ? `〔@了${who}〕` : ''}${(p.tr || p.text).slice(0, 120)}`).join('\n')}` : `\n（${me} 没有 ${who} 要回的帖：「回帖」不写）`) };
 };
 const calList = async c => {
@@ -171,7 +176,7 @@ export const agoAt = (v, now) => { v = String(v || '').trim(); if (/^\d{1,2}[:�
   let t = new Date(now.getFullYear(), now.getMonth(), now.getDate() - m[1], m[2] ? +m[2] : 0, m[3] ? +m[3] : 0); if (t > now) t = now;
   const p2 = n => String(n).padStart(2, '0'); return `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}` + (m[2] ? ` ${p2(t.getHours())}:${p2(t.getMinutes())}` : ''); };
 /** 记下 TA 手机里哪些信息看过、左滑删了、标成未读，相册里删了、点了喜欢的（只存这几项，别的照旧） */
-export async function saveRead(D) { const d = (await kvGet('peek:' + D.id).catch(() => null)) || { apps: {} }; Object.assign(d, { read: D.read, hide: D.hide, unread: D.unread, fav: D.fav, fx: D.fx }); await kvSet('peek:' + D.id, d).catch(() => {}); }
+export async function saveRead(D) { await edit(D.id, d => { Object.assign(d, { read: D.read, hide: D.hide, unread: D.unread, fav: D.fav, fx: D.fx }); }).catch(e => log('warn', '查手机', '已读没存上：' + e.message)); }
 
 // 分了好几行（//）的一格，AI 有时只在最后附一整段翻译：行数对得上就拆成每行各带一个，备忘录、正文才能一行一行换
 const perLine = s => {
@@ -192,7 +197,7 @@ export async function relangPeek(c, D) {
   const mt = ((D.mt ||= {})[l] ||= {}), todo = [...new Set(all.flatMap(t => [...String(t || '').matchAll(TRG)].map(m => m[1])))].filter(z => z.trim() && !mt[z]);
   if (!todo.length) return false;
   const ok = await waiting(`换成${langName(l)}…`, async sig => { for (let i = 0; i < todo.length && !sig.aborted; i += 3) await Promise.all(todo.slice(i, i + 3).map(async z => { mt[z] = await translate(z, l); })); return true; });
-  const d = (await kvGet('peek:' + c.id).catch(() => null)) || { apps: {} }; d.mt = D.mt; await kvSet('peek:' + c.id, d);   // 取消了也把翻好的那些记下
+  await edit(c.id, d => { d.mt = D.mt; });   // 取消了也把翻好的那些记下
   if (ok) toast(`换成${langName(l)}了`);
   return !!ok;
 }
@@ -287,7 +292,7 @@ export async function make(c, names, done) {
           at: Math.min(Date.now(), new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() - dd, mm / 60 | 0, mm % 60).getTime()), ...(st && { st: { d: st.day - dd, m: mm } }) }; })());
       // 帖子底下的评论（TA 自己回的算楼主，不替你写）；TA 回你的帖接到你那条帖底下
       const me = new Set([myName(), ...(shadow.forum || state.forum).accounts.map(E.accName)]), no = v => +(/\d+/.exec(v || '') || [])[0], fl = (by, r, at, ip) => { const [text, tr] = takeTr(r || ''); return text && { id: uid('ff'), by, to: '', text, tr, likes: Math.floor(Math.random() * 40), at, ...(ip && { ip }) }; };
-      for (const r of got.论坛.filter(r => r[0] === '评论')) { const p = all[no(r[1]) - 1], by = p && r[2] && !me.has(r[2].trim()) && E.byName(r[2], p.board), f = by && fl(by.k === 'c' && by.id === c.id ? { ...p.by, op: true } : by, r[4] || r[3], Math.min(Date.now(), p.at + 6e4 * (5 + (p.floors || []).length * 7)), r[4] ? String(r[3] || '').replace(/^\s*(?:IP\s*属地|IP|属地)\s*[:：]?/i, '').trim().slice(0, 10) : '');   // 漏了 IP 那格：第四格就是评论
+      for (const r of got.论坛.filter(r => r[0] === '评论')) { const p = all[no(r[1]) - 1], by = p && r[2] && !me.has(r[2].replace(/[（(].*?[）)]/g, '').trim()) && E.byName(r[2], p.board), f = by && fl(by.k === 'c' && by.id === c.id ? { ...p.by, op: true } : by, r[4] || r[3], Math.min(Date.now(), p.at + 6e4 * (5 + (p.floors || []).length * 7)), r[4] ? String(r[3] || '').replace(/^\s*(?:IP\s*属地|IP|属地)\s*[:：]?/i, '').trim().slice(0, 10) : '');   // 漏了 IP 那格：第四格就是评论
         if (f) { (p.floors ||= []).push(f); p.cmts = Math.max(p.cmts, p.floors.length); } }
       const re = {};
       for (const r of got.论坛.filter(r => r[0] === '回帖')) { const id = foIds[no(r[1]) - 1], f = id && fl({ k: 'c', id: c.id }, r[2], Date.now()); if (f) (re[id] ||= []).push(f); }
@@ -311,8 +316,9 @@ export async function make(c, names, done) {
       got.相册 = add.length ? await keepPics(c, d, add) : d.apps.相册?.rows || [];   // 这次只补了英文、没拍新的：原来的（连最近删除）照旧
     }
     ok.forEach(n => { d.apps[n] = { at: Date.now(), rows: n === '备忘录' ? keepOld(d.apps[n]?.rows || [], got[n]) : got[n] }; });
-    const l = /^zh/.test(speakIn(c)) ? guess(d.apps) : speakIn(c); if (d.lang !== l) { d.lang = l; delete d.mt; }   // 原文是什么语言；变了旧的机翻作废
-    await kvSet('peek:' + c.id, d);
+    const l = /^zh/.test(speakIn(c)) ? guess(d.apps) : speakIn(c); const relang = d.lang !== l; if (relang) { d.lang = l; delete d.mt; }   // 原文是什么语言；变了旧的机翻作废
+    // 只换这次生成的那几个应用和语言：等 AI 的时候别处存的（TA 手机里论坛那份、勾的备忘录、已读这些）照旧
+    await edit(c.id, x => { ok.forEach(n => { (x.apps ||= {})[n] = d.apps[n]; }); x.lang = d.lang; if (relang) delete x.mt; });
     const miss = names.filter(n => !ok.includes(n) && !(n === '备忘录' && moved) && !(n === '论坛' && wrote));
     if (miss.length) log('warn', '查手机', `这几个应用 AI 没写：${miss.join('、')}`);
     const n = ok.length + (wrote && !ok.includes('论坛') ? 1 : 0), fo = posted ? `，TA 在论坛发了 ${posted} 条帖` : '';

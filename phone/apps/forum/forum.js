@@ -33,6 +33,7 @@ const ICONS = { repost: 'send', comment: 'comment', like: 'heart' }, icOf = k =>
 
 /* ---------- 要等的事：同一件事同时只跑一个。按钮转圈带字数，再点就取消；退出再进来还是转圈 ---------- */
 const jobs = {}, jbs = new Set();
+export const stopJobs = () => Object.values(jobs).forEach(a => a.abort());   // 查手机里退出 TA 的论坛：还在等的 AI 都不要了
 function jobBtn(key, idle, start, tag = 'button.as-navbar__btn.as-fo-job') {
   const b = h(tag, { onclick: e => { e.stopPropagation(); if (jobs[key]) jobs[key].abort(); else start(); } });
   b.dataset.job = key; b._idle = idle; jbs.add(b); paintJob(b);
@@ -40,7 +41,6 @@ function jobBtn(key, idle, start, tag = 'button.as-navbar__btn.as-fo-job') {
 }
 function paintJob(b) { const on = !!jobs[b.dataset.job]; b.classList.toggle('is-busy', on); b.replaceChildren(...(on ? [h('span.as-spin'), aiCount()] : b._idle())); }
 function go(key, msg, fn) {
-  if (E.isLent()) { toast('这是 TA 的手机，只能看'); return Promise.resolve(); }   // 查手机里看 TA 的论坛：不找 AI
   const ac = jobs[key] = new AbortController(), repaint = () => { for (const b of jbs) if (b.dataset.job === key) { if (b.isConnected) paintJob(b); else jbs.delete(b); } };
   repaint();
   return waiting(msg, fn, ac).catch(e => { toast(e.message); }).finally(() => { delete jobs[key]; repaint(); });
@@ -147,8 +147,8 @@ function postMenu(p) {
   const by = p.by, k = keyOf(by), other = !by.anon && by.k !== 'me';
   return h('button.as-fo-post__menu', { 'aria-label': '更多', onclick: async e => {
     e.stopPropagation();
-    const v = await actionSheet(E.who(by).name, [...(other ? [{ value: 'f', label: following(k) ? '取消关注' : '关注', icon: 'user' }] : []), ...(by.k === 'me' && !by.anon ? [{ value: 'top', label: p.top ? '取消置顶' : '置顶', icon: 'star' }] : []),
-      { value: 'edit', label: '编辑', icon: 'edit' }, { value: 'del', label: '删除', icon: 'trash', danger: true }]);
+    const v = await actionSheet(E.who(by).name, [...(other ? [{ value: 'f', label: following(k) ? '取消关注' : '关注', icon: 'user' }] : []), ...(by.k === 'me' && !by.anon && !E.isReal(p.id) ? [{ value: 'top', label: p.top ? '取消置顶' : '置顶', icon: 'star' }] : []),
+      ...E.isReal(p.id) ? [] : [{ value: 'edit', label: '编辑', icon: 'edit' }], { value: 'del', label: '删除', icon: 'trash', danger: true }]);   // 查手机里：你论坛本来就有的帖不在这里改
     if (v === 'f') doFollow(k, E.who(by).name);
     if (v === 'top') pin(p);
     if (v === 'edit') editPost(p);
@@ -213,6 +213,7 @@ function picEl(p) {
   if (!p.img) return null;
   return jobBtn('pic:' + p.id, () => [icon('image', 16, 1.8), h('span', flat(p.img))], () => {
     const conn = resolveConn('image', 'forum'); if (!conn) { toast('还没配生图接口'); return; }
+    if (E.isReal(p.id)) { toast('这条在你自己的论坛里生图'); return; }   // 查手机里生的图存不回你的论坛
     go('pic:' + p.id, '正在生图…', s => { const [pr, ref, cn] = lookOf(p.by && p.by.k === 'c' ? contact(p.by.id) : null, p.img, p.imgEn, conn); return generateImage(pr, '论坛', cn, s, ref); }).then(async u => {
       if (!u) return;
       p.pic = u; await E.save(); if (p.pk) kvSet(p.pk, u).catch(() => {});   // 照片库里的那张（相册里的）也一起有图
@@ -378,7 +379,7 @@ function homePane(feeds, isHome) {
     for (const [k, el] of Object.entries(made)) el.hidden = k !== f;
   }
   return { el: box, title: sw, left: isHome ? [h('button.as-fo-navgroups', { onclick: openGroups }, W('forum.group'))] : [],
-    right: [navBtn('search', '搜索', () => openSearch('')), ...E.isLent() ? [trTog()] : [refresh, trTog(), h('span.as-fo-navpost', navBtn('edit', word('forum.post.new'), () => compose(R.feed)))]],   // TA 手机里不刷新、不替 TA 发帖
+    right: [navBtn('search', '搜索', () => openSearch('')), refresh, trTog(), ...E.isLent() ? [] : [h('span.as-fo-navpost', navBtn('edit', word('forum.post.new'), () => compose(R.feed)))]],   // TA 手机里不替 TA 发帖
     first: () => show(cur), feed: () => cur };
 }
 /* ---------- 消息：动态（关注的人新发的）/ 提醒（评论、赞）/ 私信；样子定有哪几栏 ---------- */
@@ -493,7 +494,8 @@ async function openDm(by) {
   const plus = h('button.as-fo-dm__tool', { 'aria-label': '发图片', onclick: async () => { const f = await pickFile('image/*'); if (f) send({ pic: await fileToDataURL(f, 1080) }); } }, icon('image', 24));
   const sendB = h('button.as-fo-dm__send', { onclick: async () => { if (!t.value.trim()) return; const [text, z] = await myOut(t.value.trim()); send({ text, tr: z }); } }, '发送');
   const ask = bot ? h('button.as-fo-dm__send', { onclick: () => E.dmSubmit(d).then(p => { add(); landed([p]); toast('投稿发出来了'); }, e => toast(e.message)) }, '投稿')
-    : jobBtn('dm:' + k, () => ['让 TA 回'], () => go('dm:' + k, `等 ${w.name} 回…`, s => E.dmReply(d, s)).then(n => {
+    // 查手机里不让 AI 回私信：这里的「我」是 TA，回私信的提示词是照你写的
+    : E.isLent() ? h('span') : jobBtn('dm:' + k, () => ['让 TA 回'], () => go('dm:' + k, `等 ${w.name} 回…`, s => E.dmReply(d, s)).then(n => {
       if (n == null) return; document.querySelectorAll(`[data-dm="${CSS.escape(k)}"]`).forEach(el => el._add()); toast(n ? 'TA 回你了' : 'TA 没回你');
     }), 'button.as-fo-dm__send');
   function paint() {
@@ -622,8 +624,8 @@ function openPost(p) {
   const ask = () => {
     if (p.vis === 'self') { toast('仅自己可见，别人看不到'); return; }
     const fl = p.floors || [], wait = fl.map((f, i) => [f, i]).filter(([f, i]) => mine(floorBy(p, f)) && !fl.slice(i + 1).some(x => !mine(floorBy(p, x)) && (x.to === f.id || !f.to)));   // 我说的那层后面还没有别人回它（没指名回谁的，后面有人说话就算接了）
-    const q = wait.map(([f, i]) => { const up = f.to && f.to !== 'op' && fl.find(x => x.id === f.to); return `${myName()}（${E.who(f.by).name}）在 ${i + 1} 楼${up ? '回复了' + E.floorWho(p, up) : '说'}：「${f.text}」。${up ? '被回复的人要回 TA。' : ''}${atNote(f.text)}`; }).join('\n');
-    return runThread(p, q ? { focus: q + '\n别人想回就回。', count: '3～6' } : fl.length ? {} : { count: '10～15', focus: [p.sub ? `这条是 ${myName()} 匿名投的稿，营销号替 TA 发出来；网友不知道是谁投的。` : '', atNote(p.text)].filter(Boolean).join('') });
+    const q = wait.map(([f, i]) => { const up = f.to && f.to !== 'op' && fl.find(x => x.id === f.to); return `${E.meName()}（${E.who(f.by).name}）在 ${i + 1} 楼${up ? '回复了' + E.floorWho(p, up) : '说'}：「${f.text}」。${up ? '被回复的人要回 TA。' : ''}${atNote(f.text)}`; }).join('\n');
+    return runThread(p, q ? { focus: q + '\n别人想回就回。', count: '3～6' } : fl.length ? {} : { count: '10～15', focus: [p.sub ? `这条是 ${E.meName()} 匿名投的稿，营销号替 TA 发出来；网友不知道是谁投的。` : '', atNote(p.text)].filter(Boolean).join('') });
   };
   const more = jobBtn('thread:' + p.id, () => [(p.floors || []).length ? '再来一些' : '出' + word('forum.act.comment')], ask, 'button.as-btn.as-btn--secondary.as-fo-morebtn');
   const stat = (k, n, on) => h('button.as-fo-stat__item' + (on ? '.is-on' : ''), W(k), h('span', E.fmt(n)));
@@ -727,7 +729,7 @@ function userView(by, host) {
   const as = mine && (E.accOf(by.id) || {}).as;   // 查手机里用 TA 的身份看：粉丝数照你平时看 TA 主页的那个算
   const seed = hash(as || key), fans = b ? b.fans : mine && !as ? 0 : 50 + seed % 5000;
   const list = h('div.as-fo-list.is-user');
-  const more = mine ? null : jobBtn('more:' + key, () => ['看看 TA 还发了什么'], () => go('more:' + key, '正在刷新…', s => E.feed(b ? 'global' : 'local', {
+  const more = mine || E.isYours(by) ? null : jobBtn('more:' + key, () => ['看看 TA 还发了什么'], () => go('more:' + key, '正在刷新…', s => E.feed(b ? 'global' : 'local', {
     count: 3, only: by.k === 'bot' ? ['b:' + by.id] : by.k === 'c' ? ['c:' + by.id] : [], pick: `只由「${w.name}」发，${by.k === 'n' ? '这是一个普通网友，' : ''}写 TA 最近会发的` }, s)).then(got => { if (got) { landed(got); toast('刷到了'); } }),
   'button.as-btn.as-btn--secondary.as-fo-morebtn');
   const bi = (ic, label, onclick) => h('button.as-fo-ubar__item', { onclick }, icon(ic, 20, 1.8), label);

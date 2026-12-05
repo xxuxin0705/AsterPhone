@@ -4,7 +4,7 @@ import { icon, actionSheet, dialog, busy, toast, sheet } from '../../core/ui.js'
 import { kvGet, kvSet, kvDel, contact, state, commit, nickIn } from '../../core/store.js';
 import { generateImage, resolveConn, flat, lookOf } from '../../core/api.js';
 import * as time from '../../core/time.js';
-import { saveRead, agoAt, DT, ts, S as peekCfg } from './gen.js';
+import { saveRead, agoAt, DT, ts, S as peekCfg, edit } from './gen.js';
 import { picKey as photoKey } from '../../core/photos.js';
 import { nameOf, inksFor, autoInk, sharedWith, drawn, INKLINE } from '../chat/engine.js';
 import { myName } from '../../core/promptstore.js';
@@ -412,7 +412,7 @@ export const VIEWS = {
       return ago < 7 ? '过去 7 天' : ago < 30 ? '过去 30 天' : d.getFullYear() === now.getFullYear() ? d.toLocaleDateString('zh-CN', { month: 'long' }) : d.getFullYear() + ' 年'; };
     const back = () => h('button.pk-glass.is-round', { 'aria-label': '返回', onclick: pop }, icon('back', 24, 2.4));
     // TA 手机里的清单也能勾：改的是查手机存的那份（重新生成才换掉）
-    const keep = () => (D.keep ? D.keep() : kvGet('peek:' + D.id).then(d => { d.apps.备忘录 = D.apps.备忘录; return kvSet('peek:' + D.id, d); }).catch(e => toast('没存上：' + e.message)));
+    const keep = () => (D.keep ? D.keep() : edit(D.id, d => { d.apps.备忘录 = D.apps.备忘录; }).catch(e => toast('没存上：' + e.message)));
     const tick = (r, i, dot) => { const L = r[4].split('//').map(x => x.trim()).filter(Boolean), on = !dot.classList.contains('is-done');
       L[i] = L[i].replace(/[√✓✔☑○◯□☐]/, on ? '√' : '○'); r[4] = L.join('//'); dot.classList.toggle('is-done', on); keep(); };
     // TA 的手机上点这些（写、分享、更多、清单…）：不让动，只说一句（你自己的备忘录照常用）
