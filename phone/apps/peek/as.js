@@ -5,6 +5,7 @@ import * as nav from '../../core/nav.js';
 import { myAvatar } from '../../core/promptstore.js';
 import { charLists } from '../../core/music.js';
 import { nameOf, takeTr } from '../chat/engine.js';
+import { word } from '../forum/looks.js';
 
 // 打开借了数据的应用；它的首页退掉时把真的换回来
 function show(el, back) { const old = el._onLeave; el._onLeave = () => { old && old(); back(); }; nav.push(el); }
@@ -18,8 +19,8 @@ export async function forumAs(c) {
   // TA 公开发的帖生成时已经发进你的论坛了，下面 D.posts 里就有
   const L = (await (await import('./gen.js')).load(c)).apps.论坛 || {}, hide = new Set(L.hide || []), rows = (L.rows || []).map((r, i) => [r, i]).filter(([r, i]) => r.slice(1).some(Boolean) && !hide.has(i));
   const of = k => rows.filter(([r]) => r[0] === k);
-  const post = ([, i], j, by, title, body, likes, dev) => { const [text, tr] = takeTr(body || ''); return { id: 'pk' + i, board: by.anon ? 'anon' : 'global', by, title: takeTr(title || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: String(dev || '').trim().slice(0, 16), likes: parseInt(likes) || 3 + (text.length * 7) % 90, cmts: 0, reposts: 0, floors: [], at: Date.now() - (j + 1) * 9e6 }; };
-  const net = (x, j) => { const by = E.byName(x[0][1] || '网友', 'global'); return post(x, j, by.k === 'c' && by.id === c.id ? { k: 'me', id: 'ta' } : by, x[0][2], x[0][3], x[0][4], x[0][5]); };   // 网名对得上手机里的人就是那个人
+  const nt = word('forum.title.need') === 'no', post = ([, i], j, by, title, body, likes, dev, cmts, reposts) => { const [text, tr] = takeTr(body || ''); return { id: 'pk' + i, board: by.anon ? 'anon' : 'global', by, title: nt ? '' : takeTr(title || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: String(dev || '').trim().slice(0, 16), likes: parseInt(likes) || 3 + (text.length * 7) % 90, cmts: parseInt(cmts) || 0, reposts: parseInt(reposts) || 0, floors: [], at: Date.now() - (j + 1) * 9e6 }; };
+  const net = (x, j) => { const by = E.byName(x[0][1] || '网友', 'global'); return post(x, j, by.k === 'c' && by.id === c.id ? { k: 'me', id: 'ta' } : by, x[0][2], x[0][3], x[0][4], ...x[0].length < 8 ? [x[0][5]] : [x[0][7], x[0][5], x[0][6]]); };   // 以前生成的少两格：第 6 格是来自   // 网名对得上手机里的人就是那个人
   const tree = of('树洞').map((x, j) => post(x, j, { k: 'me', id: 'ta', anon: true, no: 0 }, '', x[0][1]));
   const [so, sz] = takeTr((of('搜索')[0] || [[]])[0][1] || ''), cut = t => t.split(/[、,，]/).map(x => x.trim()).filter(Boolean), A = cut(so), Z = cut(sz);
   const ta = { favs: of('收藏').map(net), liked: of('赞过').map((x, j) => ({ ...net(x, j), liked: true })), drafts: of('草稿').map((x, j) => post(x, j, { k: 'me', id: 'ta' }, x[0][1], x[0][2])),

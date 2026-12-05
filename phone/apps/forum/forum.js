@@ -72,7 +72,9 @@ function landed(got) {
   applyTexts();
 }
 E.onLand(landed);
-const feedTo = (b, opts = {}) => go('feed:' + b, '正在刷新…', s => E.feed(b, opts, s)).then(got => { if (got) { landed(got); toast(`刷到 ${got.length} 条`); } return got; });
+const feedTo = (b, opts = {}) => go('feed:' + b, '正在刷新…', s => E.feed(b, { ...opts, open: new Set([...views].filter(([, v]) => v.el.isConnected).map(([id]) => id)) }, s)).then(got => {
+  if (got) { document.querySelectorAll('article.as-fo-post[data-id]').forEach(a => { if (!E.postOf(a.dataset.id) && !a.dataset.id.startsWith('pk')) a.remove(); }); landed(got); toast(`刷到 ${got.length} 条`); }   // 换掉的旧帖从页面上拿掉
+  return got; });
 
 /* ---------- 零件 ---------- */
 // 会员牌子：名字后面那块 VIP / SVIP（帖子、评论里小一号）
@@ -186,7 +188,7 @@ function repost(p) {
   } });
 }
 const rpEl = p => { const o = E.postOf(p.rp);
-  return h('div.as-fo-post__rp', { onclick: e => { e.stopPropagation(); if (o) openPost(o); } }, o ? [h('b', '@' + E.who(o.by).name), '：', o.title ? o.title + ' ' : '', o.text, picEl(o)] : '原微博已删除'); };
+  return h('div.as-fo-post__rp', { onclick: e => { e.stopPropagation(); if (o) openPost(o); } }, o ? [h('b', '@' + E.who(o.by).name), '：', o.title && !noTitle() ? o.title + ' ' : '', o.text, picEl(o)] : '原微博已删除'); };
 function card(p, full) {
   const w = E.who(p.by), g = E.groupOf(p.board), toUser = e => { if (p.by.anon) return; e.stopPropagation(); openUser(p.by); };
   const top = !full && (p.floors || []).filter(f => f.by.k !== 'me').sort((a, b) => b.likes - a.likes)[0];
@@ -199,7 +201,7 @@ function card(p, full) {
       h('span.as-fo-post__meta', h('span.as-fo-post__time', when(p.at)), p.vis ? h('span.as-fo-post__vis', VIS.find(y => y[0] === p.vis)[1]) : null, p.dev || w.ip ? h('span.as-fo-post__from', '来自 ', h('b', p.dev || w.ip)) : null, g ? h('span.as-fo-post__in', g.name) : null)),
     followBtn(p.by), postMenu(p),
     p.title && !noTitle() ? h('div.as-fo-post__title', p.title) : null,
-    ...tx(p.title && noTitle() ? { ...p, text: p.title + '\n' + p.text } : p, 'as-fo-post__text'),   // 微博没有标题：以前带标题的帖，标题当正文第一行
+    ...tx(p.title && noTitle() && p.by.k === 'me' && !E.isLent() ? { ...p, text: p.title + '\n' + p.text } : p, 'as-fo-post__text'),   // 微博没有标题：我以前带标题的帖，标题当正文第一行；别人的不显示标题
     picEl(p), p.rp ? rpEl(p) : null,
     top ? h('div.as-fo-post__hotcmt', h('b', E.floorWho(p, top) + '：'), trEl(top, h('span'))) : null,
     h('span.as-fo-post__count', E.fmt(p.cmts)),
@@ -585,7 +587,7 @@ function putFloor(box, p, f, i, later) {
 }
 function floorEl(p, f, i) {
   const w = f.by.op ? E.who(p.by) : E.who(f.by), up = f.to && f.to !== 'op' && p.floors.find(x => x.id === f.to);
-  const to = f.to === 'op' ? word('forum.op') : up && !(nest() && top(up)) ? (up.by.op ? word('forum.op') : E.floorWho(p, up)) : '', no = word('forum.floor'), fan = nest() && !f.by.op && !f.by.anon && fanOf(p, f.by);
+  const to = f.to === 'op' ? (nest() ? '' : word('forum.op')) : up && !(nest() && top(up)) ? (up.by.op ? word('forum.op') : E.floorWho(p, up)) : '', no = word('forum.floor'), fan = nest() && !f.by.op && !f.by.anon && fanOf(p, f.by);
   return h('div.as-fo-floor' + (up ? '.is-sub' : '') + (f.by.op ? '.is-op' : '') + (f.by.k === 'me' ? '.is-me' : ''), { dataset: { id: f.id } },
     h('span.as-fo-floor__ava', { onclick: e => { e.stopPropagation(); const u = f.by.op ? p.by : f.by; if (!u.anon) openUser(u); } }, ava(f.by.op ? p.by : f.by, nest() ? (top(f) ? 40 : 26) : 32, true)),
     h('div.as-fo-floor__main',
