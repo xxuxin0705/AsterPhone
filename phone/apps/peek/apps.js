@@ -692,11 +692,13 @@ export const VIEWS = {
       return h('div.tb.is-sub', bar('我的订单'), tabs, list); }, 'is-raw');
     const express = () => page('交易物流', () => orders.filter(o => o[10]).map(o => h('div.tb-card.tb-exp', { onclick: () => detail(o) }, photo(o[1], o[6]), h('div', h('b', EXP[o[0]] || (o[0] === '待评价' || o[0] === '已完成' ? '已签收' : SAY[o[0]] || o[0]), h('time', day(o[7]))), h('span', o[10])))));
     // 聊天里的卡片：照店家发来的样子画，按钮只是摆着
+    // 商品一行：图、名字（两行）、价格，打折的后面划掉原价
+    const deal = (n, p, e, was) => h('div.tb-rec', { onclick: no }, photo(n, e), h('div', h('span', n), h('div', price(p), +yuan(was) > +yuan(p) ? h('s', money(+yuan(was))) : null)));
     const card = (s, k, txt, who) => { const [title, line] = String(txt || '').split(/(?<!:)\/\//), o = k === '确认地址' && (orders.find(x => x[5] === s && x[0] === '待发货') || orders.find(x => x[5] === s)), items = recs.filter(r => r[0] === s);
       const body = k === '确认地址' ? o && [h('b.tb-ct', '请确认收货地址'), h('div.tb-cg', photo(o[1], o[6]), h('span', o[1]), h('div', price(o[3]), h('small', `共${num(o[4])}件`))),
           h('div.tb-kv', h('span', '收货人'), h('span', o[8] || D.name)), phone && !mine(o[8]) ? h('div.tb-kv', h('span', '手机号码'), h('span', phone + '（号码保护中，仅自己可见）')) : null, h('div.tb-kv', h('span', '详细地址'), h('span', o[9] || '')),
           h('div.tb-cbtn', h('button', { onclick: no }, '修改地址'), h('button.is-main', { onclick: no }, '确认'))]
-        : k === '推荐' ? [h('b.tb-ct', title || '为你推荐'), line ? h('p.tb-cl', line) : null, items.map(([, n, p, e]) => h('div.tb-rec', { onclick: no }, photo(n, e), h('div', h('span', n), price(p))))]
+        : k === '推荐' ? [h('b.tb-ct', title || '为你推荐'), line ? h('p.tb-cl', line) : null, items.map(([, n, p, e, was]) => deal(n, p, e, was)), items.length === 1 ? h('button.tb-buy', { onclick: no }, '立即下单') : null]
         : null;
       // 评价客服：真淘宝是一张通栏的卡，五个灰色表情
       if (/评价/.test(k)) return h('div.tb-cbox.is-wide', h('b.tb-ct', '您对', h('span', who || '客服'), '的服务满意吗'), h('div.tb-faces', [['😠', '很不满'], ['😢', '不满'], ['😐', '一般'], ['😊', '满意'], ['😍', '很满意']].map(([e, t]) => h('button', { onclick: no }, h('i', e), h('small', t)))));
@@ -719,7 +721,9 @@ export const VIEWS = {
           top.length ? h('div.tb-mlist', top) : null,
           h('div.tb-mlist', notes.map(x => { const [k, L] = x, last = L.at(-1), [ik, col] = NT[String(k).trim()] || NT.服务提醒, tile = () => h('i.tb-ava.is-sys', { style: { background: col } }, icon(ik, 22, 1.9));
             const row = mrow(tile(), k, last[3], last[2], un(x), () => { if (!read.includes(rk(x))) { read.push(rk(x)); saveRead(D); row.querySelector('sup')?.remove(); total(); }
-              page(k, () => h('div.tb-msgs', L.map((r, i) => [!i || far(L[i - 1][2], r[2]) ? h('small.tb-time', stamp(r[2])) : null, h('div.tb-bub', tile(), h('div', h('small', k), h('div.tb-cbox', r[5] ? h('b.tb-ct', r[5]) : null, h('p.tb-cl', r[3]))))]))); });
+              // 通知：照官方号推送，通栏卡片——标题、内容，活动优惠带一件商品和抢购按钮，底下「查看详情」
+              page(k, () => h('div.tb-msgs', L.map(r => [h('small.tb-time', stamp(r[2])), h('div.tb-ncard', r[5] ? h('b.tb-ct', r[5]) : null, h('p.tb-cl', r[3]),
+                r[6] && +yuan(r[7]) ? [deal(r[6], r[7], r[9], r[8]), h('button.tb-buy', { onclick: no }, '立即抢购')] : null, h('div.tb-more', { onclick: no }, '查看详情', icon('chevron', 12, 2.4)))]))); });
             return row; }),
             chats.map(x => { const last = x[1].at(-1); return mrow(logo(x[0]), x[0], last[0] === '卡片' ? `[${String(last[3]).trim() === '推荐' ? '为你推荐' : String(last[3]).trim()}]` : last[4], last[2], 0, () => chat(x)); })),
           !top.length && !notes.length && !chats.length ? h('div.tb-empty', '还没有消息') : null, void total()]; },
