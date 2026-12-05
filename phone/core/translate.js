@@ -100,7 +100,7 @@ async function viaMyMemory(text, to) {
 
 /* 网名：中文那版按人设起，一直不变（c.nickCn，没记过就把现在显示的翻成中文当它）；外语那版只是氛围，从中文机翻。
    lang 是中文就显示中文那版。勾着「网名跟着语言」的 App 换语言时都走这里，不找 AI */
-export const NICK_APPS = ['chat', 'forum', 'music', 'shop'];
+export const NICK_APPS = ['chat', 'forum', 'music', 'shop', 'eat'];
 export async function nickShow(c, app, lang, sig) {
   const cn = c.nickCn?.[app] || await translate(nickIn(c, app), 'zh-CN');
   if (!cn) return '';

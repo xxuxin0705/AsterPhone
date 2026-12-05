@@ -9,6 +9,9 @@ import { picKey as photoKey } from '../../core/photos.js';
 import { nameOf, inksFor, autoInk, sharedWith, drawn, INKLINE } from '../chat/engine.js';
 import { myName } from '../../core/promptstore.js';
 
+// 钱照 TA 用的币种写（AI 在「我的」那行写的三个字母；不是真币种就当人民币）：人民币 ¥、日元 JP¥、美元 US$
+const cur = code => { const k = String(code || '').trim().toUpperCase(), F = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: Intl.supportedValuesOf('currency').includes(k) ? k : 'CNY' });
+  return { F, money: n => { const P = F.formatToParts(n); return [h('small', P.filter(x => x.type === 'currency').map(x => x.value).join('')), P.filter(x => x.type !== 'currency' && x.type !== 'literal').map(x => x.value).join('')]; } }; };
 const yuan = v => (parseFloat(String(v).replace(/[^\d.+-]/g, '')) || 0).toFixed(2);
 const list = kids => h('div.pk-list', kids);
 const face = (name, url) => h('i.pk-face', url ? { style: { backgroundImage: `url("${url}")` } } : name.slice(0, 1));
@@ -124,7 +127,7 @@ export function swipe(row, left = [], right = []) {
   return wrap;
 }
 export function trBtn(layer, root) {
-  const slot = layer.querySelector('.pk-top2, .pk-app__bar, .tb-head, .tb-bar, .tb-me__r');
+  const slot = layer.querySelector('.pk-top2, .pk-app__bar, .tb-head, .tb-bar, .tb-me__r, .el-head, .el-bar, .el-me');
   if (!slot || layer.querySelector('.pk-tl') || !layer.querySelector('.pk-trs, .pk-trx')) return;
   const btn = h('button.pk-glass.is-round.pk-tl' + (zh ? '.is-on' : ''), { 'aria-label': '翻译', onclick: () => flipAll(root) }, zh ? '原' : '译');
   const last = slot.lastElementChild;
@@ -170,7 +173,7 @@ const taInk = key => { const im = Object.assign(inkImg(key), { onclick: e => pla
 export const ava = (name, url) => h('i.pk-ava', url ? { style: { backgroundImage: `url("${url}")` } } : null);
 const ABC = ['', 'ABC', 'DEF', 'GHI', 'JKL', 'MNO', 'PQRS', 'TUV', 'WXYZ', '', '+', ''];
 /** 整页自己画的应用（不要公共的标题栏） */
-export const RAW = ['短信', '消息', '电话', '搜索', '相册', '备忘录', '日历', '购物车'];
+export const RAW = ['短信', '消息', '电话', '搜索', '相册', '备忘录', '日历', '购物车', '饿了吗'];
 const of = (R, k) => R.filter(r => r[0] === k);
 // 一排分段按钮：点了只换下面那一块
 function tabs(names, show) {
@@ -667,9 +670,7 @@ export const VIEWS = {
     const PAL = ['#fde8e1', '#fff2d6', '#e3f4ea', '#e4eefc', '#efe6fb', '#fbe4ee'], hue = x => PAL[[...String(x)].reduce((a, c) => a + c.charCodeAt(0), 0) % PAL.length], ic = (k, z, w) => (G[k] ? ink : icon)(k, z, w);
     const photo = (name, emo) => h('i.tb-pic', { style: { background: hue(name) } }, emo || '🛍️'), logo = s => h('i.tb-ava', { style: { background: hue(s) } }, untr(s)[0].trim()[0] || '店');
     const p2 = n => String(n).padStart(2, '0'), day = t => when(t).replace(/^\d\d(\d\d)\/(\d+)\/(\d+)$/, (_, y, m, d) => `${y}/${p2(m)}/${p2(d)}`), stamp = t => { const v = ts(t), d = new Date(v); return v ? `${d.getMonth() + 1}月${d.getDate()}日 ${p2(d.getHours())}:${p2(d.getMinutes())}` : t; };
-    // 钱照 TA 在哪买的币种写（「我的」那行里），人民币是 ¥，日元是 JP¥，美元是 US$
-    const ccy = String(my[6] || '').trim().toUpperCase(), F = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: Intl.supportedValuesOf('currency').includes(ccy) ? ccy : 'CNY' });   // 旧存档这格是网名，不是真币种就当人民币
-    const money = n => { const P = F.formatToParts(n); return [h('small', P.filter(x => x.type === 'currency').map(x => x.value).join('')), P.filter(x => x.type !== 'currency' && x.type !== 'literal').map(x => x.value).join('')]; };
+    const { F, money } = cur(my[6]);
     const price = v => h('b.tb-price', money(+yuan(v))), page = (t, kids, cls = '') => push(t, () => h('div.tb.is-sub' + cls, bar(t, cls), kids()), 'is-raw');
     const bar = (t, cls) => h('div.tb-bar' + (cls ? '.is-left' : ''), h('button', { 'aria-label': '返回', onclick: pop }, icon('back', 22, 2.4)), h('b', t), cls ? h('button', { 'aria-label': '店铺', onclick: no }, icon('shop', 22, 1.8)) : null, h('button', { 'aria-label': '更多', onclick: no }, icon('more', 22, 2.2)));
     const goods = ([name, spec, , n, , emo], extra) => h('div.tb-item', photo(name, emo), h('div', h('b.tb-name', name), spec ? h('span.tb-spec', spec) : null, extra, h('span.tb-qty', '×' + num(n))));
@@ -769,7 +770,73 @@ export const VIEWS = {
     tab('购物车');
     return h('div.tb', main, tabs);
   },
-  饿了吗: R => R.map(([shop, what, price, t, note]) => h('div.pk-card', h('div.pk-card__head', h('b', shop), h('span', '已送达')), h('p', what), h('div.pk-card__foot', h('time', t), h('strong', '¥' + yuan(price))), note && h('q', '备注：' + note))),
+  // 饿了吗：米白配暖黄。底下浮着一条胶囊导航（首页 / 订单 / 我的）；首页的店铺卡片里直接露出招牌菜和价格；
+  // 正在配送的那单有一张示意地图（街区、湖、公园、路线、骑手），下面是进度和骑手卡
+  饿了吗: (R, push, D, pop) => {
+    const no = () => toast(`这是${D.name}的手机，不可以乱动哦 (>﹏<)`), rows = k => R.filter(r => r[0] === k), my = rows('我的')[0] || [], { F, money } = cur(my[3]);
+    const seen = new Map(), shop = s => { const k = untr(s)[1].trim() || String(s || '').trim(); return seen.get(k) ?? (seen.set(k, s), s); };
+    // 以前只有一种行：店名｜点了什么｜花了多少｜时间｜备注，都当已送达
+    const orders = [...rows('订单').map(r => r.slice(1)), ...R.filter(r => !['订单', '店铺', '我的'].includes(r[0])).map(([s, what, p, t, note]) => [s, '已送达', what, p, t, note])].filter(o => String(o[0] || '').trim()).map(o => (o[0] = shop(o[0]), o)).sort((a, b) => ts(b[4]) - ts(a[4]));
+    const shops = rows('店铺').filter(r => String(r[1] || '').trim()).map(r => { r = r.slice(1); r[0] = shop(r[0]); return r; }), st = o => String(o[1] || '已送达').trim();
+    const c = contact(D.id), nk = (c && nickIn(c, 'eat')) || D.name, ncn = c?.nickCn?.eat, nick = ncn && ncn !== nk ? `${nk}[翻译：${ncn}]` : nk;
+    const PAL = ['#fde8d4', '#fff1c9', '#e6f2df', '#fbe2e2', '#ece4f7', '#e1eef7'], hue = x => PAL[[...String(x)].reduce((a, ch) => a + ch.charCodeAt(0), 0) % PAL.length], ic = (k, z, w) => (G[k] ? ink : icon)(k, z, w);
+    const tile = (x, emo, cls = '') => h('i.el-pic' + cls, { style: { background: hue(x) } }, emo || '🍱'), price = v => h('b.el-price', money(+yuan(v)));
+    const items = o => String(o[2] || '').split(/(?<!:)\/\//).map(x => x.trim()).filter(Boolean), sum = o => { const L = items(o); return [L[0] || '', L.length > 1 ? ` 等${L.length}件` : '']; };
+    const p2 = n => String(n).padStart(2, '0'), hm = v => { const d = new Date(v); return `${p2(d.getHours())}:${p2(d.getMinutes())}`; }, stamp = t => { const v = ts(t), d = new Date(v); return v ? `${d.getMonth() + 1}月${d.getDate()}日 ${hm(v)}` : t || ''; };
+    const due = o => ts(o[4]) ? `预计 ${hm(ts(o[4]) + (parseInt(shops.find(x => x[0] === o[0])?.[3]) || 30) * 6e4)} 送达` : '骑手正在路上', stars = n => h('span.el-stars', [1, 2, 3, 4, 5].map(i => h('i' + (i <= n ? '.is-on' : ''), '★')));
+    const bar = (t, cls = '') => h('div.el-bar' + cls, h('button', { 'aria-label': '返回', onclick: pop }, icon('back', 22, 2.4)), h('b', t), h('button', { 'aria-label': '更多', onclick: no }, icon('more', 22, 2.2)));
+    const page = (t, kids) => push(t, () => h('div.el.is-sub', bar(t), kids()), 'is-raw');
+    const STEP = [['note', '已下单'], ['flame', '出餐中'], ['truck', '配送中'], ['check', '已送达']];
+    const steps = k => h('div.el-steps', STEP.map(([i, t], j) => h('div' + (j <= k ? '.is-on' : ''), h('i', ic(i, 18, 1.9)), h('small', t))));
+    const rider = o => o[6] ? h('div.el-rider', h('i.el-ava', untr(o[6])[0].trim()[0] || '骑'), h('div', h('b', o[6]), h('small', '骑手')), h('button', { 'aria-label': '打电话', onclick: e => { e.stopPropagation(); no(); } }, icon('phone', 18, 2)), h('button', { 'aria-label': '发消息', onclick: e => { e.stopPropagation(); no(); } }, icon('chat', 18, 2))) : null;
+    // 示意地图：四乘四的街区，左下一块公园、右上一片湖，橙色路线从店沿着路拐到家，骑手走到一大半
+    const along = (P, f) => { const L = P.slice(1).map((p, i) => Math.hypot(p[0] - P[i][0], p[1] - P[i][1])); let d = L.reduce((a, b) => a + b) * f, i = 0; while (d > L[i]) d -= L[i++]; const [a, b] = [P[i], P[i + 1]], k = d / L[i]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, i]; };
+    const map = o => { const P = [[96, 100], [96, 200], [296, 200], [296, 300]], [rx, ry, i] = along(P, .58), pts = A => A.map(p => p.map(Math.round).join(',')).join(' '), X = [-20, 96, 196, 296, 413], Y = [-20, 100, 200, 300, 420], B = [];
+      for (let a = 0; a < 4; a++) for (let b = 0; b < 4; b++) { const x = X[a] + 11, y = Y[b] + 11, w = X[a + 1] - X[a] - 22, hh = Y[b + 1] - Y[b] - 22;
+        B.push(a === 0 && b === 2 ? `<rect class="pk" x="${x}" y="${y}" width="${w}" height="${hh}" rx="12"/>${[[30, 230], [55, 255], [24, 270], [70, 225]].map(([cx, cy]) => `<circle class="tr" cx="${cx}" cy="${cy}" r="9"/>`).join('')}`
+          : `<rect class="bk" x="${x}" y="${y}" width="${w}" height="${hh}" rx="10"/>${(a + b) % 2 ? `<path class="al" d="M${x} ${y + hh / 2}h${w}"/>` : `<path class="al" d="M${x + w / 2} ${y}v${hh}"/>`}`); }
+      const t = document.createElement('template'), emo = String(o[10] || '🍱').replace(/[<>&"']/g, '');
+      t.innerHTML = `<svg class="el-map" viewBox="0 0 393 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${B.join('')}<path class="wt" d="M318 -10c40 10 70 30 85 60v50c-30 10-60 0-80-20s-30-60-5-90z"/>
+        <polyline class="rt" points="${pts(P)}"/><polyline class="rt is-done" points="${pts([...P.slice(0, i + 1), [rx, ry]])}"/>
+        <g transform="translate(96 100)"><circle class="pin" r="21"/><text>${emo}</text></g><g transform="translate(296 300)"><circle class="home" r="21"/></g><g transform="translate(${Math.round(rx)} ${Math.round(ry)})"><circle class="rider" r="19"/><text>🛵</text></g></svg>`;
+      const svg = t.content.firstChild, home = icon('home', 22, 2.2); home.setAttribute('x', 285); home.setAttribute('y', 289); svg.append(home); return svg; };
+    const track = o => push('配送中', () => h('div.el.is-sub.is-track', bar('', '.is-float'), map(o), h('div.el-sheet', h('i.el-grip'), h('b.el-eta', due(o)), h('small.el-tip', '骑手正在赶往你那儿'), steps(2), rider(o),
+      h('div.el-card.el-mini', tile(o[0], o[10], '.is-s'), h('div', h('b', o[0]), h('span', ...sum(o))), price(o[3])))), 'is-raw');
+    const detail = o => page('订单详情', () => { const off = st(o) === '已取消';
+      return [h('div.el-status', h('b', off ? '订单已取消' : '订单已送达'), off ? null : h('small', '感谢你对饿了吗的信任，期待再次光临')),
+        h('div.el-card', h('div.el-oh', tile(o[0], o[10], '.is-s'), h('b', o[0]), icon('chevron', 12, 2.4)), items(o).map(x => h('div.el-line', h('span', x))), h('div.el-total', h('span', '实付'), price(o[3]))),
+        parseInt(o[8]) ? h('div.el-card.el-rv', h('b', '我的评价'), stars(parseInt(o[8])), o[9] ? h('p', o[9]) : null) : null,
+        h('div.el-card.el-kv', [['备注', o[5]], ['送达地址', o[7]], ['骑手', o[6]], ['下单时间', stamp(o[4])], ['订单号', String(ts(o[4])).slice(-12).padStart(12, '8')]].filter(([, v]) => v).map(([k, v]) => h('div', h('span', k), h('span', v))))]; });
+    const card = o => h('div.el-card.el-order', { onclick: () => (st(o) === '配送中' ? track(o) : detail(o)) }, h('div.el-oh', tile(o[0], o[10], '.is-s'), h('b', o[0]), h('em' + (st(o) === '已取消' ? '.is-off' : ''), st(o))),
+      h('div.el-ob', h('span', ...sum(o)), price(o[3])), h('div.el-of', h('time', stamp(o[4])), h('div', h('button', { onclick: e => { e.stopPropagation(); no(); } }, '再来一单'), st(o) === '已送达' && !parseInt(o[8]) ? h('button.is-main', { onclick: e => { e.stopPropagation(); no(); } }, '评价') : null)));
+    const shopCard = s => { const [n, sc, sold, min, km, emo, tag] = s, dishes = [[s[7], s[8]], [s[9], s[10]], [s[11], s[12]]].filter(d => d[0] && +yuan(d[1]));
+      return h('div.el-card.el-shop', { onclick: no }, h('div.el-sh', tile(n, emo, '.is-m'), h('div', h('b', n), sc ? h('div.el-meta', h('em', `${sc}分`), h('span', `月售${parseInt(sold) || 0}+`), h('span', `${parseInt(min) || 30}分钟 ${km || 1}km`)) : null, tag ? h('span.el-tag', tag) : null)),
+        dishes.length ? h('div.el-dishes', dishes.map(([dn, dp]) => h('div', tile(dn, emo, '.is-d'), h('span', dn), h('div', price(dp), h('button', { 'aria-label': '加购', onclick: e => { e.stopPropagation(); no(); } }, icon('plus', 14, 2.6)))))) : null); };
+    const live = () => orders.filter(o => st(o) === '配送中');
+    const pages = {
+      首页: () => { const addr = orders.find(o => o[7])?.[7], again = [...new Map(orders.filter(o => st(o) !== '已取消').map(o => [o[0], o])).values()].slice(0, 6);
+        return [h('div.el-head', h('div.el-loc', ic('loc', 18, 2), h('b', addr || '选择收货地址'), icon('chevron', 12, 2.4)), icon('bell', 22, 1.9)),
+          h('div.el-search', icon('search', 18, 2), h('span', my[4] || '想吃点什么'), h('button', { onclick: no }, '搜索')),
+          h('div.el-cats', [['🍜', '美食'], ['🧋', '奶茶'], ['🍰', '甜品'], ['🍱', '快餐'], ['🍉', '水果'], ['🛒', '超市']].map(([e, t]) => h('button', { onclick: no }, h('i', e), h('small', t)))),
+          live().map(o => h('div.el-onway', { onclick: () => track(o) }, h('i', '🛵'), h('div', h('b', '外卖正在路上'), h('small', due(o))), icon('chevron', 12, 2.4))),
+          h('div.el-banner', h('div', h('small', '天天爆红包'), h('b', my.length ? `红包余额 ${F.format(+yuan(my[1]))}` : '最高膨胀至20'), h('button', { onclick: no }, '去使用')), h('i', '🍔')),
+          again.length ? [h('div.el-sec', h('b', '再来一单')), h('div.el-again', again.map(o => h('button', { onclick: no }, tile(o[0], o[10], '.is-m'), h('span', o[0]), h('small', '再来一单'))))] : null,
+          h('div.el-sec', h('b', '常点的店')), (shops.length ? shops : again.map(o => [o[0], '', '', '', '', o[10]])).map(shopCard), !orders.length && !shops.length ? h('div.el-empty', '还没有点过外卖') : null]; },
+      订单: () => [h('div.el-head', h('b.el-title', '订单'), icon('search', 22, 2)),
+        live().map(o => h('div.el-live', { onclick: () => track(o) }, h('div.el-lh', h('b', due(o)), h('small', o[0])), steps(2), rider(o))),
+        orders.filter(o => st(o) !== '配送中').map(card), orders.length ? null : h('div.el-empty', '还没有订单')],
+      我的: () => { const rated = orders.filter(o => parseInt(o[8])), addrs = [...new Map(orders.filter(o => o[7]).map(o => [untr(o[7])[0].trim(), o[7]])).values()];
+        return [h('div.el-me', ava(D.name, D.avatar), h('div', h('b', nick), h('small', '吃货等级 Lv.' + (1 + Math.min(5, Math.floor(orders.length / 2))))), h('button', { 'aria-label': '设置', onclick: no }, icon('gear', 22, 1.8))),
+          h('div.el-card.el-assets', [['红包', F.format(+yuan(my[1]))], ['吃货豆', String(parseInt(my[2]) || 0)], ['订单', String(orders.length)]].map(([t, v]) => h('div', h('b', v), h('small', t)))),
+          rated.length ? [h('div.el-sec', h('b', '我的评价')), rated.map(o => h('div.el-card.el-rv', h('div.el-oh', tile(o[0], o[10], '.is-s'), h('b', o[0]), stars(parseInt(o[8]))), o[9] ? h('p', o[9]) : null, h('time', stamp(o[4]))))] : null,
+          addrs.length ? [h('div.el-sec', h('b', '收货地址')), h('div.el-card', addrs.map(a => h('div.el-addr', ic('loc', 18, 1.8), h('span', a))))] : null]; },
+    };
+    const main = h('div.el-main'), tabs = h('div.el-tabs');
+    const tab = n => { [...tabs.children].forEach(b => b.classList.toggle('is-on', b.dataset.n === n)); main.replaceChildren(...pages[n]().flat(3).filter(Boolean)); };
+    tabs.append(...[['首页', 'home'], ['订单', 'list'], ['我的', 'user']].map(([n, k]) => h('button', { dataset: { n }, onclick: () => tab(n) }, icon(k, 22, 1.9), h('span', n))));
+    tab('首页');
+    return h('div.el', main, tabs);
+  },
   // 日历：上面一张天气，下面五天一排（能往前往后翻），点哪天看哪天的事
   // 日历：上面一整个月（左右滑换月），每天一个圆——TA 那天的心情表情，没写心情就用那天第一件事配的表情（旧的没配表情的是个小点）；下面列选中那天的心情和安排，过去的变浅
   日历: (R, push, D) => {
