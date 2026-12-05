@@ -117,7 +117,7 @@ const had = L => { L = L.filter(r => r[0] !== '心声').slice(0, 40); if (!L.len
 const songList = async c => { const L = (await import('../../core/music.js')).charSongs(c);
   return L.length ? `\n${c.name || nameOf(c)} 的歌单里有这些歌：\n${[...new Set(L.map(s => `${s.name} - ${s.artist}`))].slice(0, 80).join('\n')}` : '\n（还没有歌单：「＃最近」那几行不写）'; };
 // TA 以前在论坛发过的（你的论坛里那些）：给 AI 看，别再发一样的
-const foList = async c => { const L = (await (await import('../forum/engine.js')).load()).posts.filter(p => p.by.k === 'c' && p.by.id === c.id).slice(0, 5);
+const foList = async c => { const L = ((await kvGet('forum:' + win.key).catch(() => null)) || { posts: [] }).posts.filter(p => p.by.k === 'c' && p.by.id === c.id).slice(0, 5);
   return L.length ? `\n${c.name || nameOf(c)} 以前在论坛发过这些（别再发一样的）：\n${L.map(p => '- ' + (p.tr || p.text).slice(0, 60)).join('\n')}` : ''; };
 const calList = async c => {
   if (!state.apps.memory.on) return '';
@@ -272,13 +272,13 @@ export async function make(c, names, done) {
         : m || k != null ? new Date(nowT.getFullYear(), nowT.getMonth(), nowT.getDate() + (k ?? (/前/.test(m[2]) ? -m[1] : +m[1]))) : null;
       if (t) r[at] = `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}`; });
     // 论坛：TA 公开发的帖直接发进你的论坛（两边是同一条，哪边删都删掉），不留在 TA 这份里
-    let posted = 0;
+    let posted = 0, wrote = 0;
     if (got.论坛) {
       const st = time.isStory() ? time.story() : null, n0 = new Date();
       const ps = got.论坛.filter(r => r[0] === '帖子' && r[2]).map(r => { const [text, tr] = takeTr(r[2]), v = String(r[4] || '').trim(), m = /^-?(\d{1,3})\s*天?前?\s*(?:(\d{1,2})[:：](\d{2}))?/.exec(/^\d{1,2}[:：]\d{2}$/.test(v) ? '0 ' + v : v) || [], dd = +m[1] || 0, mm = (m[2] != null ? +m[2] : 12) * 60 + (+m[3] || 0);
         return { id: uid('fp'), board: /本地|同城/.test(r[3]) ? 'local' : 'global', by: { k: 'c', id: c.id }, title: takeTr(r[1] || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: '', likes: parseInt(r[5]) || 0, cmts: parseInt(r[6]) || 0, reposts: 0, floors: null,
           at: Math.min(Date.now(), new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() - dd, mm / 60 | 0, mm % 60).getTime()), ...(st && { st: { d: st.day - dd, m: mm } }) }; });
-      got.论坛 = got.论坛.filter(r => r[0] !== '帖子');
+      got.论坛 = got.论坛.filter(r => r[0] !== '帖子'); wrote = ps.length;
       if (ps.length) posted = await (await import('../forum/engine.js')).addPosts(ps);
     }
     const d = (await kvGet('peek:' + c.id).catch(() => null)) || { apps: {} }, ok = names.filter(n => got[n] && got[n].length);
@@ -298,9 +298,10 @@ export async function make(c, names, done) {
     ok.forEach(n => { d.apps[n] = { at: Date.now(), rows: n === '备忘录' ? keepOld(d.apps[n]?.rows || [], got[n]) : got[n] }; });
     const l = /^zh/.test(speakIn(c)) ? guess(d.apps) : speakIn(c); if (d.lang !== l) { d.lang = l; delete d.mt; }   // 原文是什么语言；变了旧的机翻作废
     await kvSet('peek:' + c.id, d);
-    const miss = names.filter(n => !ok.includes(n) && !(n === '备忘录' && moved) && !(n === '论坛' && posted));
+    const miss = names.filter(n => !ok.includes(n) && !(n === '备忘录' && moved) && !(n === '论坛' && wrote));
     if (miss.length) log('warn', '查手机', `这几个应用 AI 没写：${miss.join('、')}`);
-    toast(miss.length ? `写好 ${ok.length} 个，${miss.join('、')}没写出来` : `写好了，${ok.length} 个应用`);
+    const n = ok.length + (wrote && !ok.includes('论坛') ? 1 : 0), fo = posted ? `，TA 在论坛发了 ${posted} 条帖` : '';
+    toast(miss.length ? `写好 ${n} 个，${miss.join('、')}没写出来${fo}` : `写好了，${n} 个应用${fo}`);
     done({ ...await load(c), who: c.id });
   } catch (e) { log('error', '查手机', '生成失败：' + e.message, e); toast('没写成：' + e.message); }
   finally { job = null; }

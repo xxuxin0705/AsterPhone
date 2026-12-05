@@ -71,6 +71,7 @@ function landed(got) {
   for (const f of hots) if (f.el.isConnected) f.draw(); else hots.delete(f);
   applyTexts();
 }
+E.onLand(landed);
 const feedTo = (b, opts = {}) => go('feed:' + b, '正在刷新…', s => E.feed(b, opts, s)).then(got => { if (got) { landed(got); toast(`刷到 ${got.length} 条`); } return got; });
 
 /* ---------- 零件 ---------- */

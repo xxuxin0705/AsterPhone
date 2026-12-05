@@ -37,8 +37,9 @@ export async function forumAs(c) {
   shadow.forum = real;
   state.forum = { ...real, accounts: [{ ...real.people[c.id], ...(real.over || {})['c:' + c.id], id: 'ta', as: 'c:' + c.id, name: w.name, avatar: w.avatar || '', v: w.v, vip: w.vip, ip: w.ip }], cur: 'ta', over, decos, seen: {}, ta,
     follows: [...real.accounts.map(a => 'n:' + mine[a.id]), ...E.onForum().filter(x => x.id !== c.id).map(x => 'c:' + x.id)] };
-  E.lend({ posts: [...tree, ...of('推荐').map(net), ...D.posts.map(p => ({ ...fix(p), floors: (p.floors || []).map(fix) }))], dms,
-    drop: async id => { if (!/^pk\d+$/.test(id)) return; const d = await kvGet('peek:' + c.id); if (d?.apps?.论坛?.at !== L.at) return; (d.apps.论坛.hide ||= []).push(+id.slice(2)); await kvSet('peek:' + c.id, d); } });
+  const fx = p => ({ ...fix(p), floors: (p.floors || []).map(fix) });
+  E.lend({ posts: [...tree, ...of('推荐').map(net), ...D.posts.map(fx)], dms, fix: fx,
+    drop: async id => { if (!/^pk\d+$/.test(id)) return; const d = await kvGet('peek:' + c.id); if (d?.apps?.论坛?.at !== L.at) return; (d.apps.论坛.hide ||= []).push(+id.slice(2)); await kvSet('peek:' + c.id, d); } });   // 进来以后又生成过：下标对不上新的那份，不记
   show(open(), () => { state.forum = shadow.forum; delete shadow.forum; E.lend(null); commit('forum'); });
 }
 
