@@ -666,7 +666,10 @@ export const VIEWS = {
     const PAL = ['#fde8e1', '#fff2d6', '#e3f4ea', '#e4eefc', '#efe6fb', '#fbe4ee'], hue = x => PAL[[...String(x)].reduce((a, c) => a + c.charCodeAt(0), 0) % PAL.length], ic = (k, z, w) => (G[k] ? ink : icon)(k, z, w);
     const photo = (name, emo) => h('i.tb-pic', { style: { background: hue(name) } }, emo || '🛍️'), logo = s => h('i.tb-ava', { style: { background: hue(s) } }, untr(s)[0].trim()[0] || '店');
     const p2 = n => String(n).padStart(2, '0'), day = t => when(t).replace(/^\d\d(\d\d)\/(\d+)\/(\d+)$/, (_, y, m, d) => `${y}/${p2(m)}/${p2(d)}`), stamp = t => { const v = ts(t), d = new Date(v); return v ? `${d.getMonth() + 1}月${d.getDate()}日 ${p2(d.getHours())}:${p2(d.getMinutes())}` : t; };
-    const price = v => h('b.tb-price', h('small', '¥'), yuan(v)), page = (t, kids, cls = '') => push(t, () => h('div.tb.is-sub' + cls, bar(t, cls), kids()), 'is-raw');
+    // 钱照 TA 在哪买的币种写（「我的」那行里），人民币是 ¥，日元是 JP¥，美元是 US$
+    const ccy = String(my[6] || '').trim().toUpperCase(), F = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: Intl.supportedValuesOf('currency').includes(ccy) ? ccy : 'CNY' });   // 旧存档这格是网名，不是真币种就当人民币
+    const money = n => { const P = F.formatToParts(n); return [h('small', P.filter(x => x.type === 'currency').map(x => x.value).join('')), P.filter(x => x.type !== 'currency' && x.type !== 'literal').map(x => x.value).join('')]; };
+    const price = v => h('b.tb-price', money(+yuan(v))), page = (t, kids, cls = '') => push(t, () => h('div.tb.is-sub' + cls, bar(t, cls), kids()), 'is-raw');
     const bar = (t, cls) => h('div.tb-bar' + (cls ? '.is-left' : ''), h('button', { 'aria-label': '返回', onclick: pop }, icon('back', 22, 2.4)), h('b', t), cls ? h('button', { 'aria-label': '店铺', onclick: no }, icon('shop', 22, 1.8)) : null, h('button', { 'aria-label': '更多', onclick: no }, icon('more', 22, 2.2)));
     const goods = ([name, spec, , n, , emo], extra) => h('div.tb-item', photo(name, emo), h('div', h('b.tb-name', name), spec ? h('span.tb-spec', spec) : null, extra, h('span.tb-qty', '×' + num(n))));
     const SAY = { 待付款: '等待买家付款', 待发货: '买家已付款', 待收货: '卖家已发货', 待评价: '交易成功', 退款售后: '退款中', 已完成: '交易成功' }, EXP = { 待收货: '运输中', 退款售后: '退货中' };
@@ -689,33 +692,40 @@ export const VIEWS = {
       return h('div.tb.is-sub', bar('我的订单'), tabs, list); }, 'is-raw');
     const express = () => page('交易物流', () => orders.filter(o => o[10]).map(o => h('div.tb-card.tb-exp', { onclick: () => detail(o) }, photo(o[1], o[6]), h('div', h('b', EXP[o[0]] || (o[0] === '待评价' || o[0] === '已完成' ? '已签收' : SAY[o[0]] || o[0]), h('time', day(o[7]))), h('span', o[10])))));
     // 聊天里的卡片：照店家发来的样子画，按钮只是摆着
-    const card = (s, k, txt) => { const [title, line] = String(txt || '').split(/(?<!:)\/\//), o = k === '确认地址' && (orders.find(x => x[5] === s && x[0] === '待发货') || orders.find(x => x[5] === s)), items = recs.filter(r => r[0] === s);
+    const card = (s, k, txt, who) => { const [title, line] = String(txt || '').split(/(?<!:)\/\//), o = k === '确认地址' && (orders.find(x => x[5] === s && x[0] === '待发货') || orders.find(x => x[5] === s)), items = recs.filter(r => r[0] === s);
       const body = k === '确认地址' ? o && [h('b.tb-ct', '请确认收货地址'), h('div.tb-cg', photo(o[1], o[6]), h('span', o[1]), h('div', price(o[3]), h('small', `共${num(o[4])}件`))),
           h('div.tb-kv', h('span', '收货人'), h('span', o[8] || D.name)), phone && !mine(o[8]) ? h('div.tb-kv', h('span', '手机号码'), h('span', phone + '（号码保护中，仅自己可见）')) : null, h('div.tb-kv', h('span', '详细地址'), h('span', o[9] || '')),
           h('div.tb-cbtn', h('button', { onclick: no }, '修改地址'), h('button.is-main', { onclick: no }, '确认'))]
-        : k === '推荐' ? [h('b.tb-ct', title || '为你推荐'), line ? h('p.tb-cl', line) : null, items.map(([, n, p, e]) => h('div.tb-cg', { onclick: no }, photo(n, e), h('span', n), price(p)))]
-        : [h('b.tb-ct', '请对本次服务做出评价'), h('div.tb-stars', [1, 2, 3, 4, 5].map(() => h('button', { 'aria-label': '打分', onclick: no }, icon('star', 26, 1.6))))];
-      return body && [h('div.tb-bub', logo(s), h('div.tb-cbox', body)), k !== '评价客服' ? h('small.tb-refuse', k === '推荐' ? '拒收本店营销活动消息' : '拒收本店订单服务消息') : null]; };
-    const chat = ([s, L]) => page(s, () => [h('div.tb-msgs', L.map((m, i) => { const self = m[0] === '消息' && /^\s*(自己|我)\s*$/.test(m[3]);
-        return [!i || far(L[i - 1][2], m[2]) ? h('small.tb-time', stamp(m[2])) : null, m[0] === '卡片' ? card(s, String(m[3]).trim(), m[4])
+        : k === '推荐' ? [h('b.tb-ct', title || '为你推荐'), line ? h('p.tb-cl', line) : null, items.map(([, n, p, e]) => h('div.tb-rec', { onclick: no }, photo(n, e), h('div', h('span', n), price(p))))]
+        : null;
+      // 评价客服：真淘宝是一张通栏的卡，五个灰色表情
+      if (/评价/.test(k)) return h('div.tb-cbox.is-wide', h('b.tb-ct', '您对', h('span', who || '客服'), '的服务满意吗'), h('div.tb-faces', [['😠', '很不满'], ['😢', '不满'], ['😐', '一般'], ['😊', '满意'], ['😍', '很满意']].map(([e, t]) => h('button', { onclick: no }, h('i', e), h('small', t)))));
+      return body && [h('div.tb-bub', logo(s), h('div', who ? h('small', who) : null, h('div.tb-cbox', body))), h('small.tb-refuse', k === '推荐' ? '拒收本店营销活动消息' : '拒收本店订单服务消息')]; };
+    const isMe = m => m[0] === '消息' && /^\s*(自己|我)\s*$/.test(m[3]), agent = (L, i) => L.slice(0, i).reverse().find(m => m[0] === '消息' && !isMe(m) && !/^\s*店铺\s*$/.test(m[3]))?.[3]?.trim() || '';
+    const chat = ([s, L]) => page(s, () => [h('div.tb-msgs', L.map((m, i) => { const self = isMe(m);
+        return [!i || far(L[i - 1][2], m[2]) ? h('small.tb-time', stamp(m[2])) : null, m[0] === '卡片' ? card(s, String(m[3]).trim(), m[4], agent(L, i))
           : self ? h('div.tb-bub.is-me', h('small', '已读'), h('p', m[4]), ava(D.name, D.avatar)) : h('div.tb-bub', logo(s), h('div', h('small', !m[3] || /^\s*店铺\s*$/.test(m[3]) ? '客服' : m[3]), h('p', m[4])))]; })),
       h('div.tb-input', h('div.tb-chips', [['smile', '评价客服'], ['grid', '自助服务'], ['list', '订单查询']].map(([k, t]) => h('span', { onclick: no }, icon(k, 14, 1.8), t))), h('div', icon('mic', 22, 1.8), h('i'), icon('smile', 22, 1.8), icon('shop', 22, 1.8), icon('plus', 22, 1.8)))], '.is-chat');
     const NT = { 服务提醒: ['bell', '#ffb400'], 活动优惠: ['wallet', '#ff2d55'], 官方客服: ['headphones', '#ff7a00'], 互动娱乐: ['star', '#ff4d4f'] };
     const mrow = (face, title, sub, t, badge, go) => h('div.tb-mrow', { onclick: go }, face, h('div', h('b', title), h('span', sub)), h('div.tb-mr', h('time', t ? day(t) : ''), badge ? h('sup', badge) : null));
     const shelf = (L, cols = '') => h('div.tb-fall' + cols, L.map(([, n, p, e]) => h('div.tb-fcard', { onclick: no }, photo(n, e), h('span.tb-name', n), price(p))));
     const pages = {
-      消息: () => { const logi = orders.find(o => o[10]), ref = orders.find(o => o[0] === '退款售后'), un = L => L.reduce((a, r) => a + (parseInt(r[4]) || 0), 0), all = notes.reduce((a, [, L]) => a + un(L), 0);
+      // 通知点开过就不算未读（记在这部手机自己的数据里；重新生成、有了新的一条又算未读）
+      消息: () => { const logi = orders.find(o => o[10]), ref = orders.find(o => o[0] === '退款售后'), read = D.read ||= [], rk = ([k, L]) => '购物通知' + k + L.at(-1)[2];
+        const un = x => read.includes(rk(x)) ? 0 : x[1].reduce((a, r) => a + (parseInt(r[4]) || 0), 0), cnt = h('small'), total = () => { const n = notes.reduce((a, x) => a + un(x), 0); cnt.textContent = n ? ` (${n})` : ''; };
         const top = [logi && mrow(h('i.tb-ava.is-sys', ic('truck', 24, 1.8)), '交易物流', ['您的订单【', h('span', logi[1]), '】', h('span', logi[10])], logi[7], '', express),
           ref && mrow(h('i.tb-ava.is-sys.is-blue', ic('refund', 24, 1.8)), '售后保障', ['您的订单【', h('span', ref[1]), '】退款处理中'], ref[7], 0, () => orderList('退款售后'))].filter(Boolean);
-        return [h('div.tb-head', h('div', h('b', '消息', h('small', all ? ` (${all})` : '')), h('span.tb-pill', { onclick: no }, '清除未读')), icon('search', 22, 2), icon('users', 22, 1.8), icon('plus', 22, 2)),
+        return [h('div.tb-head', h('div', h('b', '消息', cnt), h('span.tb-pill', { onclick: no }, '清除未读')), icon('search', 22, 2), icon('users', 22, 1.8), icon('plus', 22, 2)),
           top.length ? h('div.tb-mlist', top) : null,
-          h('div.tb-mlist', notes.map(([k, L]) => { const last = L.at(-1), [ik, col] = NT[String(k).trim()] || NT.服务提醒; return mrow(h('i.tb-ava.is-sys', { style: { background: col } }, icon(ik, 22, 1.9)), k, last[3], last[2], un(L),
-            () => page(k, () => L.slice().reverse().map(r => [h('small.tb-time', stamp(r[2])), h('div.tb-card', h('p.tb-cl', r[3]))]))); }),
+          h('div.tb-mlist', notes.map(x => { const [k, L] = x, last = L.at(-1), [ik, col] = NT[String(k).trim()] || NT.服务提醒, tile = () => h('i.tb-ava.is-sys', { style: { background: col } }, icon(ik, 22, 1.9));
+            const row = mrow(tile(), k, last[3], last[2], un(x), () => { if (!read.includes(rk(x))) { read.push(rk(x)); saveRead(D); row.querySelector('sup')?.remove(); total(); }
+              page(k, () => h('div.tb-msgs', L.map((r, i) => [!i || far(L[i - 1][2], r[2]) ? h('small.tb-time', stamp(r[2])) : null, h('div.tb-bub', tile(), h('div', h('small', k), h('div.tb-cbox', r[5] ? h('b.tb-ct', r[5]) : null, h('p.tb-cl', r[3]))))]))); });
+            return row; }),
             chats.map(x => { const last = x[1].at(-1); return mrow(logo(x[0]), x[0], last[0] === '卡片' ? `[${String(last[3]).trim() === '推荐' ? '为你推荐' : String(last[3]).trim()}]` : last[4], last[2], 0, () => chat(x)); })),
-          !top.length && !notes.length && !chats.length ? h('div.tb-empty', '还没有消息') : null]; },
+          !top.length && !notes.length && !chats.length ? h('div.tb-empty', '还没有消息') : null, void total()]; },
       // 购物车：勾哪件就算哪件（只是在这里点着玩，不存）
       购物车: () => { const on = new Set(), regs = [], sum = h('b.tb-price'), go = h('button', { onclick: no });
-        const sync = () => { regs.forEach(([el, rs]) => el.classList.toggle('is-on', rs.length > 0 && rs.every(r => on.has(r)))); sum.replaceChildren(h('small', '¥'), cart.filter(r => on.has(r)).reduce((a, r) => a + yuan(r[2]) * num(r[3]), 0).toFixed(2)); go.textContent = on.size ? `结算(${on.size})` : '结算'; };
+        const sync = () => { regs.forEach(([el, rs]) => el.classList.toggle('is-on', rs.length > 0 && rs.every(r => on.has(r)))); sum.replaceChildren(...money(cart.filter(r => on.has(r)).reduce((a, r) => a + yuan(r[2]) * num(r[3]), 0))); go.textContent = on.size ? `结算(${on.size})` : '结算'; };
         const ck = rs => { const el = h('i.tb-ck', { role: 'checkbox', onclick: () => { const v = !rs.every(r => on.has(r)); rs.forEach(r => (v ? on.add(r) : on.delete(r))); sync(); } }); regs.push([el, rs]); return el; };
         const item = r => h('div.tb-row', ck([r]), goods(r, [h('div.tb-tags', parseInt(r[6]) > 0 ? h('em', `加购${parseInt(r[6])}天`) : null, mine(r[7]) ? h('em.tb-gift', '送你的') : null), price(r[2])]));
         const out = [h('div.tb-head', h('b', '购物车', h('small', ` (${cart.length})`)), h('span', { onclick: no }, '管理')),
@@ -726,7 +736,7 @@ export const VIEWS = {
         const addrs = () => page('收货地址', () => [...new Map(orders.filter(o => o[9]).sort((a, b) => mine(a[8]) - mine(b[8])).map(o => [untr(o[9])[0].trim(), o])).values()].map((o, i) => h('div.tb-card.tb-line', ic('loc', 22, 1.8), h('div', h('b', o[8] || D.name, mine(o[8]) ? null : h('small', ' ' + phone), i ? null : h('em.tb-def', '默认')), h('span', o[9])))));
         return [h('div.tb-me', ava(D.name, D.avatar), h('div', h('b', nick), h('span', lv ? h('em.tb-lv', lv) : null, h('small', `关注店铺 ${shops.length}`))),
             h('div.tb-me__r', [['loc', '地址', addrs], ['headphones', '客服', no], ['gear', '设置', no]].map(([k, t, f]) => h('button', { onclick: f }, ic(k, 22, 1.7), h('small', t))))),
-          my.length ? h('div.tb-card.tb-assets', [['红包', '¥' + yuan(hb)], ['优惠券', `${parseInt(quan) || 0}张`], ['淘金币', String(parseInt(coin) || 0)], ['积分', String(parseInt(pts) || 0)]].map(([t, v]) => h('div', h('small', t), h('b', v)))) : null,
+          my.length ? h('div.tb-card.tb-assets', [['红包', F.format(+yuan(hb))], ['优惠券', `${parseInt(quan) || 0}张`], ['淘金币', String(parseInt(coin) || 0)], ['积分', String(parseInt(pts) || 0)]].map(([t, v]) => h('div', h('small', t), h('b', v)))) : null,
           h('div.tb-card.tb-quick', [['box', '快递', express], ['star', '收藏', () => page('收藏', () => favs.map(([, n, p, e, s]) => h('div.tb-card', h('div.tb-item', photo(n, e), h('div', h('b.tb-name', n), s ? h('span.tb-spec', s) : null, price(p))))))],
             ['shop', '关注店铺', () => page('关注店铺', () => h('div.tb-mlist', shops.map(s => mrow(logo(s), s, '', '', 0, no))))], ['clock', '足迹', () => page('足迹', () => groupBy(foot.map(r => [parseInt(r[4]) ? parseInt(r[4]) === 1 ? '昨天' : `${parseInt(r[4])}天前` : '今天', ...r]), 0).map(([d, L]) => [h('h3.tb-sec', d), shelf(L.map(r => r.slice(1)), '.is-3')]))]]
             .map(([k, t, f]) => h('button', { onclick: f }, ic(k, 24, 1.6), h('span', t)))),

@@ -618,7 +618,7 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 @keyframes pk-wl-shine { from { transform: translateX(-55%); } to { transform: translateX(55%); } }
 
 /* 购物车：照淘宝（照 393 宽量的，整页跟着手机宽窄缩放）。只用浅色 */
-.tb { display: flex; flex-direction: column; min-height: 100%; padding: 44px 10px 0; box-sizing: border-box; background: #f4f4f4; color: #1a1a1a; font-size: 14px; }
+.tb { flex: none; display: flex; flex-direction: column; min-height: 100%; padding: 44px 10px 0; box-sizing: border-box; background: #f4f4f4; color: #1a1a1a; font-size: 14px; }
 .tb.is-sub { padding-bottom: 24px; }
 .tb-main { flex: 1; display: flex; flex-direction: column; }
 .tb sup { position: absolute; top: -6px; left: calc(100% - 8px); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #ff5000; color: #fff; font: 600 10px/16px system-ui, sans-serif; text-align: center; }
@@ -686,3 +686,6 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 .tb-fcard .tb-name { padding: 2px 8px 0; font-size: 13px; } .tb-fcard .tb-price { padding: 0 8px; font-size: 15px; } .tb-fall.is-3 .tb-pic { font-size: 40px; } .tb-fall.is-3 .tb-name { font-size: 12px; } .tb-fall.is-3 .tb-price { font-size: 13px; }
 .tb-exp { display: flex; gap: 10px; } .tb-exp .tb-pic { width: 64px; height: 64px; font-size: 32px; } .tb-exp > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } .tb-exp b { display: flex; justify-content: space-between; font-weight: 600; } .tb-exp time { color: #bbb; font-size: 12px; font-weight: 400; } .tb-exp span { color: #666; font-size: 13px; line-height: 1.4; }
 .tb-def { margin-left: 6px; padding: 0 4px; border: .5px solid #ff5000; border-radius: 3px; color: #ff5000; font-size: 11px; } .tb-line small { color: #999; font-weight: 400; }
+.tb-bub.is-me > small { flex: none; white-space: nowrap; }
+.tb-rec { display: flex; gap: 10px; margin-bottom: 10px; } .tb-rec .tb-pic { width: 84px; height: 84px; font-size: 40px; } .tb-rec > div { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; } .tb-rec span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; }
+.tb-cbox.is-wide { width: 100%; padding: 16px 14px; } .tb-faces { display: flex; justify-content: space-between; } .tb-faces button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: #333; } .tb-faces i { font-size: 38px; font-style: normal; line-height: 1; filter: grayscale(1) contrast(.9) brightness(1.15); } .tb-faces small { font-size: 12px; }
