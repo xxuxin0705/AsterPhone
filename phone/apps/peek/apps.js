@@ -27,6 +27,7 @@ const F = { call: '<path d="M6.3 3.2c.9-.4 1.9 0 2.3.9l1.3 2.9c.4.8.1 1.8-.6 2.3
   clock: '<circle cx="12" cy="12" r="10.5"/><path class="cut" d="M12 6.6V12H7.4" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   play: '<path d="M8 5.2v13.6c0 .8.9 1.3 1.6.8l10.3-6.8a1 1 0 0 0 0-1.6L9.6 4.4c-.7-.5-1.6 0-1.6.8z"/>',
   person: '<circle cx="12" cy="12" r="10.5"/><circle class="cut" cx="12" cy="9.6" r="3.7"/><path class="cut" d="M5.4 18.4c1.4-2.3 3.9-3.6 6.6-3.6s5.2 1.3 6.6 3.6A9.9 9.9 0 0 1 12 21.9a9.9 9.9 0 0 1-6.6-3.5z"/>',
+  star: '<path d="M12 2.6l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>',
   dots: [5, 12, 19].map(y => [5, 12, 19].map(x => `<circle cx="${x}" cy="${y}" r="2.7"/>`).join('')).join('') };
 const fill = (k, size) => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="currentColor" aria-hidden="true">${F[k]}</svg>`; return t.content.firstChild; };
 // 名字的拼音首字母（通讯录分组）：拿每个字母开头的第一个字比，不用带拼音表
@@ -657,7 +658,7 @@ export const VIEWS = {
     // 同一家店 AI 有时原文写得不一样（混了一个繁体字），中文那版一样就算同一家，名字用第一次出现的那个
     const seen = new Map(), shop = s => { const k = untr(s)[1].trim() || String(s || '').trim(); return seen.get(k) ?? (seen.set(k, s), s); }, rows = k => R.filter(r => r[0] === k);
     // 以前只有购物车一种行：商品｜价格｜数量｜店铺｜心里话｜加购天数｜买给谁
-    const cart = [...rows('购物车').map(r => r.slice(1)), ...R.filter(r => !['购物车', '订单', '消息', '卡片', '推荐', '通知', '足迹', '收藏', '我的'].includes(r[0])).map(([a, p, n, s, , days, who]) => [a, '', p, n, s, '', days, who])].map(r => (r[4] = shop(r[4]), r));
+    const cart = [...rows('购物车').map(r => r.slice(1)), ...R.filter(r => !['购物车', '订单', '消息', '卡片', '推荐', '通知', '评价', '足迹', '收藏', '我的'].includes(r[0])).map(([a, p, n, s, , days, who]) => [a, '', p, n, s, '', days, who])].map(r => (r[4] = shop(r[4]), r));
     const orders = rows('订单').map(r => { r = r.slice(1); r[5] = shop(r[5]); return r; }).sort((a, b) => ts(b[7]) - ts(a[7]));
     // 店铺聊天：消息和卡片（确认地址 / 推荐 / 评价客服）按店分、按时间排；推荐的商品另写在「推荐」行，挂在那家店的推荐卡上
     const chats = groupBy(R.filter(r => r[0] === '消息' || r[0] === '卡片').map(r => [r[0], shop(r[1]), ...r.slice(2)]), 1).map(([k, L]) => [k, L.sort((a, b) => ts(a[2]) - ts(b[2]))]).sort((a, b) => ts(b[1].at(-1)[2]) - ts(a[1].at(-1)[2]));
@@ -690,6 +691,20 @@ export const VIEWS = {
       const pick = k => { [...tabs.children].forEach(b => b.classList.toggle('is-on', b.dataset.k === k)); const L = orders.filter(o => k === '全部' || o[0] === k); list.replaceChildren(...(L.length ? L.map(order) : [h('div.tb-empty', '没有相关订单')])); };
       tabs.append(...['全部', ...ST.map(x => x[0])].map(k => h('button', { dataset: { k }, onclick: () => pick(k) }, lab(k)))); pick(f);
       return h('div.tb.is-sub', bar('我的订单'), tabs, list); }, 'is-raw');
+    // 评价中心：上面 TA 的头像和被浏览 / 点赞 / 评论，下面三栏——待评价（订单里待评价的）、可追评（交易成功的）、已评价（TA 以前写的），切换只换下面那一列
+    const revs = rows('评价').map(r => { r = r.slice(1); r[2] = shop(r[2]); return r; }), REW = ['100淘金币', '2淘气值', '50淘金币', '5淘气值'], stars = () => h('div.tb-stars', [1, 2, 3, 4, 5].map(() => fill('star', 22)));
+    const ymd = t => { const v = ts(t), d = new Date(v); return v ? `${d.getFullYear()}年${p2(d.getMonth() + 1)}月${p2(d.getDate())}日` : t; };
+    const rline = (o, btn, tag) => h('div.tb-rrow', photo(o[1], o[6]), h('div', h('b', o[1]), o[2] ? h('span', o[2]) : null), h('button', { onclick: no }, tag ? h('sup', tag) : null, btn));
+    const rate = f => push('评价', () => { const list = h('div.tb-olist'), tabs = h('div.tb-rtabs'), todo = orders.filter(o => o[0] === '待评价'), done = orders.filter(o => o[0] === '已完成'), sum = i => revs.reduce((a, r) => a + (parseInt(r[i]) || 0), 0);
+      const T = { 待评价: () => groupBy(todo, 5).map(([sh, L]) => h('div.tb-card', h('div.tb-shop', h('b', sh || '店铺'), L.length > 1 ? h('span.tb-pill', { onclick: no }, '合并评价') : null),
+            L.map(o => { const k = [...String(o[1])].length % REW.length; return [rline(o, '去评价', REW[k]), h('div.tb-rbar', h('span', `得${REW[k]}`), stars())]; }))),
+          可追评: () => done.map(o => h('div.tb-card', h('div.tb-shop', h('b', o[5] || '店铺')), rline(o, '追评'))),
+          已评价: () => revs.slice().sort((a, b) => ts(b[4]) - ts(a[4])).map(([n, sp, sh, e, t, txt, v, c, l]) => h('div.tb-card.tb-rv', h('div.tb-shop', h('b', ymd(t)), h('span', '公开', icon('chevron', 12, 2.4))), h('p', txt),
+            h('div.tb-rg', photo(n, e), h('div', h('span', n), sp ? h('small', sp) : null)), h('div.tb-rn', [['eye', v], ['chat', c], ['thumb', l]].map(([k, x]) => h('span', icon(k, 16, 1.8), String(parseInt(x) || 0)))))) };
+      const pick = k => { [...tabs.children].forEach(b => b.classList.toggle('is-on', b.dataset.k === k)); const L = T[k](); list.replaceChildren(...(L.length ? L : [h('div.tb-empty', k === '已评价' ? '还没有评价' : '没有可以评价的订单')])); };
+      tabs.append(...Object.keys(T).map(k => h('button', { dataset: { k }, onclick: () => pick(k) }, k, k === '待评价' && todo.length ? ' ' + todo.length : ''))); pick(f);
+      return h('div.tb.is-sub', h('div.tb-bar.is-left', h('button', { 'aria-label': '返回', onclick: pop }, icon('back', 22, 2.4)), h('b', '评价', h('small', { onclick: no }, '问答')), h('span.tb-rule', { onclick: no }, '规则'), h('button', { 'aria-label': '更多', onclick: no }, icon('more', 22, 2.2))),
+        h('div.tb-rme', ava(D.name, D.avatar), [['被浏览', sum(6)], ['被点赞', sum(8)], ['被评论', sum(7)]].map(([t, v]) => h('div', h('b', String(v)), h('small', t)))), tabs, list); }, 'is-raw');
     const express = () => page('交易物流', () => orders.filter(o => o[10]).map(o => h('div.tb-card.tb-exp', { onclick: () => detail(o) }, photo(o[1], o[6]), h('div', h('b', EXP[o[0]] || (o[0] === '待评价' || o[0] === '已完成' ? '已签收' : SAY[o[0]] || o[0]), h('time', day(o[7]))), h('span', o[10])))));
     // 聊天里的卡片：照店家发来的样子画，按钮只是摆着
     // 商品一行：图、名字（两行）、价格，打折的后面划掉原价
@@ -745,7 +760,7 @@ export const VIEWS = {
             ['shop', '关注店铺', () => page('关注店铺', () => h('div.tb-mlist', shops.map(s => mrow(logo(s), s, '', '', 0, no))))], ['clock', '足迹', () => page('足迹', () => groupBy(foot.map(r => [parseInt(r[4]) ? parseInt(r[4]) === 1 ? '昨天' : `${parseInt(r[4])}天前` : '今天', ...r]), 0).map(([d, L]) => [h('h3.tb-sec', d), shelf(L.map(r => r.slice(1)), '.is-3')]))]]
             .map(([k, t, f]) => h('button', { onclick: f }, ic(k, 24, 1.6), h('span', t)))),
           h('div.tb-card', h('div.tb-shop', h('b', '我的订单'), h('span', { onclick: () => orderList('全部') }, '全部', icon('chevron', 12, 2.4))),
-            h('div.tb-ostat', ST.map(([s, icn]) => { const k = orders.filter(o => o[0] === s).length; return h('button', { onclick: () => orderList(s) }, h('i', ic(icn, 26, 1.6), k ? h('sup', k) : null), h('span', lab(s))); }))),
+            h('div.tb-ostat', ST.map(([s, icn]) => { const k = orders.filter(o => o[0] === s).length; return h('button', { onclick: () => (s === '待评价' ? rate(s) : orderList(s)) }, h('i', ic(icn, 26, 1.6), k ? h('sup', k) : null), h('span', lab(s))); }))),
           foot.length ? [h('h3.tb-sec', '足迹'), shelf(foot)] : null]; },
     };
     const main = h('div.tb-main'), tabs = h('div.tb-tabs');
