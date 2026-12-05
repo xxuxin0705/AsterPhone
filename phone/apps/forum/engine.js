@@ -33,7 +33,19 @@ export function lend(d) { lent = !!d; D = d || null; if (d) Dkey = win.key; }
 export const isLent = () => lent;
 export async function save() { if (!lent) await kvSet('forum:' + Dkey, D); commit('forum'); }
 export const postOf = id => D && D.posts.find(p => p.id === id);
-export async function removePost(id) { D.posts = D.posts.filter(p => p.id !== id); await save(); }
+// 查手机借着的时候：删的、TA 新发的都改到真的那份里（读不到就别写，免得把你的论坛盖成空的）
+async function toReal(fn) {
+  if (!lent) { if (Dkey !== win.key) await kvGet('forum:' + win.key); fn(await load()); prune(); return save(); }   // 还没读过：先试读一次，读不到就报错（load 读不到会当成空的）
+  const d = (await kvGet('forum:' + Dkey)) || { posts: [], dms: {} }; fn(d); await kvSet('forum:' + Dkey, d); commit('forum');
+}
+/** 删帖：在 TA 手机里删的，你的论坛里也删掉（同一条）；只在 TA 手机里有的（树洞、推荐、收藏这些）记下以后不再显示 */
+export async function removePost(id) {
+  D.posts = D.posts.filter(p => p.id !== id);
+  if (!lent) return save();
+  await D.drop?.(id).catch(e => log('warn', '论坛', '没记下删掉的那条：' + e.message)); await toReal(d => { d.posts = d.posts.filter(p => p.id !== id); });
+}
+/** 查手机里 TA 新发的帖：放进你的论坛（一样的正文不再放）；返回放了几条 */
+export async function addPosts(ps) { let n = 0; await toReal(d => { const had = new Set(d.posts.map(p => p.text)), add = ps.filter(p => !had.has(p.text)); n = add.length; d.posts.unshift(...add); }); return n; }
 // 最多留 300 条：超了删最旧的，收藏的不删
 function prune() {
   const keep = new Set(F().favs || []);

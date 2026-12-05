@@ -168,6 +168,11 @@ button.as-fo-post__img.is-busy { justify-content: center; color: var(--fo-accent
 .as-fo-searchbar { display: flex; gap: 8px; padding: 10px 16px; background: var(--fo-head); }
 .as-fo-searchbar .as-input { flex: 1; }
 .as-fo-searchbar__go { flex: none; width: 40px; border: 0; border-radius: 10px; background: var(--fo-accent); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.as-fo-hist { padding: 6px 16px 14px; background: var(--fo-head); }
+.as-fo-hist__t { font: 600 14px/1.4 var(--font-ui); color: var(--fo-ink); margin-bottom: 10px; }
+.as-fo-hist__list { display: flex; flex-wrap: wrap; gap: 8px; }
+.as-fo-hist__list button { border: 0; border-radius: 15px; padding: 6px 12px; background: var(--fo-soft); color: var(--fo-ink); font: 400 13px/1.3 var(--font-ui); cursor: pointer; }
+.as-fo-draft { display: block; padding: 2px 16px 14px; cursor: default; box-shadow: inset 0 -.5px 0 var(--fo-line); }
 
 /* 发帖、回帖、编辑的面板 */
 .as-fo-compose { display: grid; gap: 10px; }

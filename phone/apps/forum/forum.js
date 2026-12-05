@@ -684,9 +684,9 @@ function userView(by, host) {
   const spin = setInterval(() => { if (!track.isConnected) return clearInterval(spin); const n = track.children.length; if (n > 1 && track.offsetParent && !track.matches(':active')) track.scrollTo({ left: (at() + 1) % n * track.clientWidth, behavior: 'smooth' }); }, 4000);
   const avaBox = h('span.as-fo-user__ava'), sticker = h('img.as-fo-user__tabimg', { alt: '' });
   // 微博 / 相册：点哪个，标签小图就跳到哪个；相册只是把没配图的帖子藏起来，不重画
-  const tabOf = (txt, pics) => h('span', { onclick: e => { const t = e.currentTarget; if (t.classList.contains('is-on')) return;
+  const tabOf = (txt, pics, box) => h('span', { onclick: e => { const t = e.currentTarget; if (t.classList.contains('is-on')) return;
     tabs.querySelector('.is-on')?.classList.remove('is-on'); t.classList.add('is-on'); t.prepend(sticker); sticker.classList.remove('is-hop'); void sticker.offsetWidth; sticker.classList.add('is-hop');
-    list.classList.toggle('is-pics', pics); } }, txt);
+    list.classList.toggle('is-pics', pics); [list, ...more2.map(x => x[1])].forEach(x => { x.hidden = x !== (box || list); }); } }, txt);
   const tab = tabOf(W('forum.user.tab'), false); tab.classList.add('is-on'); tab.prepend(sticker);
   // 主页的数照真微博多留一位小数（32.3万、1.04亿）
   const n = (v, k) => h('span.as-fo-user__num', h('b', v >= 1e8 ? +(v / 1e8).toFixed(2) + '亿' : v >= 1e4 ? +(v / 1e4).toFixed(1) + '万' : String(v)), W(k));
@@ -731,7 +731,10 @@ function userView(by, host) {
     list.classList.toggle('has-pinbg', !!(dr.pinbg || dr.pinbgfill));
     [ubar, tb].forEach(u0 => u0 && paintBar(u0, dr));
   }
-  const tabs = h('div.as-fo-user__tabs', tab, tabOf('相册', true)), acc = mine && E.accOf(by.id), O = () => acc || E.over(by);   // 我的号的资料 / 我给别人改过的资料
+  // 查手机里看 TA 自己的主页：多几栏 TA 收藏的、赞过的、草稿箱（生成时 AI 写的）
+  const ta = mine && state.forum.ta, more2 = ta ? [['收藏', ta.favs], ['赞过', ta.liked], ['草稿箱', ta.drafts]].map(([t, ps]) => [t, h('div.as-fo-list.is-user', { hidden: true },
+    ps.length ? ps.map(p => t === '草稿箱' ? h('article.as-fo-post.as-fo-draft', p.title ? h('div.as-fo-post__title', p.title) : null, ...tx(p, 'as-fo-post__text')) : card(p)) : empty('还没有'))]) : [];
+  const tabs = h('div.as-fo-user__tabs', tab, tabOf('相册', true), ...more2.map(([t, el]) => tabOf(t, false, el))), acc = mine && E.accOf(by.id), O = () => acc || E.over(by);   // 我的号的资料 / 我给别人改过的资料
   // 上面这块（头像、名字、V、认证、简介、橙色小字、数字）：改了资料只把这一块换掉
   let editing = false;
   // 改过（哪怕改成空的）就照改的来，空就是没有；我的号没填就是没有
@@ -828,7 +831,7 @@ function userView(by, host) {
   [head, tabs, tb].forEach(x => x?.addEventListener('click', onEdit, true));
   list.addEventListener('click', e => { if (e.target.closest('.as-fo-post__pin')) onEdit(e); }, true);   // 置顶那条：编辑时点它换图标、字色、背景
   const edit = on => { editing = on; host.classList.toggle('is-editing', on); refresh(); };
-  const els = [head, tabs, more, list].filter(Boolean);
+  const els = [head, tabs, more, list, ...more2.map(x => x[1])].filter(Boolean);
   paint();
   E.load().then(d => { const ps = d.posts.filter(p => same(p.by, by)); fill(list, [...ps.filter(p => p.top), ...ps.filter(p => !p.top)]); applyTexts(); });
   lists.add({ el: list, match: p => same(p.by, by) });
@@ -862,11 +865,14 @@ function openSearch(q0) {
   const find = async () => {
     const k = q.value.trim(), d = await E.load();
     const hit = k ? d.posts.filter(p => [p.title, p.text, p.tr, E.who(p.by).name].some(x => x && x.includes(k))) : [];
+    if (hist) hist.hidden = !!k;
     res.replaceChildren(...hit.map(p => card(p)), k ? jobBtn('feed:global', () => [`全网搜「${k}」`], () => feedTo('global', { pick: `都围绕这个话题：${k}` }).then(got => { if (got) find(); }), 'button.as-btn.as-btn--secondary.as-fo-morebtn') : null);
     applyTexts();
   };
+  // 查手机里：TA 搜过的词（生成时 AI 写的），点了就搜
+  const hs = state.forum.ta?.search || [], hist = hs.length ? h('div.as-fo-hist', h('div.as-fo-hist__t', '搜索历史'), h('div.as-fo-hist__list', hs.map(x => h('button', { onclick: () => { q.value = x.split(' · ')[0]; find(); } }, x)))) : null;
   q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) find(); });
-  pg.body.append(h('div.as-fo-searchbar', q, h('button.as-fo-searchbar__go', { 'aria-label': '搜索', onclick: find }, icon('search', 18, 2))), res);
+  pg.body.append(h('div.as-fo-searchbar', q, h('button.as-fo-searchbar__go', { 'aria-label': '搜索', onclick: find }, icon('search', 18, 2))), hist || '', res);
   nav.push(pg.el); if (q0) find(); else setTimeout(() => q.focus(), 300);
 }
 

@@ -1,6 +1,6 @@
 // 查手机里的内容：每个联系人一份，存在 kv 的 peek:联系人 id（{ apps: { 应用: { at, rows } } }）。
 // 只在你点「生成」时找 AI，勾了几个应用也只找一次；AI 一行一条地回，写到哪个应用算哪个，没写到的留着旧的。
-import { h, shortTime } from '../../core/util.js';
+import { h, shortTime, uid } from '../../core/util.js';
 import { state, commit, kvGet, kvSet, kvDel, kvKeys, friends, contact, getMsgs, chatForContact, win, setNick } from '../../core/store.js';
 import { sheet, toast, waiting } from '../../core/ui.js';
 import { langFor, langName, translate, zhOf } from '../../core/translate.js';
@@ -36,7 +36,15 @@ export const FORMS = {
 ＃备注｜{{user}}｜{{char}} 给 {{user}} 存的备注名（只写这一行）
 ＃草稿｜对谁｜※打了没发出去的话（有才写，最多两行）
 （写 3～5 个对话，每个 6～12 句，同一个对话的挨着写、按先后；{{char}} 自己说的那句「这句谁说的」写「自己」；不要写和 {{user}} 的聊天，那个手机里已经有了；可以有 {{user}} 不在的群）`,
-  论坛: '＃树洞｜※{{char}} 在论坛树洞里匿名发的心事（一两句到一小段，不点名）\n（写 2～4 条）',
+  论坛: `＃帖子｜※标题（不用标题的平台空着）｜※正文｜发在哪（本地 / 全球）｜几天前几点发的（写「天数 时:分」，天数今天是 0）｜几个赞（只写数字）｜几条评论（只写数字）
+＃树洞｜※{{char}} 在论坛树洞里匿名发的心事（一两句到一小段，不点名）
+＃草稿｜※标题｜※写了没发出去的正文
+＃推荐｜发帖人的网名｜※标题｜※正文｜几个赞
+＃收藏｜发帖人的网名｜※标题｜※正文
+＃赞过｜发帖人的网名｜※标题｜※正文
+＃搜索｜※最近搜过的词（5～8 个，用顿号隔开，最近搜的在前面）
+＃私信｜对方的网名｜这句谁说的（自己 / 对方）｜※内容
+（帖子是 {{char}} 用自己的论坛网名公开发的，1～3 条；树洞 2～4 条；草稿 0～2 条，有才写；推荐是论坛照 {{char}} 平时爱看的推给 TA 的别人的帖子，3～5 条；收藏、赞过各 2～4 条，是别人的帖子；私信写 1～3 个网友，每人 3～8 句，同一个人的挨着写、按先后，不要写和 {{user}} 的）`,
   音乐: '＃资料｜粉丝数（只写数字）｜等级（1～10）｜一共听了多少小时（只写数字）\n＃最近｜歌名 - 歌手（最近在听的歌，一行一首，5～10 行，只从下面 {{char}} 的歌单里挑，照最近的剧情和心情挑，最近听的写在前面）\n＃搜索｜最近搜过的词（5～8 个，用顿号隔开，最近搜的在前面：歌名、歌手、记不全的一句歌词、跟最近的事有关的词）\n＃关注｜关注的歌手（用顿号隔开）\n（资料、搜索、关注各写一行）',
   屏幕使用时间: '应用名｜今天用了多少分钟（只写数字）\n（写 6～8 个，从多到少）',
   相册: `＃图库｜这张照片拍的是什么（一句话写清画面；拍到人就写名字，TA 自己也写名字或「自拍」，别用「少年」「他」代替；横着拍的在最后加「〔横〕」）｜几天前几点拍的（写「天数 时:分」，天数今天是 0）｜地点｜从哪来（相机拍的写「相机」，截屏写「截屏」，别的 App 里存下来的写那个 App 的名字）
@@ -108,6 +116,9 @@ const had = L => { L = L.filter(r => r[0] !== '心声').slice(0, 40); if (!L.len
 // 音乐「最近播放」只能从 TA 歌单里已有的歌里挑（真能放的歌，不另去搜）：把歌单写给 AI
 const songList = async c => { const L = (await import('../../core/music.js')).charSongs(c);
   return L.length ? `\n${c.name || nameOf(c)} 的歌单里有这些歌：\n${[...new Set(L.map(s => `${s.name} - ${s.artist}`))].slice(0, 80).join('\n')}` : '\n（还没有歌单：「＃最近」那几行不写）'; };
+// TA 以前在论坛发过的（你的论坛里那些）：给 AI 看，别再发一样的
+const foList = async c => { const L = (await (await import('../forum/engine.js')).load()).posts.filter(p => p.by.k === 'c' && p.by.id === c.id).slice(0, 5);
+  return L.length ? `\n${c.name || nameOf(c)} 以前在论坛发过这些（别再发一样的）：\n${L.map(p => '- ' + (p.tr || p.text).slice(0, 60)).join('\n')}` : ''; };
 const calList = async c => {
   if (!state.apps.memory.on) return '';
   const d = await memLoad().catch(() => null); if (!d) return '';
@@ -230,13 +241,13 @@ export async function make(c, names, done) {
       const story = storyText(S().floors || 30) || '（暂无）', now = time.isStory() ? time.story() : null;
       const ch = chatForContact(c.id, false), history = ch ? historyText(await getMsgs(ch.id), c, 30) : '（还没有聊过）';   // 手机上和你刚聊的：TA 手机里的东西要跟得上   // 正文只发最近几楼（TA 的设置里选）：发得越多越慢，也越容易被接口的审核拦下
       old = names.includes('相册') ? await noEn(c) : [];
-      const days = names.includes('日历') ? await calList(c) : '', songs = names.includes('音乐') ? await songList(c) : '';
+      const days = names.includes('日历') ? await calList(c) : '', songs = names.includes('音乐') ? await songList(c) : '', fo = names.includes('论坛') ? await foList(c) : '';
       const pics = names.includes('备忘录') ? newInks(c) : [], images = await inkImages(pics);   // 共用的备忘录里新画的，TA 这次也一起看（和私聊里一样，看过就不再带）
       const raw = await generate({ conn: connOf(), system: '', app: '查手机', stop, images, resume: S().fill ? S().fillMax || 3 : 0,
         prompt: compose('peek', { char: c.name || nameOf(c), user: myName(), persona: personaOf(c) || '（没有写）', user_persona: myPersona() || '（没有写）',
           world: await worldText(story + '\n' + history, [c], 'peek').catch(() => ''), story, history, people: [myName(), ...friends().filter(x => x.id !== c.id).map(x => x.name || nameOf(x))].map(n => '- ' + n).join('\n'),
           time: now ? `${now.date.toLocaleDateString('zh-CN')} ${now.hh}:${String(now.mm).padStart(2, '0')}` : new Date().toLocaleString('zh-CN'),
-          count: S().count || 6, apps: names.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : n === '相册' ? askEn(old) : n === '日历' ? days : n === '音乐' ? songs : ''}`).join('\n'), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
+          count: S().count || 6, apps: names.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : n === '相册' ? askEn(old) : n === '日历' ? days : n === '音乐' ? songs : n === '论坛' ? fo : ''}`).join('\n'), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
       const got = parse(oneLineSvg(raw));
       if (!/^zh/.test(speakIn(c))) await toOrig(got, n => { step = `AI 写好了，有 ${n} 处没写全，机翻核对…`; });
       if (!Object.values(got).some(r => r.length)) throw new Error('AI 回的不是手机内容：' + String(raw).slice(0, 60));
@@ -260,6 +271,16 @@ export async function make(c, names, done) {
       const t = md ? [-1, 0, 1].map(y => new Date(nowT.getFullYear() + y, md[1] - 1, +md[2])).sort((a, b) => Math.abs(a - nowT) - Math.abs(b - nowT))[0]
         : m || k != null ? new Date(nowT.getFullYear(), nowT.getMonth(), nowT.getDate() + (k ?? (/前/.test(m[2]) ? -m[1] : +m[1]))) : null;
       if (t) r[at] = `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}`; });
+    // 论坛：TA 公开发的帖直接发进你的论坛（两边是同一条，哪边删都删掉），不留在 TA 这份里
+    let posted = 0;
+    if (got.论坛) {
+      const st = time.isStory() ? time.story() : null, n0 = new Date();
+      const ps = got.论坛.filter(r => r[0] === '帖子' && r[2]).map(r => { const [text, tr] = takeTr(r[2]), v = String(r[4] || '').trim(), m = /^-?(\d{1,3})\s*天?前?\s*(?:(\d{1,2})[:：](\d{2}))?/.exec(/^\d{1,2}[:：]\d{2}$/.test(v) ? '0 ' + v : v) || [], dd = +m[1] || 0, mm = (m[2] != null ? +m[2] : 12) * 60 + (+m[3] || 0);
+        return { id: uid('fp'), board: /本地|同城/.test(r[3]) ? 'local' : 'global', by: { k: 'c', id: c.id }, title: takeTr(r[1] || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: '', likes: parseInt(r[5]) || 0, cmts: parseInt(r[6]) || 0, reposts: 0, floors: null,
+          at: Math.min(Date.now(), new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() - dd, mm / 60 | 0, mm % 60).getTime()), ...(st && { st: { d: st.day - dd, m: mm } }) }; });
+      got.论坛 = got.论坛.filter(r => r[0] !== '帖子');
+      if (ps.length) posted = await (await import('../forum/engine.js')).addPosts(ps);
+    }
     const d = (await kvGet('peek:' + c.id).catch(() => null)) || { apps: {} }, ok = names.filter(n => got[n] && got[n].length);
     // 和手机里别的联系人的私聊另存一份两个人共用的，剩下的（群、不认识的人、备注、草稿）留在 TA 自己这份里
     if (got.消息) {
@@ -277,7 +298,7 @@ export async function make(c, names, done) {
     ok.forEach(n => { d.apps[n] = { at: Date.now(), rows: n === '备忘录' ? keepOld(d.apps[n]?.rows || [], got[n]) : got[n] }; });
     const l = /^zh/.test(speakIn(c)) ? guess(d.apps) : speakIn(c); if (d.lang !== l) { d.lang = l; delete d.mt; }   // 原文是什么语言；变了旧的机翻作废
     await kvSet('peek:' + c.id, d);
-    const miss = names.filter(n => !ok.includes(n) && !(n === '备忘录' && moved));
+    const miss = names.filter(n => !ok.includes(n) && !(n === '备忘录' && moved) && !(n === '论坛' && posted));
     if (miss.length) log('warn', '查手机', `这几个应用 AI 没写：${miss.join('、')}`);
     toast(miss.length ? `写好 ${ok.length} 个，${miss.join('、')}没写出来` : `写好了，${ok.length} 个应用`);
     done({ ...await load(c), who: c.id });

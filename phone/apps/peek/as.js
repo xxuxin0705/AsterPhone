@@ -1,10 +1,10 @@
 // 用 TA 的身份打开你手机里的论坛、音乐：把数据临时换成「TA 是我、你是别人」的一份给那两个应用看，退出就换回来。
-// 换的那份只在内存里：存盘存的一直是真的（store.shadow），借出去的帖子也不存（论坛 engine 的 lend），所以在里面点赞、关注都不会留下，也不找 AI。
-import { state, shadow, commit, nickOf } from '../../core/store.js';
+// 换的那份只在内存里：存盘存的一直是真的（store.shadow），借出去的帖子也不存（论坛 engine 的 lend），所以在里面点赞、关注都不会留下，也不找 AI（删帖例外：删的和你论坛里是同一条）。
+import { state, shadow, commit, nickOf, kvGet, kvSet } from '../../core/store.js';
 import * as nav from '../../core/nav.js';
 import { myAvatar } from '../../core/promptstore.js';
 import { charLists } from '../../core/music.js';
-import { nameOf } from '../chat/engine.js';
+import { nameOf, takeTr } from '../chat/engine.js';
 
 // 打开借了数据的应用；它的首页退掉时把真的换回来
 function show(el, back) { const old = el._onLeave; el._onLeave = () => { old && old(); back(); }; nav.push(el); }
@@ -14,19 +14,31 @@ export async function forumAs(c) {
   if (shadow.forum) return;
   const E = await import('../forum/engine.js'), { open } = await import('../forum/forum.js');
   const real = state.forum, D = await E.load(), w = E.who({ k: 'c', id: c.id });
-  // 生成时 AI 写的「树洞」：TA 匿名发的心事，放进树洞（只在这里看得到，不存进你的论坛）
-  const tree = (((await (await import('./gen.js')).load(c)).apps.论坛 || {}).rows || []).filter(r => r[0] === '树洞' && r[1]).map((r, i) => ({ id: 'ta-tree-' + i, board: 'anon', by: { k: 'me', id: 'ta', anon: true, no: 0 }, title: '', text: r[1], tr: '', img: '', pic: '', rp: '', dev: '', likes: 3 + (r[1].length * 7) % 90, cmts: 0, reposts: 0, floors: [], at: Date.now() - (i + 1) * 9e6 }));
+  // 生成时 AI 写的：树洞、推给 TA 的、TA 收藏的、赞过的、草稿、搜过的词、和网友的私信（只在这里看得到，不存进你的论坛；在这里删掉的记下，以后不再显示）
+  // TA 公开发的帖生成时已经发进你的论坛了，下面 D.posts 里就有
+  const L = (await (await import('./gen.js')).load(c)).apps.论坛 || {}, hide = new Set(L.hide || []), rows = (L.rows || []).map((r, i) => [r, i]).filter(([r, i]) => r.slice(1).some(Boolean) && !hide.has(i));
+  const of = k => rows.filter(([r]) => r[0] === k);
+  const post = ([, i], j, by, title, body, likes) => { const [text, tr] = takeTr(body || ''); return { id: 'pk' + i, board: by.anon ? 'anon' : 'global', by, title: takeTr(title || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: '', likes: parseInt(likes) || 3 + (text.length * 7) % 90, cmts: 0, reposts: 0, floors: [], at: Date.now() - (j + 1) * 9e6 }; };
+  const net = (x, j) => post(x, j, { k: 'n', name: x[0][1] || '网友' }, x[0][2], x[0][3], x[0][4]);
+  const tree = of('树洞').map((x, j) => post(x, j, { k: 'me', id: 'ta', anon: true, no: 0 }, '', x[0][1]));
+  const [so, sz] = takeTr((of('搜索')[0] || [[]])[0][1] || ''), cut = t => t.split(/[、,，]/).map(x => x.trim()).filter(Boolean), A = cut(so), Z = cut(sz);
+  const ta = { favs: of('收藏').map(net), liked: of('赞过').map((x, j) => ({ ...net(x, j), liked: true })), drafts: of('草稿').map((x, j) => post(x, j, { k: 'me', id: 'ta' }, x[0][1], x[0][2])),
+    search: A.map((x, i) => A.length === Z.length && Z[i] !== x ? `${x} · ${Z[i]}` : x) };
   const mine = Object.fromEntries(real.accounts.map(a => [a.id, E.accName(a)])), you = id => ({ k: 'n', name: mine[id] || mine.main });
   const swap = by => by && by.k === 'c' && by.id === c.id ? { ...by, k: 'me', id: 'ta' } : by && by.k === 'me' ? { ...by, id: undefined, ...you(by.id) } : by;
   const fix = o => ({ ...o, by: swap(o.by), ...(o.likers ? { likers: o.likers.map(swap) } : {}) });
   const dms = {};
   for (const [k, d] of Object.entries(D.dms || {})) { const [acc, who] = k.split('>'); if (who === 'c:' + c.id && d.list.length) dms['ta>n:' + mine[acc]] = { by: you(acc), list: d.list.map(m => ({ ...m, me: !m.me })), sub: d.list.length }; }
+  const pm = {};
+  for (const [r] of of('私信')) { const [text, tr] = takeTr(r[3] || ''); if (text && r[1]) (pm['ta>n:' + r[1]] ||= { by: { k: 'n', name: r[1] }, list: [] }).list.push({ me: /自己/.test(r[2]), text, tr }); }
+  Object.entries(pm).forEach(([k, d], j) => { d.list.forEach((m, i) => { m.at = Date.now() - (j * 3 + 1) * 36e5 - (d.list.length - i) * 6e4; }); dms[k] ||= { ...d, sub: d.list.length }; });
   const over = { ...real.over }, decos = { ...real.decos, 'me:ta': real.decos['c:' + c.id] };
   real.accounts.forEach(a => { const k = 'n:' + mine[a.id]; over[k] = { avatar: a.avatar || (a.id === 'main' ? myAvatar() : ''), v: a.v, vip: a.vip, ip: a.ip }; decos[k] = real.decos['me:' + a.id]; });
   shadow.forum = real;
-  state.forum = { ...real, accounts: [{ ...real.people[c.id], ...(real.over || {})['c:' + c.id], id: 'ta', as: 'c:' + c.id, name: w.name, avatar: w.avatar || '', v: w.v, vip: w.vip, ip: w.ip }], cur: 'ta', over, decos, seen: {},
+  state.forum = { ...real, accounts: [{ ...real.people[c.id], ...(real.over || {})['c:' + c.id], id: 'ta', as: 'c:' + c.id, name: w.name, avatar: w.avatar || '', v: w.v, vip: w.vip, ip: w.ip }], cur: 'ta', over, decos, seen: {}, ta,
     follows: [...real.accounts.map(a => 'n:' + mine[a.id]), ...E.onForum().filter(x => x.id !== c.id).map(x => 'c:' + x.id)] };
-  E.lend({ posts: [...tree, ...D.posts.map(p => ({ ...fix(p), floors: (p.floors || []).map(fix) }))], dms });
+  E.lend({ posts: [...tree, ...of('推荐').map(net), ...D.posts.map(p => ({ ...fix(p), floors: (p.floors || []).map(fix) }))], dms,
+    drop: async id => { if (!/^pk\d+$/.test(id)) return; const d = await kvGet('peek:' + c.id); if (d?.apps?.论坛?.at !== L.at) return; (d.apps.论坛.hide ||= []).push(+id.slice(2)); await kvSet('peek:' + c.id, d); } });
   show(open(), () => { state.forum = shadow.forum; delete shadow.forum; E.lend(null); commit('forum'); });
 }
 
