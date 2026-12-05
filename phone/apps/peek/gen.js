@@ -242,7 +242,7 @@ export async function make(c, names, done) {
     // 备忘录、相册、钱包的时间让 AI 只写「几天前 几点几分」，这里按剧情时间换成年月日 时:分（让它直接写日期，常写成别的年份）；算出来比现在还晚的算现在
     const st = time.isStory() ? time.story() : null, nowT = st ? new Date(st.date.getFullYear(), st.date.getMonth(), st.date.getDate(), st.hh, st.mm) : new Date(), p2 = v => String(v).padStart(2, '0');
     const ago = v => { v = String(v || '').trim(); if (/^\d{1,2}[:：]\d{2}$/.test(v)) v = '0 ' + v;   // 只写了钟点的是今天（不然「14:20」会拆成 1 天前 4:20）
-      const m = /^(\d{1,3})\s*(?:天前)?\s*(?:(\d{1,2})[:：](\d{2}))?$/.exec(v); if (!m) return null;
+      const m = /^-?(\d{1,3})\s*(?:天前)?\s*(?:(\d{1,2})[:：](\d{2}))?$/.exec(v);   // AI 有时把几天前写成负数（「-2 13:20」） if (!m) return null;
       let t = new Date(nowT.getFullYear(), nowT.getMonth(), nowT.getDate() - m[1], m[2] ? +m[2] : 0, m[3] ? +m[3] : 0); if (t > nowT) t = nowT;
       return `${t.getFullYear()}/${t.getMonth() + 1}/${t.getDate()}` + (m[2] ? ` ${p2(t.getHours())}:${p2(t.getMinutes())}` : ''); };
     [...got.备忘录 || [], ...got.相册 || []].forEach(r => { const t = r[0] !== '心声' && ago(r[2]); if (t) r[2] = t; });

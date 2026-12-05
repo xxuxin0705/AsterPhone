@@ -853,7 +853,7 @@ export const VIEWS = {
       我的: () => [h('div.el-me', ava(D.name, D.avatar), h('div', h('b', nick), h('small', '吃货等级 Lv.' + (1 + Math.min(5, Math.floor(orders.length / 2))))), h('button', { 'aria-label': '设置', onclick: no }, icon('gear', 22, 1.8))),
         h('div.el-card.el-assets', [['本月外卖', F.format(month)], ['吃货豆', String(parseInt(my[2]) || 0)], ['订单', String(orders.length)]].map(([t, v]) => h('div', h('b', v), h('small', t)))),
         h('div.el-card', h('div.el-ct', h('b', '我的订单'), h('span', { onclick: () => { of = '全部订单'; tab('订单'); } }, '全部', icon('chevron', 12, 2.4))),
-          h('div.el-grid', [['待收货', 'truck', live().length], ['待评价', 'comment', todo().length], ['退款', 'refund', orders.filter(o => st(o) === '已取消').length], ['全部订单', 'list', 0]].map(([k, i, n]) => h('button', { onclick: () => { of = k; tab('订单'); } }, h('i', ic(i, 24, 1.7), n ? h('sup', n) : null), h('small', k))))),
+          h('div.el-grid', [['待收货', 'truck', live().length], ['待评价', 'comment', todo().length], ['全部订单', 'list', 0]].map(([k, i, n]) => h('button', { onclick: () => { of = k; tab('订单'); } }, h('i', ic(i, 24, 1.7), n ? h('sup', n) : null), h('small', k))))),
         h('div.el-card', h('div.el-ct', h('b', '常用功能')), h('div.el-grid', [['收货地址', 'loc', addrs], ['评价中心', 'star', () => rateC('已评价')], ['客服', 'headphones', no], ['发票', 'note', no]].map(([k, i, f]) => h('button', { onclick: f }, h('i', ic(i, 24, 1.7)), h('small', k)))))],
     };
     const main = h('div.el-main'), tabs = h('div.el-tabs');
