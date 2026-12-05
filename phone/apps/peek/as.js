@@ -18,8 +18,8 @@ export async function forumAs(c) {
   // TA 公开发的帖生成时已经发进你的论坛了，下面 D.posts 里就有
   const L = (await (await import('./gen.js')).load(c)).apps.论坛 || {}, hide = new Set(L.hide || []), rows = (L.rows || []).map((r, i) => [r, i]).filter(([r, i]) => r.slice(1).some(Boolean) && !hide.has(i));
   const of = k => rows.filter(([r]) => r[0] === k);
-  const post = ([, i], j, by, title, body, likes) => { const [text, tr] = takeTr(body || ''); return { id: 'pk' + i, board: by.anon ? 'anon' : 'global', by, title: takeTr(title || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: '', likes: parseInt(likes) || 3 + (text.length * 7) % 90, cmts: 0, reposts: 0, floors: [], at: Date.now() - (j + 1) * 9e6 }; };
-  const net = (x, j) => { const by = E.byName(x[0][1] || '网友', 'global'); return post(x, j, by.k === 'c' && by.id === c.id ? { k: 'me', id: 'ta' } : by, x[0][2], x[0][3], x[0][4]); };   // 网名对得上手机里的人就是那个人
+  const post = ([, i], j, by, title, body, likes, dev) => { const [text, tr] = takeTr(body || ''); return { id: 'pk' + i, board: by.anon ? 'anon' : 'global', by, title: takeTr(title || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: String(dev || '').trim().slice(0, 16), likes: parseInt(likes) || 3 + (text.length * 7) % 90, cmts: 0, reposts: 0, floors: [], at: Date.now() - (j + 1) * 9e6 }; };
+  const net = (x, j) => { const by = E.byName(x[0][1] || '网友', 'global'); return post(x, j, by.k === 'c' && by.id === c.id ? { k: 'me', id: 'ta' } : by, x[0][2], x[0][3], x[0][4], x[0][5]); };   // 网名对得上手机里的人就是那个人
   const tree = of('树洞').map((x, j) => post(x, j, { k: 'me', id: 'ta', anon: true, no: 0 }, '', x[0][1]));
   const [so, sz] = takeTr((of('搜索')[0] || [[]])[0][1] || ''), cut = t => t.split(/[、,，]/).map(x => x.trim()).filter(Boolean), A = cut(so), Z = cut(sz);
   const ta = { favs: of('收藏').map(net), liked: of('赞过').map((x, j) => ({ ...net(x, j), liked: true })), drafts: of('草稿').map((x, j) => post(x, j, { k: 'me', id: 'ta' }, x[0][1], x[0][2])),
@@ -33,7 +33,7 @@ export async function forumAs(c) {
   for (const [r] of of('私信')) { const [text, tr] = takeTr(r[3] || ''); const b0 = r[1] && E.byName(r[1], 'global'), by = b0?.anon ? { k: 'n', name: r[1].slice(0, 20) } : b0; if (text && by && !(by.k === 'c' && by.id === c.id)) (pm['ta>' + E.keyOf(by)] ||= { by, list: [] }).list.push({ me: /自己/.test(r[2]), text, tr }); }
   Object.entries(pm).forEach(([k, d], j) => { d.list.forEach((m, i) => { m.at = Date.now() - (j * 3 + 1) * 36e5 - (d.list.length - i) * 6e4; }); dms[k] ||= { ...d, sub: d.list.length }; });
   const over = { ...real.over }, decos = { ...real.decos, 'me:ta': real.decos['c:' + c.id] };
-  real.accounts.forEach(a => { const k = 'n:' + mine[a.id]; over[k] = { avatar: a.avatar || (a.id === 'main' ? myAvatar() : ''), v: a.v, vip: a.vip, ip: a.ip }; decos[k] = real.decos['me:' + a.id]; });
+  real.accounts.forEach(a => { const k = 'n:' + mine[a.id]; over[k] = { avatar: a.avatar || (a.id === 'main' ? myAvatar() : ''), v: a.v || '', vip: a.vip || '', ip: a.ip }; decos[k] = real.decos['me:' + a.id]; });
   shadow.forum = real;
   state.forum = { ...real, accounts: [{ ...real.people[c.id], ...(real.over || {})['c:' + c.id], id: 'ta', as: 'c:' + c.id, name: w.name, avatar: w.avatar || '', v: w.v, vip: w.vip, ip: w.ip }], cur: 'ta', over, decos, seen: {}, ta,
     follows: [...real.accounts.map(a => 'n:' + mine[a.id]), ...E.onForum().filter(x => x.id !== c.id).map(x => 'c:' + x.id)] };

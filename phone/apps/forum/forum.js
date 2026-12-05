@@ -570,16 +570,31 @@ export function open() {
 
 /* ---------- 帖子 ---------- */
 const views = new Map();   // 帖子 id → 开着的帖子页（出完评论填进去）
+/* 微博的评论区：回复缩在它那条评论下面（先露两条，多了点「共 N 条回复」展开）；有粉丝牌、首评、博主、IP 属地 */
+const nest = () => !!look().layout.nest, top = f => !f.to || f.to === 'op';
+const rootOf = (p, f) => { let x = f; for (let n = 0; n < 50 && !top(x); n++) { const up = p.floors.find(y => y.id === x.to); if (!up) break; x = up; } return x; };
+// 粉丝牌：这个人是博主的铁粉 / 金粉 / 钻粉（同一对人每次一样，四成左右有）
+const fanOf = (p, by) => { const s = [...keyOf(by) + keyOf(p.by)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7); return s % 10 < 4 ? [['iron', '铁粉'], ['gold', '金粉'], ['dia', '钻粉']][(s >>> 4) % 3].concat((s >>> 7) % 9 + 1) : null; };
+// later：画好以后才加的（自己回的、「再来一些」）——那条评论的回复全部展开，新加的看得到
+function putFloor(box, p, f, i, later) {
+  const el = floorEl(p, f, i), r = nest() && rootOf(p, f), subs = r && r !== f && box.querySelector(`.as-fo-floor[data-id="${r.id}"] .as-fo-floor__subs`);
+  if (!subs) return box.append(el);
+  subs.append(el);
+  const n = subs.querySelectorAll(':scope > .as-fo-floor').length, more = subs.querySelector(':scope > .as-fo-floor__more') || subs.appendChild(h('button.as-fo-floor__more', { onclick: e => { e.stopPropagation(); subs.classList.add('is-open'); } }));
+  more.textContent = `共${n}条回复 ›`; subs.append(more); if (later) subs.classList.add('is-open');
+}
 function floorEl(p, f, i) {
   const w = f.by.op ? E.who(p.by) : E.who(f.by), up = f.to && f.to !== 'op' && p.floors.find(x => x.id === f.to);
-  const to = f.to === 'op' ? word('forum.op') : up ? E.floorWho(p, up) : '', no = word('forum.floor');
+  const to = f.to === 'op' ? word('forum.op') : up && !(nest() && top(up)) ? (up.by.op ? word('forum.op') : E.floorWho(p, up)) : '', no = word('forum.floor'), fan = nest() && !f.by.op && !f.by.anon && fanOf(p, f.by);
   return h('div.as-fo-floor' + (up ? '.is-sub' : '') + (f.by.op ? '.is-op' : '') + (f.by.k === 'me' ? '.is-me' : ''), { dataset: { id: f.id } },
-    h('span.as-fo-floor__ava', { onclick: e => { e.stopPropagation(); const u = f.by.op ? p.by : f.by; if (!u.anon) openUser(u); } }, ava(f.by.op ? p.by : f.by, 32, true)),
+    h('span.as-fo-floor__ava', { onclick: e => { e.stopPropagation(); const u = f.by.op ? p.by : f.by; if (!u.anon) openUser(u); } }, ava(f.by.op ? p.by : f.by, nest() ? (top(f) ? 40 : 26) : 32, true)),
     h('div.as-fo-floor__main',
-      h('div.as-fo-floor__who', h('span.as-fo-floor__name' + (w.vip ? '.is-vip' : ''), w.name), vipEl(w, true), w.v ? vMark() : null, f.by.op ? W('forum.op', 'span.as-fo-floor__op') : null, to ? h('span.as-fo-floor__to', '回复 ' + to) : null),
+      h('div.as-fo-floor__who', h('span.as-fo-floor__name' + (w.vip ? '.is-vip' : ''), w.name), vipEl(w, true), w.v ? vMark() : null, fan ? h('span.as-fo-fan.is-' + fan[0], fan[1] + fan[2]) : null, f.by.op ? W('forum.op', 'span.as-fo-floor__op') : null, to ? h('span.as-fo-floor__to', '回复 ' + to) : null,
+        nest() && f === p.floors.find(top) ? h('span.as-fo-floor__first', '首评') : null),
       up ? h('div.as-fo-floor__quote', h('b', E.floorWho(p, up) + '：'), trEl(up, h('span'))) : null,
       ...tx(f, 'as-fo-floor__text'),
-      h('div.as-fo-floor__meta', no ? h('span.as-fo-floor__no', no.replace('{n}', i + 1)) : null, h('span.as-fo-floor__time', when(f.at)), likeBtn(f))));
+      h('div.as-fo-floor__meta', no ? h('span.as-fo-floor__no', no.replace('{n}', i + 1)) : null, h('span.as-fo-floor__time', when(f.at)), nest() && (f.ip || w.ip) ? h('span.as-fo-floor__ip', f.ip || w.ip) : null, h('span.as-fo-floor__re', icon('chatdots', 17, 1.7)), likeBtn(f)),
+      nest() && top(f) ? h('div.as-fo-floor__subs') : null));
 }
 const runThread = (p, opts) => jobs['thread:' + p.id] ? null : go('thread:' + p.id, '正在出评论…', s => E.thread(p, s, opts)).then(add => {
   if (!add) return;
@@ -591,14 +606,15 @@ const runThread = (p, opts) => jobs['thread:' + p.id] ? null : go('thread:' + p.
 function replySheet(p, to, floors) {
   writePage({ head: word('forum.act.comment'), ph: to ? '回复 ' + E.floorWho(p, p.floors.find(x => x.id === to)) : word('forum.reply.ph'), done: async ({ text, tr }) => {
     const f = await E.reply(p, text, to, tr);
-    floors.append(floorEl(p, f, p.floors.length - 1));
+    putFloor(floors, p, f, p.floors.length - 1, true);
     // 不自动出：点评论键时，楼里我还没人回的那几层会让被我回的人来回（看 ask）
   } });
 }
 function openPost(p) {
   const pg = page({ app: 'forum', id: 'forum-post', title: E.groupName(p.board) || word('forum.act.comment'), back: true, right: [trTog(), jobBtn('thread:' + p.id, () => [icon('chatdots', 22, 1.8)], () => ask())] });
   pg.el.dataset.post = p.id;
-  const floors = h('div.as-fo-floors', (p.floors || []).map((f, i) => floorEl(p, f, i)));
+  const floors = h('div.as-fo-floors');
+  (p.floors || []).forEach((f, i) => putFloor(floors, p, f, i));
   // 出评论只在点了才出（右上的评论键、底下「再来一些」）：自己发的帖、投的稿也一样
   // 楼里我说过、还没人接的那几层：直接从楼层里找，不另外记
   const ask = () => {
@@ -615,7 +631,7 @@ function openPost(p) {
     h('div.as-fo-sort', W('forum.all.reply', 'span.as-fo-sort__all'), onlyOp), floors, more);
   pg.el.append(h('div.as-fo-dock', accChip(), h('button.as-fo-dock__pill', { onclick: () => replySheet(p, '', floors) }, W('forum.reply.ph')),
     act('repost', p.reposts, () => repost(p)), act('comment', p.cmts, () => replySheet(p, '', floors)), likeBtn(p)));
-  views.set(p.id, { el: pg.el, add: list => { const n = p.floors.length - list.length; floors.append(...list.map((f, i) => floorEl(p, f, n + i))); } });
+  views.set(p.id, { el: pg.el, add: list => { const n = p.floors.length - list.length; list.forEach((f, i) => putFloor(floors, p, f, n + i, true)); } });
   nav.push(pg.el); applyTexts();
 }
 

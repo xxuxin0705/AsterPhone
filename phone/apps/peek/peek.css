@@ -261,7 +261,7 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 .pk-top2.is-chat { min-height: 104px; align-items: flex-start; }
 .pk-peer .pk-ava { width: 58px; height: 58px; } .pk-peer b.pk-glass { display: flex; align-items: center; gap: 6px; height: 36px; margin-top: -4px; padding: 0 14px 0 20px; font-size: 17px; font-weight: 700; line-height: 36px; max-width: 180px; }
 .pk-peer b.pk-glass span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pk-peer b.pk-glass svg { flex: none; color: var(--pk-sub); }
-.pk-sms .pk-meta { margin: 26px 0 12px; font-size: 14px; } .pk-sms .pk-meta.is-gap { margin: 14px 0 8px; }
+.pk-sms .pk-meta { margin: 0 0 12px; font-size: 14px; } .pk-sms .pk-meta.is-gap { margin: 14px 0 8px; }
 .is-raw.pk-sms .pk-app__body { gap: 3px; }
 .is-raw.pk-sms .pk-bub { position: relative; margin: 0 16px; max-width: 72%; padding: 9px 15px; font-size: 19px; line-height: 1.32; border-radius: 20px; word-break: break-word; }
 .is-raw.pk-sms .pk-bub.is-tail { margin-bottom: 6px; }

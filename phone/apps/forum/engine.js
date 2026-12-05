@@ -66,7 +66,7 @@ function prune() {
   while (D.posts.length > 300) { const i = D.posts.findLastIndex(p => !keep.has(p.id)); if (i < 0) break; D.posts.splice(i, 1); }
 }
 
-const platform = () => `这是一个像「${word('forum.platform')}」的平台，照那里的人说话的方式写。` + ({ yes: '每条帖子都要有标题。', no: '不用写标题。' }[word('forum.title.need')] || '');
+const platform = () => `这是一个像「${word('forum.platform')}」的平台，照那里的人说话的方式写，像真网友那样时不时带表情（直接写 emoji）。` + ({ yes: '每条帖子都要有标题。', no: '不用写标题。' }[word('forum.title.need')] || '');
 
 /* ---------- 小组：本地、全球、匿名区三个版块各有个按世界观起的名字；另外还有 AI 起的小组（微博叫超话、推特叫社群） ---------- */
 const BASE = { local: '本地', global: '全球', anon: '匿名' };
@@ -104,8 +104,10 @@ function who0(by) {
   if (by.k === 'bot') { const b = botOf(by.id); const v = b && (b.v ?? (b.fans >= 2e5 ? 'r' : 'y')); return b ? { name: b.name, avatar: b.avatar, v, vip: club(b, b.id, v), sub: b.topic } : { name: by.name || '已删除的号' }; }
   if (by.k === 'me') { const a = accOf(by.id); return a ? { name: accName(a), avatar: a.avatar || (a.id === 'main' ? myAvatar() : ''), me: true, v: a.v || '', vip: a.vip || '', ip: a.ip || '' } : { name: '已注销', me: true }; }
   if (by.k === 'c') { const c = contact(by.id); return c ? { name: netName(c), avatar: c.avatar, v: isV(c), vip: club(P(c.id), c.id, isV(c)) } : { name: by.name || '用户' }; }
-  return { name: by.name || '网友' };
+  return { name: by.name || '网友', ...netV(by.name || '') };
 }
+// 网友：同一个名字每次一样，三成左右有认证（黄 V 多，蓝 V、橙 V 少），有认证的多半是会员，没认证的也有两成多是会员
+const netV = n => { const s = [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), v = ['y', 'y', 'y', 'b', 'r'][s % 16] || ''; return { v, vip: v ? club(null, n, v) : ['vip', 'svip'][(s >>> 4) % 8] || '' }; };
 const strip = n => String(n || '').replace(/[（(][^）)]*[）)]/g, '').trim();
 export function byName(raw, board) {
   const n = strip(raw);
@@ -267,12 +269,14 @@ function addLikers(p, o, names) {
 }
 /** 一行楼层「名字：话」「名字 回复 3：话」→ 一层；all = 这条帖已经有的楼（算回的是哪一楼）。不替我写，认不出来就 null */
 function floorOf(l, p, all, mine) {
-  const m = /^(?:\d+\s*楼\s*)?(.+?)(?:\s*回复\s*(楼主|\d+)\s*楼?)?\s*[:：]\s*(.+)$/.exec(l); if (!m || m[1].length > 24) return null;
+  l = l.replace(/([（(])\s*(?:IP\s*属地|IP|属地)\s*[:：]?\s*/i, '$1');   // AI 照抄成「（IP属地：广东）」：去掉这几个字，不然在冒号那里切错
+  const m = /^(?:\d+\s*楼\s*)?(.+?)(?:\s*回复\s*(楼主|\d+)\s*楼?)?\s*[:：]\s*(.+)$/.exec(l); if (!m || strip(m[1]).length > 24) return null;
   const [text, t2] = takeTr(m[3]), tr = t2 === text ? '' : t2, op = strip(m[1]) === '楼主';
   if ((op && p.by.k === 'me') || mine.has(strip(m[1]))) return null;
   const by = op ? { ...p.by, op: true } : byName(m[1], p.board);
   const to = m[2] === '楼主' ? 'op' : m[2] ? (all[+m[2] - 1] || {}).id || 'op' : '';
-  return { id: uid('ff'), by, to, text, tr, likes: rnd(40), ...time.stamp() };
+  const ip = !op && !by.anon && (/[（(]([^）)]{1,10})[）)]/.exec(m[1]) || [])[1];   // 名字后面括号里写的 IP 属地
+  return { id: uid('ff'), by, to, text, tr, likes: rnd(40), ...time.stamp(), ...(ip && { ip }) };
 }
 // 我发的帖谁能看（发帖时选；仅自己可见的不出评论）
 const VISN = { fans: '这条只有关注了楼主的人看得到，来评论的只会是楼主的粉丝。', friends: '这条发在好友圈：只有和楼主互相关注的熟人看得到，路人看不到、不会来评论。' };

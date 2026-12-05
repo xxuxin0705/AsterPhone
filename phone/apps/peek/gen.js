@@ -36,17 +36,17 @@ export const FORMS = {
 ＃备注｜{{user}}｜{{char}} 给 {{user}} 存的备注名（只写这一行）
 ＃草稿｜对谁｜※打了没发出去的话（有才写，最多两行）
 （写 3～5 个对话，每个 6～12 句，同一个对话的挨着写、按先后；{{char}} 自己说的那句「这句谁说的」写「自己」；不要写和 {{user}} 的聊天，那个手机里已经有了；可以有 {{user}} 不在的群）`,
-  论坛: `＃帖子｜※标题（不用标题的平台空着）｜※正文｜发在哪（本地 / 全球）｜几天前几点发的（写「天数 时:分」，天数今天是 0）｜几个赞（只写数字）｜几条评论（只写数字）
+  论坛: `＃帖子｜※标题（不用标题的平台空着）｜※正文｜发在哪（本地 / 全球）｜几天前几点发的（写「天数 时:分」，天数今天是 0）｜几个赞（只写数字）｜几条评论（只写数字）｜来自（发帖用的手机型号或客户端）
 ＃树洞｜※{{char}} 在论坛树洞里匿名发的心事（一两句到一小段，不点名）
 ＃草稿｜※标题｜※写了没发出去的正文
-＃推荐｜发帖人的网名｜※标题｜※正文｜几个赞
-＃收藏｜发帖人的网名｜※标题｜※正文
-＃赞过｜发帖人的网名｜※标题｜※正文
+＃推荐｜发帖人的网名｜※标题｜※正文｜几个赞｜来自（手机型号或客户端）
+＃收藏｜发帖人的网名｜※标题｜※正文｜几个赞｜来自
+＃赞过｜发帖人的网名｜※标题｜※正文｜几个赞｜来自
 ＃搜索｜※最近搜过的词（5～8 个，用顿号隔开，最近搜的在前面）
 ＃私信｜对方的网名｜这句谁说的（自己 / 对方）｜※内容
-＃评论｜第几条帖子（上面「帖子」的第几条）｜评论人的网名｜※评论
+＃评论｜第几条帖子（上面「帖子」的第几条）｜评论人的网名｜IP 属地（省份或城市）｜※评论
 ＃回帖｜{{user}} 的帖子编号（下面列的那几条）｜※{{char}} 在那条帖子底下回的话
-（帖子是 {{char}} 用自己的论坛网名公开发的，1～3 条，每条底下 2～5 条评论（网友、熟人都行，不替 {{user}} 写）；树洞 2～4 条；草稿 0～2 条，有才写；推荐是论坛照 {{char}} 平时爱看的推给 TA 的别人的帖子，3～5 条；收藏、赞过各 2～4 条，是别人的帖子；私信写 1～3 个网友，每人 3～8 句，同一个人的挨着写、按先后，不要写和 {{user}} 的）`,
+（帖子是 {{char}} 用自己的论坛网名公开发的，1～3 条，每条底下 2～5 条评论（网友、熟人都行，不替 {{user}} 写）；树洞 2～4 条；草稿 0～2 条，有才写；推荐是论坛照 {{char}} 平时爱看的推给 TA 的别人的帖子，3～5 条；收藏、赞过各 2～4 条，是别人的帖子；私信写 1～3 个网友，每人 3～8 句，同一个人的挨着写、按先后，不要写和 {{user}} 的；帖子、评论、私信像真网友那样时不时带表情，直接写 emoji）`,
   音乐: '＃资料｜粉丝数（只写数字）｜等级（1～10）｜一共听了多少小时（只写数字）\n＃最近｜歌名 - 歌手（最近在听的歌，一行一首，5～10 行，只从下面 {{char}} 的歌单里挑，照最近的剧情和心情挑，最近听的写在前面）\n＃搜索｜最近搜过的词（5～8 个，用顿号隔开，最近搜的在前面：歌名、歌手、记不全的一句歌词、跟最近的事有关的词）\n＃关注｜关注的歌手（用顿号隔开）\n（资料、搜索、关注各写一行）',
   屏幕使用时间: '应用名｜今天用了多少分钟（只写数字）\n（写 6～8 个，从多到少）',
   相册: `＃图库｜这张照片拍的是什么（一句话写清画面；拍到人就写名字，TA 自己也写名字或「自拍」，别用「少年」「他」代替；横着拍的在最后加「〔横〕」）｜几天前几点拍的（写「天数 时:分」，天数今天是 0）｜地点｜从哪来（相机拍的写「相机」，截屏写「截屏」，别的 App 里存下来的写那个 App 的名字）
@@ -283,11 +283,11 @@ export async function make(c, names, done) {
     if (got.论坛) {
       const st = time.isStory() ? time.story() : null, n0 = new Date();
       const E = await import('../forum/engine.js'), all = got.论坛.filter(r => r[0] === '帖子').map(r => r[2] && (() => { const [text, tr] = takeTr(r[2]), v = String(r[4] || '').trim(), m = /^-?(\d{1,3})\s*天?前?\s*(?:(\d{1,2})[:：](\d{2}))?/.exec(/^\d{1,2}[:：]\d{2}$/.test(v) ? '0 ' + v : v) || [], dd = +m[1] || 0, mm = (m[2] != null ? +m[2] : 12) * 60 + (+m[3] || 0);
-        return { id: uid('fp'), board: /本地|同城/.test(r[3]) ? 'local' : 'global', by: { k: 'c', id: c.id }, title: takeTr(r[1] || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: '', likes: parseInt(r[5]) || 0, cmts: parseInt(r[6]) || 0, reposts: 0, floors: null,
+        return { id: uid('fp'), board: /本地|同城/.test(r[3]) ? 'local' : 'global', by: { k: 'c', id: c.id }, title: takeTr(r[1] || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: String(r[7] || '').trim().slice(0, 16), likes: parseInt(r[5]) || 0, cmts: parseInt(r[6]) || 0, reposts: 0, floors: null,
           at: Math.min(Date.now(), new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() - dd, mm / 60 | 0, mm % 60).getTime()), ...(st && { st: { d: st.day - dd, m: mm } }) }; })());
       // 帖子底下的评论（TA 自己回的算楼主，不替你写）；TA 回你的帖接到你那条帖底下
-      const me = new Set([myName(), ...(shadow.forum || state.forum).accounts.map(E.accName)]), no = v => +(/\d+/.exec(v || '') || [])[0], fl = (by, r, at) => { const [text, tr] = takeTr(r || ''); return text && { id: uid('ff'), by, to: '', text, tr, likes: Math.floor(Math.random() * 40), at }; };
-      for (const r of got.论坛.filter(r => r[0] === '评论')) { const p = all[no(r[1]) - 1], by = p && r[2] && !me.has(r[2].trim()) && E.byName(r[2], p.board), f = by && fl(by.k === 'c' && by.id === c.id ? { ...p.by, op: true } : by, r[3], Math.min(Date.now(), p.at + 6e4 * (5 + (p.floors || []).length * 7)));
+      const me = new Set([myName(), ...(shadow.forum || state.forum).accounts.map(E.accName)]), no = v => +(/\d+/.exec(v || '') || [])[0], fl = (by, r, at, ip) => { const [text, tr] = takeTr(r || ''); return text && { id: uid('ff'), by, to: '', text, tr, likes: Math.floor(Math.random() * 40), at, ...(ip && { ip }) }; };
+      for (const r of got.论坛.filter(r => r[0] === '评论')) { const p = all[no(r[1]) - 1], by = p && r[2] && !me.has(r[2].trim()) && E.byName(r[2], p.board), f = by && fl(by.k === 'c' && by.id === c.id ? { ...p.by, op: true } : by, r[4] || r[3], Math.min(Date.now(), p.at + 6e4 * (5 + (p.floors || []).length * 7)), r[4] ? String(r[3] || '').replace(/^\s*(?:IP\s*属地|IP|属地)\s*[:：]?/i, '').trim().slice(0, 10) : '');   // 漏了 IP 那格：第四格就是评论
         if (f) { (p.floors ||= []).push(f); p.cmts = Math.max(p.cmts, p.floors.length); } }
       const re = {};
       for (const r of got.论坛.filter(r => r[0] === '回帖')) { const id = foIds[no(r[1]) - 1], f = id && fl({ k: 'c', id: c.id }, r[2], Date.now()); if (f) (re[id] ||= []).push(f); }
