@@ -242,10 +242,10 @@ function visChip(v) {
 }
 function accChip() {
   const paint = b => { const a = E.curAcc(); b.replaceChildren(avatar(E.who({ k: 'me', id: a.id }).avatar, E.accName(a), 22), h('span', E.accName(a))); };
-  const b = h('button.as-fo-acc', { 'aria-label': '换号', onclick: async e => {
+  const b = h('button.as-fo-acc.as-fo-who', { 'aria-label': '换号', onclick: async e => {
     e.stopPropagation();
     const v = await actionSheet('用哪个号', E.F().accounts.map(a => ({ value: a.id, label: E.accName(a), active: a.id === E.F().cur }))); if (!v) return;
-    E.F().cur = v; commit('forum'); document.querySelectorAll('.as-fo-acc').forEach(paint);
+    E.F().cur = v; commit('forum'); document.querySelectorAll('.as-fo-who').forEach(paint);
   } });
   paint(b); return b;
 }
@@ -907,7 +907,7 @@ function openAccounts() {
   const draw = () => box.replaceChildren(group('', [...F.accounts.map(a => item({ title: E.accName(a) + (a.id === 'main' ? '（大号）' : ''), right: a.id === F.cur ? icon('check', 18, 2.2) : null,
     onClick: async () => {
       const v = await actionSheet(E.accName(a), [{ value: 'use', label: '用这个号', icon: 'check' }, { value: 'edit', label: '编辑', icon: 'edit' }, a.id !== 'main' && { value: 'del', label: '删除', icon: 'trash', danger: true }].filter(Boolean));
-      if (v === 'use') { F.cur = a.id; commit('forum'); draw(); document.querySelectorAll('.as-fo-acc').forEach(b => b.replaceWith(accChip())); R?.meSwitch?.(); }
+      if (v === 'use') { F.cur = a.id; commit('forum'); draw(); document.querySelectorAll('.as-fo-who').forEach(b => b.replaceWith(accChip())); R?.meSwitch?.(); }
       if (v === 'edit') editAcc(a, draw);
       if (v === 'del' && await dialog({ title: `删除「${E.accName(a)}」？`, confirm: '删除', danger: true })) { F.accounts.splice(F.accounts.indexOf(a), 1); if (F.cur === a.id) F.cur = 'main'; commit('forum'); draw(); }
     } })), item({ icon: 'plus', title: '新建小号', onClick: () => editAcc(null, draw) })]));
@@ -957,7 +957,7 @@ function accFields(d, onChange = () => {}) {
   read: () => { d.name = name.value.trim().slice(0, 20); d.bio = bio.value.trim().slice(0, 60); d.cert = cert.value.trim().slice(0, 30); d.tag1 = t1.value.trim().slice(0, 24); d.tag2 = t2.value.trim().slice(0, 24);
     for (const [k, el] of nums) { const m = /^([\d.]+)\s*(万|亿|w|W)?$/.exec(el.value.trim()); if (m) d[k] = Math.round(m[1] * ({ 万: 1e4, w: 1e4, W: 1e4, 亿: 1e8 }[m[2]] || 1)); else delete d[k]; } } };
 }
-const accSaved = () => { commit('forum'); document.querySelectorAll('.as-fo-acc').forEach(b => b.replaceWith(accChip())); R?.meRefresh?.(); repaintBy('me:'); };
+const accSaved = () => { commit('forum'); document.querySelectorAll('.as-fo-who').forEach(b => b.replaceWith(accChip())); R?.meRefresh?.(); repaintBy('me:'); };
 // 改了谁的名字、头像、V、头像框：已经画出来的帖子、开着的帖子页里这个人的楼层跟着换（只换头像和名字那一块）。k 以 : 结尾就是这一类全部（我的所有号）
 function repaintBy(k) {
   const isMe = by => !by.anon && (k.endsWith(':') ? keyOf(by).startsWith(k) : keyOf(by) === k), swap = (el, n, cs) => cs.forEach(c => { const o = el.querySelector(c), x = n.querySelector(c); if (o && x) o.replaceWith(x); });
