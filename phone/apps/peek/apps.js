@@ -1,7 +1,7 @@
 // TA 手机里的各个应用，照苹果自带应用的样子排。每个：rows（AI 写的一行行）→ 页面里的内容；push(标题, 内容, 类名) 再盖一层详情。
 import { h, sortZh, onLongPress } from '../../core/util.js';
 import { icon, actionSheet, dialog, busy, toast, sheet } from '../../core/ui.js';
-import { kvGet, kvSet, kvDel, contact, state, commit } from '../../core/store.js';
+import { kvGet, kvSet, kvDel, contact, state, commit, nickIn } from '../../core/store.js';
 import { generateImage, resolveConn, flat, lookOf } from '../../core/api.js';
 import * as time from '../../core/time.js';
 import { saveRead, DT, ts, S as peekCfg } from './gen.js';
@@ -123,7 +123,7 @@ export function swipe(row, left = [], right = []) {
   return wrap;
 }
 export function trBtn(layer, root) {
-  const slot = layer.querySelector('.pk-top2, .pk-app__bar, .tb-head, .tb-bar');
+  const slot = layer.querySelector('.pk-top2, .pk-app__bar, .tb-head, .tb-bar, .tb-me__r');
   if (!slot || layer.querySelector('.pk-tl') || !layer.querySelector('.pk-trs, .pk-trx')) return;
   const btn = h('button.pk-glass.is-round.pk-tl' + (zh ? '.is-on' : ''), { 'aria-label': '翻译', onclick: () => flipAll(root) }, zh ? '原' : '译');
   const last = slot.lastElementChild;
@@ -654,51 +654,85 @@ export const VIEWS = {
   // 购物车：照淘宝（作者定的，偷看用不上的不做，其余照着仿）。底下三格：消息 · 购物车 · 我的；订单列表、订单详情从「我的」点进去
   购物车: (R, push, D, pop) => {
     const me = [myName(), nicks(D).get(myName())].filter(Boolean), mine = w => me.includes(String(w || '').trim()), no = () => toast(`这是${D.name}的手机，不可以乱动哦 (>﹏<)`), num = n => parseInt(n) || 1;
-    // 以前只有购物车一种行：商品｜价格｜数量｜店铺｜心里话｜加购天数｜买给谁
     // 同一家店 AI 有时原文写得不一样（混了一个繁体字），中文那版一样就算同一家，名字用第一次出现的那个
-    const seen = new Map(), shop = s => { const k = untr(s)[1].trim() || String(s || '').trim(); return seen.get(k) ?? (seen.set(k, s), s); };
-    const cart = [...R.filter(r => r[0] === '购物车').map(r => r.slice(1)), ...R.filter(r => !['购物车', '订单', '消息'].includes(r[0])).map(([a, p, n, s, why, days, who]) => [a, '', p, n, s, '', days, who, why])].map(r => (r[4] = shop(r[4]), r));
-    const orders = R.filter(r => r[0] === '订单').map(r => { r = r.slice(1); r[5] = shop(r[5]); return r; }).sort((a, b) => ts(b[7]) - ts(a[7])), shops = groupBy(R.filter(r => r[0] === '消息').map(r => [r[0], shop(r[1]), ...r.slice(2)]), 1);
-    const PAL = ['#fde8e1', '#fff2d6', '#e3f4ea', '#e4eefc', '#efe6fb', '#fbe4ee'], ic = (k, z, w) => (G[k] ? ink : icon)(k, z, w), photo = (name, emo) => h('i.tb-pic', { style: { background: PAL[[...String(name)].reduce((a, c) => a + c.charCodeAt(0), 0) % PAL.length] } }, emo || '🛍️');
-    const price = v => h('b.tb-price', h('small', '¥'), yuan(v)), bar = t => h('div.tb-bar', h('button', { 'aria-label': '返回', onclick: pop }, icon('back', 22, 2.4)), h('b', t), h('button', { 'aria-label': '更多', onclick: no }, icon('more', 22, 2.2)));
+    const seen = new Map(), shop = s => { const k = untr(s)[1].trim() || String(s || '').trim(); return seen.get(k) ?? (seen.set(k, s), s); }, rows = k => R.filter(r => r[0] === k);
+    // 以前只有购物车一种行：商品｜价格｜数量｜店铺｜心里话｜加购天数｜买给谁
+    const cart = [...rows('购物车').map(r => r.slice(1)), ...R.filter(r => !['购物车', '订单', '消息', '卡片', '推荐', '通知', '足迹', '收藏', '我的'].includes(r[0])).map(([a, p, n, s, , days, who]) => [a, '', p, n, s, '', days, who])].map(r => (r[4] = shop(r[4]), r));
+    const orders = rows('订单').map(r => { r = r.slice(1); r[5] = shop(r[5]); return r; }).sort((a, b) => ts(b[7]) - ts(a[7]));
+    // 店铺聊天：消息和卡片（确认地址 / 推荐 / 评价客服）按店分、按时间排；推荐的商品另写在「推荐」行，挂在那家店的推荐卡上
+    const chats = groupBy(R.filter(r => r[0] === '消息' || r[0] === '卡片').map(r => [r[0], shop(r[1]), ...r.slice(2)]), 1).map(([k, L]) => [k, L.sort((a, b) => ts(a[2]) - ts(b[2]))]).sort((a, b) => ts(b[1].at(-1)[2]) - ts(a[1].at(-1)[2]));
+    const recs = rows('推荐').map(r => [shop(r[1]), ...r.slice(2)]), notes = groupBy(rows('通知').sort((a, b) => ts(a[2]) - ts(b[2])), 1), foot = rows('足迹'), favs = rows('收藏').map(r => (r[4] = shop(r[4]), r)), my = rows('我的')[0] || [];
+    const c = contact(D.id), nk = c && nickIn(c, 'shop'), ncn = c?.nickCn?.shop, nick = !nk ? 'tb' + String([...D.id || ''].reduce((a, x) => a * 31 + x.charCodeAt(0) >>> 0, 7)).slice(0, 9) : ncn && ncn !== nk ? `${nk}[翻译：${ncn}]` : nk;
+    const PAL = ['#fde8e1', '#fff2d6', '#e3f4ea', '#e4eefc', '#efe6fb', '#fbe4ee'], hue = x => PAL[[...String(x)].reduce((a, c) => a + c.charCodeAt(0), 0) % PAL.length], ic = (k, z, w) => (G[k] ? ink : icon)(k, z, w);
+    const photo = (name, emo) => h('i.tb-pic', { style: { background: hue(name) } }, emo || '🛍️'), logo = s => h('i.tb-ava', { style: { background: hue(s) } }, untr(s)[0].trim()[0] || '店');
+    const p2 = n => String(n).padStart(2, '0'), day = t => when(t).replace(/^\d\d(\d\d)\/(\d+)\/(\d+)$/, (_, y, m, d) => `${y}/${p2(m)}/${p2(d)}`), stamp = t => { const v = ts(t), d = new Date(v); return v ? `${d.getMonth() + 1}月${d.getDate()}日 ${p2(d.getHours())}:${p2(d.getMinutes())}` : t; };
+    const price = v => h('b.tb-price', h('small', '¥'), yuan(v)), page = (t, kids, cls = '') => push(t, () => h('div.tb.is-sub' + cls, bar(t, cls), kids()), 'is-raw');
+    const bar = (t, cls) => h('div.tb-bar' + (cls ? '.is-left' : ''), h('button', { 'aria-label': '返回', onclick: pop }, icon('back', 22, 2.4)), h('b', t), cls ? h('button', { 'aria-label': '店铺', onclick: no }, icon('shop', 22, 1.8)) : null, h('button', { 'aria-label': '更多', onclick: no }, icon('more', 22, 2.2)));
     const goods = ([name, spec, , n, , emo], extra) => h('div.tb-item', photo(name, emo), h('div', h('b.tb-name', name), spec ? h('span.tb-spec', spec) : null, extra, h('span.tb-qty', '×' + num(n))));
-    const SAY = { 待付款: '等待买家付款', 待发货: '买家已付款', 待收货: '卖家已发货', 待评价: '交易成功', 退款售后: '退款中', 已完成: '交易成功' };
+    const SAY = { 待付款: '等待买家付款', 待发货: '买家已付款', 待收货: '卖家已发货', 待评价: '交易成功', 退款售后: '退款中', 已完成: '交易成功' }, EXP = { 待收货: '运输中', 退款售后: '退货中' };
     const BTN = { 待付款: ['取消订单', '修改地址', '付款'], 待发货: ['修改地址', '提醒发货'], 待收货: ['查看物流', '确认收货'], 待评价: ['再买一单', '评价'], 退款售后: ['查看详情'], 已完成: ['删除订单', '再买一单'] };
     const ST = [['待付款', 'wallet'], ['待发货', 'box'], ['待收货', 'truck'], ['待评价', 'comment'], ['退款售后', 'refund']], lab = s => s === '退款售后' ? '退款/售后' : s;
-    const detail = o => { const [st, name, spec, paid, n, shop, emo, t, who, addr, logi, note] = o;
-      push('订单详情', () => h('div.tb.is-sub', bar('订单详情'), h('div.tb-status', h('b', SAY[st] || st), st === '退款售后' && note ? h('span', '退款原因：' + note) : null),
+    const phone = String(c?.phone || '').replace(/\D/g, '').replace(/^(\d{3})\d+(\d{4})$/, '$1****$2');
+    const detail = o => { const [st, , , paid, , sh, , t, who, addr, logi, note] = o;
+      page('订单详情', () => [h('div.tb-status', h('b', SAY[st] || st), st === '退款售后' && note ? h('span', '退款原因：', h('span', note)) : null),
         logi ? h('div.tb-card.tb-line', ic('truck', 22, 1.8), h('div', h('b', logi), h('span', '物流最新'))) : null,
         who || addr ? h('div.tb-card.tb-line', ic('loc', 22, 1.8), h('div', h('b', who || '', mine(who) ? h('em.tb-gift', '送你的') : null), h('span', addr || ''))) : null,
-        h('div.tb-card', h('div.tb-shop', h('b', shop || '店铺'), icon('chevron', 12, 2.4)), goods([name, spec, paid, n, shop, emo]), st === '待评价' && note ? h('p.tb-note', '写了一半的评价：', note) : null),
-        h('div.tb-card.tb-info', h('div', h('span', '实付款'), price(paid)), h('div', h('span', '下单时间'), h('span', when(t, true))), h('div', h('span', '订单编号'), h('span', String(ts(t)).slice(-12).padStart(12, '6'))))), 'is-raw'); };
-    const order = o => { const [st, , , paid, , shop] = o;
-      return h('div.tb-card.tb-order', { onclick: () => detail(o) }, h('div.tb-shop', h('b', shop || '店铺'), icon('chevron', 12, 2.4), h('em', SAY[st] || st)), goods([o[1], o[2], o[3], o[4], o[5], o[6]]),
+        h('div.tb-card', h('div.tb-shop', h('b', sh || '店铺'), icon('chevron', 12, 2.4)), goods(o.slice(1))),
+        h('div.tb-card.tb-info', h('div', h('span', '实付款'), price(paid)), h('div', h('span', '下单时间'), h('span', stamp(t))), h('div', h('span', '订单编号'), h('span', String(ts(t)).slice(-12).padStart(12, '6'))))]); };
+    const order = o => { const [st, , , paid, , sh] = o;
+      return h('div.tb-card.tb-order', { onclick: () => detail(o) }, h('div.tb-shop', h('b', sh || '店铺'), icon('chevron', 12, 2.4), h('em', SAY[st] || st)), goods(o.slice(1)),
         h('div.tb-paid', '实付款 ', price(paid)), h('div.tb-btns', (BTN[st] || []).map((b, i, a) => h('button' + (i === a.length - 1 ? '.is-main' : ''), { onclick: e => { e.stopPropagation(); no(); } }, b)))); };
     // 订单列表：顶上一排状态，点哪个只换下面那一列
     const orderList = f => push('我的订单', () => { const list = h('div.tb-olist'), tabs = h('div.tb-otabs');
       const pick = k => { [...tabs.children].forEach(b => b.classList.toggle('is-on', b.dataset.k === k)); const L = orders.filter(o => k === '全部' || o[0] === k); list.replaceChildren(...(L.length ? L.map(order) : [h('div.tb-empty', '没有相关订单')])); };
       tabs.append(...['全部', ...ST.map(x => x[0])].map(k => h('button', { dataset: { k }, onclick: () => pick(k) }, lab(k)))); pick(f);
       return h('div.tb.is-sub', bar('我的订单'), tabs, list); }, 'is-raw');
-    const chat = ([s, L]) => push(s, () => h('div.tb.is-sub.is-chat', bar(s), h('div.tb-msgs', L.map((m, i) => { const self = /^\s*(自己|我)\s*$/.test(m[3]), gap = !i || far(L[i - 1][2], m[2]);
-        return [gap ? h('small.tb-time', when(m[2], true)) : null, h('div.tb-bub' + (self ? '.is-me' : ''), self ? null : h('i.tb-ava', String(s)[0]), h('p', m[4]))]; })),
-      h('div.tb-input', h('div.tb-chips', ['评价客服', '自助服务', '订单查询', '发票服务'].map(t => h('span', { onclick: no }, t))), h('div', icon('mic', 22, 1.8), h('i'), icon('smile', 22, 1.8), icon('plus', 22, 1.8)))), 'is-raw');
+    const express = () => page('交易物流', () => orders.filter(o => o[10]).map(o => h('div.tb-card.tb-exp', { onclick: () => detail(o) }, photo(o[1], o[6]), h('div', h('b', EXP[o[0]] || (o[0] === '待评价' || o[0] === '已完成' ? '已签收' : SAY[o[0]] || o[0]), h('time', day(o[7]))), h('span', o[10])))));
+    // 聊天里的卡片：照店家发来的样子画，按钮只是摆着
+    const card = (s, k, txt) => { const [title, line] = String(txt || '').split(/(?<!:)\/\//), o = k === '确认地址' && (orders.find(x => x[5] === s && x[0] === '待发货') || orders.find(x => x[5] === s)), items = recs.filter(r => r[0] === s);
+      const body = k === '确认地址' ? o && [h('b.tb-ct', '请确认收货地址'), h('div.tb-cg', photo(o[1], o[6]), h('span', o[1]), h('div', price(o[3]), h('small', `共${num(o[4])}件`))),
+          h('div.tb-kv', h('span', '收货人'), h('span', o[8] || D.name)), phone && !mine(o[8]) ? h('div.tb-kv', h('span', '手机号码'), h('span', phone + '（号码保护中，仅自己可见）')) : null, h('div.tb-kv', h('span', '详细地址'), h('span', o[9] || '')),
+          h('div.tb-cbtn', h('button', { onclick: no }, '修改地址'), h('button.is-main', { onclick: no }, '确认'))]
+        : k === '推荐' ? [h('b.tb-ct', title || '为你推荐'), line ? h('p.tb-cl', line) : null, items.map(([, n, p, e]) => h('div.tb-cg', { onclick: no }, photo(n, e), h('span', n), price(p)))]
+        : [h('b.tb-ct', '请对本次服务做出评价'), h('div.tb-stars', [1, 2, 3, 4, 5].map(() => h('button', { 'aria-label': '打分', onclick: no }, icon('star', 26, 1.6))))];
+      return body && [h('div.tb-bub', logo(s), h('div.tb-cbox', body)), k !== '评价客服' ? h('small.tb-refuse', k === '推荐' ? '拒收本店营销活动消息' : '拒收本店订单服务消息') : null]; };
+    const chat = ([s, L]) => page(s, () => [h('div.tb-msgs', L.map((m, i) => { const self = m[0] === '消息' && /^\s*(自己|我)\s*$/.test(m[3]);
+        return [!i || far(L[i - 1][2], m[2]) ? h('small.tb-time', stamp(m[2])) : null, m[0] === '卡片' ? card(s, String(m[3]).trim(), m[4])
+          : self ? h('div.tb-bub.is-me', h('small', '已读'), h('p', m[4]), ava(D.name, D.avatar)) : h('div.tb-bub', logo(s), h('div', h('small', !m[3] || /^\s*店铺\s*$/.test(m[3]) ? '客服' : m[3]), h('p', m[4])))]; })),
+      h('div.tb-input', h('div.tb-chips', [['smile', '评价客服'], ['grid', '自助服务'], ['list', '订单查询']].map(([k, t]) => h('span', { onclick: no }, icon(k, 14, 1.8), t))), h('div', icon('mic', 22, 1.8), h('i'), icon('smile', 22, 1.8), icon('shop', 22, 1.8), icon('plus', 22, 1.8)))], '.is-chat');
+    const NT = { 服务提醒: ['bell', '#ffb400'], 活动优惠: ['wallet', '#ff2d55'], 官方客服: ['headphones', '#ff7a00'], 互动娱乐: ['star', '#ff4d4f'] };
+    const mrow = (face, title, sub, t, badge, go) => h('div.tb-mrow', { onclick: go }, face, h('div', h('b', title), h('span', sub)), h('div.tb-mr', h('time', t ? day(t) : ''), badge ? h('sup', badge) : null));
+    const shelf = (L, cols = '') => h('div.tb-fall' + cols, L.map(([, n, p, e]) => h('div.tb-fcard', { onclick: no }, photo(n, e), h('span.tb-name', n), price(p))));
     const pages = {
-      消息: () => { const logi = orders.find(o => o[10]);
-        return [h('div.tb-head', h('b', '消息'), icon('search', 20, 2.2)), h('div.tb-mlist', logi ? h('div.tb-mrow', { onclick: () => orderList(logi[0]) }, h('i.tb-ava.is-sys', ic('truck', 22, 1.8)), h('div', h('b', '交易物流'), h('span', logi[10])), h('time', when(logi[7]))) : null,
-          shops.map(x => { const last = x[1].at(-1); return h('div.tb-mrow', { onclick: () => chat(x) }, h('i.tb-ava', String(x[0])[0]), h('div', h('b', x[0]), h('span', last[4])), h('time', when(last[2]))); }),
-          !logi && !shops.length ? h('div.tb-empty', '还没有消息') : null)]; },
+      消息: () => { const logi = orders.find(o => o[10]), ref = orders.find(o => o[0] === '退款售后'), un = L => L.reduce((a, r) => a + (parseInt(r[4]) || 0), 0), all = notes.reduce((a, [, L]) => a + un(L), 0);
+        const top = [logi && mrow(h('i.tb-ava.is-sys', ic('truck', 24, 1.8)), '交易物流', ['您的订单【', h('span', logi[1]), '】', h('span', logi[10])], logi[7], '', express),
+          ref && mrow(h('i.tb-ava.is-sys.is-blue', ic('refund', 24, 1.8)), '售后保障', ['您的订单【', h('span', ref[1]), '】退款处理中'], ref[7], 0, () => orderList('退款售后'))].filter(Boolean);
+        return [h('div.tb-head', h('div', h('b', '消息', h('small', all ? ` (${all})` : '')), h('span.tb-pill', { onclick: no }, '清除未读')), icon('search', 22, 2), icon('users', 22, 1.8), icon('plus', 22, 2)),
+          top.length ? h('div.tb-mlist', top) : null,
+          h('div.tb-mlist', notes.map(([k, L]) => { const last = L.at(-1), [ik, col] = NT[String(k).trim()] || NT.服务提醒; return mrow(h('i.tb-ava.is-sys', { style: { background: col } }, icon(ik, 22, 1.9)), k, last[3], last[2], un(L),
+            () => page(k, () => L.slice().reverse().map(r => [h('small.tb-time', stamp(r[2])), h('div.tb-card', h('p.tb-cl', r[3]))]))); }),
+            chats.map(x => { const last = x[1].at(-1); return mrow(logo(x[0]), x[0], last[0] === '卡片' ? `[${String(last[3]).trim() === '推荐' ? '为你推荐' : String(last[3]).trim()}]` : last[4], last[2], 0, () => chat(x)); })),
+          !top.length && !notes.length && !chats.length ? h('div.tb-empty', '还没有消息') : null]; },
       // 购物车：勾哪件就算哪件（只是在这里点着玩，不存）
       购物车: () => { const on = new Set(), regs = [], sum = h('b.tb-price'), go = h('button', { onclick: no });
         const sync = () => { regs.forEach(([el, rs]) => el.classList.toggle('is-on', rs.length > 0 && rs.every(r => on.has(r)))); sum.replaceChildren(h('small', '¥'), cart.filter(r => on.has(r)).reduce((a, r) => a + yuan(r[2]) * num(r[3]), 0).toFixed(2)); go.textContent = on.size ? `结算(${on.size})` : '结算'; };
         const ck = rs => { const el = h('i.tb-ck', { role: 'checkbox', onclick: () => { const v = !rs.every(r => on.has(r)); rs.forEach(r => (v ? on.add(r) : on.delete(r))); sync(); } }); regs.push([el, rs]); return el; };
-        const item = r => h('div.tb-row', ck([r]), goods(r, [h('div.tb-tags', parseInt(r[6]) > 0 ? h('em', `加购${parseInt(r[6])}天`) : null, mine(r[7]) ? h('em.tb-gift', '送你的') : null), r[8] ? h('small.tb-why', r[8]) : null, price(r[2])]));
+        const item = r => h('div.tb-row', ck([r]), goods(r, [h('div.tb-tags', parseInt(r[6]) > 0 ? h('em', `加购${parseInt(r[6])}天`) : null, mine(r[7]) ? h('em.tb-gift', '送你的') : null), price(r[2])]));
         const out = [h('div.tb-head', h('b', '购物车', h('small', ` (${cart.length})`)), h('span', { onclick: no }, '管理')),
           ...groupBy(cart, 4).map(([s, rs]) => h('div.tb-card', h('div.tb-shop', ck(rs), h('b', s || '店铺'), icon('chevron', 12, 2.4)), rs.map(item))),
           cart.length ? null : h('div.tb-empty', '购物车还是空的'), h('div.tb-pay', h('label', ck(cart), '全选'), h('span', '合计: ', sum), go)];
         sync(); return out; },
-      我的: () => [h('div.tb-me', ava(D.name, D.avatar), h('b', D.name)),
-        h('div.tb-card', h('div.tb-shop', h('b', '我的订单'), h('span', { onclick: () => orderList('全部') }, '全部', icon('chevron', 12, 2.4))),
-          h('div.tb-ostat', ST.map(([s, icn]) => { const k = orders.filter(o => o[0] === s).length; return h('button', { onclick: () => orderList(s) }, h('i', ic(icn, 26, 1.6), k ? h('sup', k) : null), h('span', lab(s))); })))],
+      我的: () => { const [, lv, hb, quan, coin, pts] = my, shops = [...seen.values()].filter(s => String(s || '').trim());
+        const addrs = () => page('收货地址', () => [...new Map(orders.filter(o => o[9]).sort((a, b) => mine(a[8]) - mine(b[8])).map(o => [untr(o[9])[0].trim(), o])).values()].map((o, i) => h('div.tb-card.tb-line', ic('loc', 22, 1.8), h('div', h('b', o[8] || D.name, mine(o[8]) ? null : h('small', ' ' + phone), i ? null : h('em.tb-def', '默认')), h('span', o[9])))));
+        return [h('div.tb-me', ava(D.name, D.avatar), h('div', h('b', nick), h('span', lv ? h('em.tb-lv', lv) : null, h('small', `关注店铺 ${shops.length}`))),
+            h('div.tb-me__r', [['loc', '地址', addrs], ['headphones', '客服', no], ['gear', '设置', no]].map(([k, t, f]) => h('button', { onclick: f }, ic(k, 22, 1.7), h('small', t))))),
+          my.length ? h('div.tb-card.tb-assets', [['红包', '¥' + yuan(hb)], ['优惠券', `${parseInt(quan) || 0}张`], ['淘金币', String(parseInt(coin) || 0)], ['积分', String(parseInt(pts) || 0)]].map(([t, v]) => h('div', h('small', t), h('b', v)))) : null,
+          h('div.tb-card.tb-quick', [['box', '快递', express], ['star', '收藏', () => page('收藏', () => favs.map(([, n, p, e, s]) => h('div.tb-card', h('div.tb-item', photo(n, e), h('div', h('b.tb-name', n), s ? h('span.tb-spec', s) : null, price(p))))))],
+            ['shop', '关注店铺', () => page('关注店铺', () => h('div.tb-mlist', shops.map(s => mrow(logo(s), s, '', '', 0, no))))], ['clock', '足迹', () => page('足迹', () => groupBy(foot.map(r => [parseInt(r[4]) ? parseInt(r[4]) === 1 ? '昨天' : `${parseInt(r[4])}天前` : '今天', ...r]), 0).map(([d, L]) => [h('h3.tb-sec', d), shelf(L.map(r => r.slice(1)), '.is-3')]))]]
+            .map(([k, t, f]) => h('button', { onclick: f }, ic(k, 24, 1.6), h('span', t)))),
+          h('div.tb-card', h('div.tb-shop', h('b', '我的订单'), h('span', { onclick: () => orderList('全部') }, '全部', icon('chevron', 12, 2.4))),
+            h('div.tb-ostat', ST.map(([s, icn]) => { const k = orders.filter(o => o[0] === s).length; return h('button', { onclick: () => orderList(s) }, h('i', ic(icn, 26, 1.6), k ? h('sup', k) : null), h('span', lab(s))); }))),
+          foot.length ? [h('h3.tb-sec', '足迹'), shelf(foot)] : null]; },
     };
     const main = h('div.tb-main'), tabs = h('div.tb-tabs');
     const tab = n => { [...tabs.children].forEach(b => b.classList.toggle('is-on', b.dataset.n === n)); main.replaceChildren(...pages[n]().flat(3).filter(Boolean)); };
