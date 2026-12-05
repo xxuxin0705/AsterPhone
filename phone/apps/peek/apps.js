@@ -721,9 +721,9 @@ export const VIEWS = {
           top.length ? h('div.tb-mlist', top) : null,
           h('div.tb-mlist', notes.map(x => { const [k, L] = x, last = L.at(-1), [ik, col] = NT[String(k).trim()] || NT.服务提醒, tile = () => h('i.tb-ava.is-sys', { style: { background: col } }, icon(ik, 22, 1.9));
             const row = mrow(tile(), k, last[3], last[2], un(x), () => { if (!read.includes(rk(x))) { read.push(rk(x)); saveRead(D); row.querySelector('sup')?.remove(); total(); }
-              // 通知：照官方号推送，通栏卡片——标题、内容，活动优惠带一件商品和抢购按钮，底下「查看详情」
-              page(k, () => h('div.tb-msgs', L.map(r => [h('small.tb-time', stamp(r[2])), h('div.tb-ncard', r[5] ? h('b.tb-ct', r[5]) : null, h('p.tb-cl', r[3]),
-                r[6] && +yuan(r[7]) ? [deal(r[6], r[7], r[9], r[8]), h('button.tb-buy', { onclick: no }, '立即抢购')] : null, h('div.tb-more', { onclick: no }, '查看详情', icon('chevron', 12, 2.4)))]))); });
+              // 通知：官方号发来的卡片——标题、内容，下面是这条说的那件商品和按钮
+              page(k, () => h('div.tb-msgs', L.map((r, i) => [!i || far(L[i - 1][2], r[2]) ? h('small.tb-time', stamp(r[2])) : null, h('div.tb-bub', tile(), h('div', h('small', k), h('div.tb-cbox', r[5] ? h('b.tb-ct', r[5]) : null, h('p.tb-cl', r[3]),
+                r[6] && +yuan(r[7]) ? [deal(r[6], r[7], r[9], r[8]), h('button.tb-buy', { onclick: no }, String(k).trim() === '活动优惠' ? '立即抢购' : '去看看')] : null)))]))); });
             return row; }),
             chats.map(x => { const last = x[1].at(-1); return mrow(logo(x[0]), x[0], last[0] === '卡片' ? `[${String(last[3]).trim() === '推荐' ? '为你推荐' : String(last[3]).trim()}]` : last[4], last[2], 0, () => chat(x)); })),
           !top.length && !notes.length && !chats.length ? h('div.tb-empty', '还没有消息') : null, void total()]; },
@@ -731,7 +731,7 @@ export const VIEWS = {
       购物车: () => { const on = new Set(), regs = [], sum = h('b.tb-price'), go = h('button', { onclick: no });
         const sync = () => { regs.forEach(([el, rs]) => el.classList.toggle('is-on', rs.length > 0 && rs.every(r => on.has(r)))); sum.replaceChildren(...money(cart.filter(r => on.has(r)).reduce((a, r) => a + yuan(r[2]) * num(r[3]), 0))); go.textContent = on.size ? `结算(${on.size})` : '结算'; };
         const ck = rs => { const el = h('i.tb-ck', { role: 'checkbox', onclick: () => { const v = !rs.every(r => on.has(r)); rs.forEach(r => (v ? on.add(r) : on.delete(r))); sync(); } }); regs.push([el, rs]); return el; };
-        const item = r => h('div.tb-row', ck([r]), goods(r, [h('div.tb-tags', parseInt(r[6]) > 0 ? h('em', `加购${parseInt(r[6])}天`) : null, mine(r[7]) ? h('em.tb-gift', '送你的') : null), price(r[2])]));
+        const item = r => h('div.tb-row', ck([r]), goods(r, [h('div.tb-tags', parseInt(r[6]) > 0 ? h('em', `加购${parseInt(r[6])}天`) : null), price(r[2])]));
         const out = [h('div.tb-head', h('b', '购物车', h('small', ` (${cart.length})`)), h('span', { onclick: no }, '管理')),
           ...groupBy(cart, 4).map(([s, rs]) => h('div.tb-card', h('div.tb-shop', ck(rs), h('b', s || '店铺'), icon('chevron', 12, 2.4)), rs.map(item))),
           cart.length ? null : h('div.tb-empty', '购物车还是空的'), h('div.tb-pay', h('label', ck(cart), '全选'), h('span', '合计: ', sum), go)];
