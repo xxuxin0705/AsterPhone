@@ -655,8 +655,10 @@ export const VIEWS = {
   购物车: (R, push, D, pop) => {
     const me = [myName(), nicks(D).get(myName())].filter(Boolean), mine = w => me.includes(String(w || '').trim()), no = () => toast(`这是${D.name}的手机，不可以乱动哦 (>﹏<)`), num = n => parseInt(n) || 1;
     // 以前只有购物车一种行：商品｜价格｜数量｜店铺｜心里话｜加购天数｜买给谁
-    const cart = [...R.filter(r => r[0] === '购物车').map(r => r.slice(1)), ...R.filter(r => !['购物车', '订单', '消息'].includes(r[0])).map(([a, p, n, s, why, days, who]) => [a, '', p, n, s, '', days, who, why])];
-    const orders = R.filter(r => r[0] === '订单').map(r => r.slice(1)).sort((a, b) => ts(b[7]) - ts(a[7])), shops = groupBy(R.filter(r => r[0] === '消息'), 1);
+    // 同一家店 AI 有时原文写得不一样（混了一个繁体字），中文那版一样就算同一家，名字用第一次出现的那个
+    const seen = new Map(), shop = s => { const k = untr(s)[1].trim() || String(s || '').trim(); return seen.get(k) ?? (seen.set(k, s), s); };
+    const cart = [...R.filter(r => r[0] === '购物车').map(r => r.slice(1)), ...R.filter(r => !['购物车', '订单', '消息'].includes(r[0])).map(([a, p, n, s, why, days, who]) => [a, '', p, n, s, '', days, who, why])].map(r => (r[4] = shop(r[4]), r));
+    const orders = R.filter(r => r[0] === '订单').map(r => { r = r.slice(1); r[5] = shop(r[5]); return r; }).sort((a, b) => ts(b[7]) - ts(a[7])), shops = groupBy(R.filter(r => r[0] === '消息').map(r => [r[0], shop(r[1]), ...r.slice(2)]), 1);
     const PAL = ['#fde8e1', '#fff2d6', '#e3f4ea', '#e4eefc', '#efe6fb', '#fbe4ee'], ic = (k, z, w) => (G[k] ? ink : icon)(k, z, w), photo = (name, emo) => h('i.tb-pic', { style: { background: PAL[[...String(name)].reduce((a, c) => a + c.charCodeAt(0), 0) % PAL.length] } }, emo || '🛍️');
     const price = v => h('b.tb-price', h('small', '¥'), yuan(v)), bar = t => h('div.tb-bar', h('button', { 'aria-label': '返回', onclick: pop }, icon('back', 22, 2.4)), h('b', t), h('button', { 'aria-label': '更多', onclick: no }, icon('more', 22, 2.2)));
     const goods = ([name, spec, , n, , emo], extra) => h('div.tb-item', photo(name, emo), h('div', h('b.tb-name', name), spec ? h('span.tb-spec', spec) : null, extra, h('span.tb-qty', '×' + num(n))));
