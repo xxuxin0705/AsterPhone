@@ -22,7 +22,7 @@ export async function forumAs(c) {
   const of = k => rows.filter(([r]) => r[0] === k);
   const nt = word('forum.title.need') === 'no', post = ([, i], j, by, title, body, likes, dev, cmts, reposts) => { const [text, tr] = takeTr(body || ''); return { id: 'pk' + i, board: 'global', by, title: nt ? '' : takeTr(title || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: String(dev || '').trim().slice(0, 16), likes: parseInt(likes) || 3 + (text.length * 7) % 90, cmts: parseInt(cmts) || 0, reposts: parseInt(reposts) || 0, floors: [], at: Date.now() - (j + 1) * 9e6 }; };
   const taMe = b => b.k === 'c' && b.id === c.id ? { k: 'me', id: 'ta' } : b;
-  const net = (x, j) => post(x, j, taMe(E.nameBy(x[0][1] || '网友', 'global') || { k: 'n', name: E.noNpc(x[0][1]).trim() || '网友' }), x[0][2], x[0][3], x[0][4], ...x[0].length < 8 ? [x[0][5]] : [x[0][7], x[0][5], x[0][6]]);   // 以前生成的少两格：第 6 格是来自   // 网名对得上手机里的人就是那个人
+  const net = (x, j) => post(x, j, taMe(E.nameBy(x[0][1] = E.nameZh(x[0][1] || '网友'), 'global') || { k: 'n', name: E.noNpc(x[0][1]).trim() || '网友' }), x[0][2], x[0][3], x[0][4], ...x[0].length < 8 ? [x[0][5]] : [x[0][7], x[0][5], x[0][6]]);   // 以前生成的少两格：第 6 格是来自   // 网名对得上手机里的人就是那个人
   const tree = of('树洞').map((x, j) => post(x, j, { k: 'me', id: 'ta', anon: true, no: 0 }, '', x[0][1]));
   const [so, sz] = takeTr((of('搜索')[0] || [[]])[0][1] || ''), cut = t => t.split(/[、,，]/).map(x => x.trim()).filter(Boolean), A = cut(so), Z = cut(sz);
   const ta = { favs: of('收藏').map(net), liked: of('赞过').map((x, j) => ({ ...net(x, j), liked: true })), drafts: of('草稿').map((x, j) => post(x, j, { k: 'me', id: 'ta' }, x[0][1], x[0][2])),
@@ -48,7 +48,7 @@ export async function forumAs(c) {
   const over = { ...real.over }, decos = { ...real.decos, 'me:ta': real.decos['c:' + c.id], 'me:ta2': real.decos['n:' + alt] };
   real.accounts.forEach(a => { const k = 'n:' + mine[a.id]; over[k] = { avatar: a.avatar || (a.id === 'main' ? myAvatar() : ''), v: a.v || '', vip: a.vip || '', ip: a.ip }; decos[k] = real.decos['me:' + a.id]; });
   shadow.forum = real;
-  state.forum = { ...real, accounts: [{ ...real.people[c.id], ...(real.over || {})['c:' + c.id], id: 'ta', as: 'c:' + c.id, name: w.name, avatar: w.avatar || '', v: w.v, vip: w.vip, ip: w.ip }, ...alt ? [{ id: 'ta2', name: alt, avatar: '', ...(real.over || {})['n:' + alt] }] : []], cur: 'ta', over, decos, seen: {}, ta, follows, favs: [], npc: real.npc ||= {},   // 剧情里的人的号是同一个世界的，记在你那份里
+  state.forum = { ...real, accounts: [{ ...real.people[c.id], ...(real.over || {})['c:' + c.id], id: 'ta', as: 'c:' + c.id, name: w.name, avatar: w.avatar || '', v: w.v, vip: w.vip, ip: w.ip }, ...alt ? [{ id: 'ta2', name: alt, avatar: '', ...(real.over || {})['n:' + alt] }] : []], cur: 'ta', over, decos, seen: {}, ta, follows, favs: [], npc: real.npc ||= {}, nzh: real.nzh ||= {},   // 剧情里的人的号是同一个世界的，记在你那份里
     bots: [...real.bots || [], ...(fo?.bots || []).filter(b => !(real.bots || []).some(x => x.id === b.id))], groups: [...real.groups || [], ...(fo?.groups || []).filter(g => !(real.groups || []).some(x => x.id === g.id))] };   // TA 那边刷出来的营销号、小组只记在 TA 这份
   // 你论坛里的帖，TA 这边只看得到：手机里的人发的、你发的（仅自己可见的除外）、TA 评论过的、@ 了 TA 的；你刷出来的网友帖不算 TA 的推荐
   const liked = new Set(fo?.liked || []), at = [...ta.names, w.name].map(n => '@' + n), me = f => f.by.k === 'c' && f.by.id === c.id;

@@ -117,9 +117,16 @@ const club = (x, id, v) => x?.vip ?? (v ? ['vip', 'svip', 'vip'][[...String(id)]
 export const keyOf = by => by.k === 'me' ? 'me:' + by.id : by.k === 'n' ? 'n:' + by.name : (by.k === 'bot' ? 'b:' : 'c:') + by.id;
 /** 我在主页上给别人改过的资料（名字、头像、V、会员、简介、认证、小字、数字、IP 属地、头像框）；没改过是空的 */
 export const over = by => (F().over ||= {})[keyOf(by)] || {};
+// 不是中文的网名：AI 第一次写成「网名[翻译：中文意思]」，记下中文（右上角「译」切到中文时名字也换；@ 的还是原名）
+export function nameZh(s) {
+  const m = /^((?:\d+\s*楼\s*)?[^:：\[【]{1,40}?)\s*[\[【]\s*翻译\s*[:：]\s*([^\]】:：]{1,30})[\]】]/.exec(s || ''); if (!m) return s;
+  const n = strip(noNpc(m[1].replace(/^\d+\s*楼\s*/, ''))), z = m[2].trim(); if (n && z && z !== n) (F().nzh ||= {})[n] = z;
+  return m[1] + s.slice(m[0].length);
+}
 export function who(by) {
   const w = who0(by), o = !by.anon && by.k !== 'me' ? over(by) : {};
-  return { ...w, name: o.name || w.name, avatar: o.avatar || w.avatar, v: o.v ?? w.v, vip: o.vip ?? w.vip, ip: o.ip ?? w.ip };
+  const zc = by.k === 'c' && contact(by.id)?.nickCn?.forum, zh = by.anon || o.name ? '' : zc && zc !== w.name ? zc : F().nzh?.[w.name] || '';
+  return { ...w, zh, name: o.name || w.name, avatar: o.avatar || w.avatar, v: o.v ?? w.v, vip: o.vip ?? w.vip, ip: o.ip ?? w.ip };
 }
 function who0(by) {
   if (by.anon) return { name: by.no ? `匿名 ${by.no} 号` : '匿名', anon: true };
@@ -233,7 +240,7 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
       continue;
     }
     if ((m = /^号\s*[|｜](.+)$/.exec(l))) {
-      const [name, topic = '', bio = ''] = m[1].split(/[|｜]/).map(x => x.trim());
+      const [name, topic = '', bio = ''] = nameZh(m[1]).split(/[|｜]/).map(x => x.trim());
       if (name && f.bots.length < 12 && !f.bots.some(b => b.name === name)) f.bots.push({ id: uid('fb'), name: name.slice(0, 20), topic: topic.slice(0, 12), bio: bio.slice(0, 40), fans: 2000 + rnd(400000) });
       continue;
     }
@@ -245,7 +252,7 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
     }
     if ((m = /^热榜\s*[|｜]\s*(.+?)(?:\s*[|｜]\s*(.+))?$/.exec(l))) { if (hot.length < 10) hot.push({ topic: m[1].slice(0, 30), heat: num(m[2]) || 1e4 + rnd(9e5) }); continue; }
     if ((m = /^作者[:：]\s*(.+)$/.exec(l))) {
-      end(); const nm = noNpc(m[1]), by = myAcc(nm) || nameBy(m[1], board);
+      end(); m[1] = nameZh(m[1]); const nm = noNpc(m[1]), by = myAcc(nm) || nameBy(m[1], board);
       if (!by || yours().includes(strip(nm))) { cur = null; continue; }   // 查手机里：AI 替你的号发的帖不要
       cur = { id: uid('fp'), board: board === 'follow' || board === 'all' ? 'global' : board, by, title: '', text: '', tr: '', img: '', likes: 0, cmts: 0, reposts: 0, floors: null, ...time.stamp() };
       if (cur.by.anon) cur.by.no = 0;
@@ -321,7 +328,7 @@ function addLikers(p, o, names) {
 }
 /** 一行楼层「名字：话」「名字 回复 3：话」→ 一层；all = 这条帖已经有的楼（算回的是哪一楼）。不替我写，认不出来就 null */
 function floorOf(l, p, all, mine) {
-  l = l.replace(/([（(])\s*(?:IP\s*属地|IP|属地)\s*[:：]?\s*/i, '$1');   // AI 照抄成「（IP属地：广东）」：去掉这几个字，不然在冒号那里切错
+  l = nameZh(l).replace(/([（(])\s*(?:IP\s*属地|IP|属地)\s*[:：]?\s*/i, '$1');   // AI 照抄成「（IP属地：广东）」：去掉这几个字，不然在冒号那里切错
   const m = /^(?:\d+\s*楼\s*)?(.+?)(?:\s*回复\s*(楼主|博主|\d+)\s*楼?)?\s*[:：]\s*(.+)$/.exec(l), raw = m && m[1]; if (m) m[1] = noNpc(m[1]); if (!m || strip(m[1]).length > 24 || /^回复?\s*(?:楼主|博主|\d+\s*楼?)?$/.test(strip(m[1]))) return null;   // 「回楼主：…」没写是谁说的：不要
   const [text, t2] = takeTr(noNpc(m[3])), tr = t2 === text ? '' : t2, op = ['楼主', '博主'].includes(strip(m[1]));
   if ((op && (p.by.k === 'me' || isYours(p.by))) || mine.has(strip(m[1]))) return null;
@@ -347,7 +354,7 @@ export async function thread(p, stop, { focus = '', count } = {}) {
     const lk = /^赞\s*(\d*)\s*楼?\s*[:：]\s*(.+)$/.exec(l);
     if (lk) { likes.push(lk); continue; }
     const rp = !/^转发[:：]?\s*$/.test(l) && /^转发\s*[:：]?\s*(.+[:：].+)$/.exec(l);   // 「转发 名字：话」，AI 也会写成「转发：名字：话」
-    if (rp) { const r = floorOf(rp[1], p, [], mine); if (r) rps.push(r); continue; }
+    if (rp) { const r = floorOf(rp[1].trim(), p, [], mine); if (r) rps.push(r); continue; }
     const f = floorOf(l, p, list.concat(add), mine); if (f) add.push(f);
   }
   if (!add.length && !rps.length) { log('error', '论坛', 'AI 没有按格式写评论', raw); throw new Error('AI 没有按格式写评论'); }

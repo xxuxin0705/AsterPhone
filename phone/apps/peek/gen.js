@@ -132,7 +132,7 @@ export function hang(rows, which, posts, E, me, fix = b => b) {
   for (const r of rows) {
     if (r[0] !== '评论' && r[0] !== '转发') continue;
     const [w, i] = foRef(r[1]) || [], p = w === which && posts[i]; if (!p || !r[2]) continue;
-    const nm = E.noNpc(r[2]), b1 = E.nameBy(r[2], p.board); if (!b1 || me.has(clean(nm))) continue;
+    r[2] = E.nameZh(r[2]); const nm = E.noNpc(r[2]), b1 = E.nameBy(r[2], p.board); if (!b1 || me.has(clean(nm))) continue;
     const b0 = fix(b1), by = /^(博主|楼主)$/.test(clean(nm)) || E.keyOf(b0) === E.keyOf(p.by) ? { ...p.by, op: true } : b0, rp = r[0] === '转发', nw = r.length >= 6;   // 以前的评论行少「回复谁」那格
     const [text, tr] = takeTr(E.noNpc((rp ? r[3] : nw ? r[5] : r[4] || r[3]) || '')); if (!text) continue;
     const ip = rp || !(nw || r[4]) || by.anon ? '' : String(r[3] || '').replace(/^\s*(?:IP\s*属地|IP|属地)\s*[:：]?/i, '').trim().slice(0, 10), up = nw && clean(r[4]);
