@@ -328,7 +328,7 @@ export async function make(c, names, done) {
       if (P.alt !== hadAlt && [E.netName(c), ...FO().accounts.map(E.accName), ...E.knownNames()].includes(P.alt)) P.alt += '_' + String(Date.now()).slice(-4);   // 和别的号撞名：加个尾巴
       if (P.alt !== hadAlt) commit('forum');
       const ps = [...all.filter(Boolean), ...alts.map((r, j) => { const [text, tr] = takeTr(r[1]), [dd, mm] = dayMin(r[2], j + 1);
-        return { id: uid('fp'), board: 'global', by: { k: 'n', name: P.alt }, title: '', text, tr, img: '', pic: '', rp: '', dev: '', likes: parseInt(r[3]) || 0, cmts: 0, reposts: 0, floors: null, at: Math.min(Date.now(), new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() - dd, mm / 60 | 0, mm % 60).getTime()), ...(st && { st: { d: st.day - dd, m: mm } }) }; }), ...rp2];
+        return { id: uid('fp'), board: 'global', by: { k: 'n', name: P.alt }, title: '', text, tr, img: '', pic: '', rp: '', dev: '', likes: parseInt(r[3]) || 0, cmts: 0, reposts: 0, floors: null, at: Math.min(Date.now(), new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() - dd, mm / 60 | 0, mm % 60).getTime()), ...(st && { st: { d: st.day - dd, m: mm } }), ...(Math.random() < .35 ? {} : { hid: 1 }) }; }), ...rp2];   // hid：小号的帖不一定刷得到，三成多进推荐，其余只在那个号的主页、搜索里
       got.论坛 = got.论坛.filter(r => !['帖子', '回帖', '小号', '小号名'].includes(r[0]) && !(['评论', '转发'].includes(r[0]) && foRef(r[1])?.[0] === '帖')); wrote = ps.length + Object.keys(re).length;   // 推荐底下的评论、转发留着，打开 TA 的论坛时再挂
       try { if (ps.length) posted = await E.addPosts(ps); if (wrote > ps.length) await E.addFloors(re); }   // 放不进论坛也别耽误别的应用存下来
       catch (e) { log('error', '查手机', '没放进论坛：' + e.message, e); }

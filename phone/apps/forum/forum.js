@@ -350,7 +350,7 @@ const BLOCK = {
     const show = id => {
       row.querySelectorAll('button').forEach(b => b.classList.toggle('is-on', b.dataset.b === id));
       if (!made[id]) {
-        const m = p => !p.quiet && (id === 'all' ? p.board !== 'anon' : p.board === id);
+        const m = p => !p.quiet && !p.hid && (id === 'all' ? p.board !== 'anon' : p.board === id);
         made[id] = h('div'); body.append(made[id]);
         E.load().then(d => { made[id].append(liveList(m, d.posts.filter(m))); applyTexts(); });
       }
@@ -364,7 +364,7 @@ const BLOCK = {
 
 /* ---------- 主页面：底部标签（样子定几个、是什么） ---------- */
 let R = null;   // 开着的主页面
-const feedOf = f => p => f !== 'follow' && p.quiet ? false : f === 'all' ? p.board !== 'anon' : f === 'follow' ? !p.by.anon && p.by.k !== 'me' && (state.forum.follows || []).includes(keyOf(p.by)) : p.board === f;
+const feedOf = f => p => f !== 'follow' && (p.quiet || p.hid) ? false : f === 'all' ? p.board !== 'anon' : f === 'follow' ? !p.by.anon && p.by.k !== 'me' && (state.forum.follows || []).includes(keyOf(p.by)) : p.board === f;
 function homePane(feeds, isHome) {
   const made = {};
   let cur = feeds[0].feed;
@@ -894,7 +894,7 @@ function openBoard(id) {
   const list = h('div');
   pg.body.append(h('div.as-fo-boardhead', h('span.as-fo-board__icon', g.name.slice(0, 1)), h('div.as-fo-boardhead__main', h('b.as-fo-boardhead__name', g.name),
     h('span.as-fo-boardhead__count', g.members ? E.fmt(g.members) + ' ' : '', W('forum.members')), g.intro ? h('span.as-fo-boardhead__intro', g.intro) : null), join || null), list);
-  E.load().then(d => { list.append(liveList(p => p.board === id && !p.quiet, d.posts.filter(p => p.board === id && !p.quiet))); applyTexts(); });
+  E.load().then(d => { list.append(liveList(p => p.board === id && !p.quiet && !p.hid, d.posts.filter(p => p.board === id && !p.quiet && !p.hid))); applyTexts(); });
   nav.push(pg.el); applyTexts();
 }
 /* ---------- 热搜（热榜）整页 ---------- */
