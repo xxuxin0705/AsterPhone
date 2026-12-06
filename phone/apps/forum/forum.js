@@ -73,7 +73,7 @@ function landed(got) {
   applyTexts();
 }
 E.onLand(landed);
-const feedTo = (b, opts = {}) => go('feed:' + b, '正在刷新…', s => E.feed(b, { ...opts, open: new Set([...views].filter(([, v]) => v.el.isConnected).map(([id]) => id)) }, s)).then(got => {
+const feedTo = (b, opts = {}) => go('feed:' + b, '正在刷新…', s => E.feed(b, opts, s)).then(got => {
   if (got) { document.querySelectorAll('article.as-fo-post[data-id]').forEach(a => { if (!E.postOf(a.dataset.id) && !a.dataset.id.startsWith('pk')) a.remove(); }); landed(got); toast(`刷到 ${got.length} 条`); }   // 换掉的旧帖从页面上拿掉
   return got; });
 

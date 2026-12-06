@@ -230,12 +230,13 @@ const myAcc = n => { const a = F().accounts.find(x => accName(x) === strip(n)); 
 const atMe = board => (fixedNpc().length ? `【固定的号】这些人在论坛上的号是固定的，写到 TA 就用这个网名：${fixedNpc().join('、')}\n` : '') + (yours().length ? `【别人】${yours().join('、')} 是 ${myName()} 的号：不要替 TA 发帖、写评论，TA 是楼主的帖也别写「楼主」那层。\n` : '') + (board === 'anon' ? '' : `【${meN()} 在论坛的网名】${myNames().join('、')}（别人只认得网名）\n- ${A().mePost ? `${meN()} 也可以发帖，但只能用上面这几个网名，不另编号` : `${meN()} 本人不发帖，别替 TA 编号发帖`}。\n- 帖子、评论里可以 @ 人，写成「@网名」；剧情里和 ${meN()} 有关的人偶尔会 @ TA 的网名，一次最多一两处。\n`);
 
 /** 刷一批帖。opts.pick：额外要求（话题、只让谁发）；opts.only：只能由这些号发（'b:id' / 'c:id'） */
-export async function feed(board, { pick = '', only = null, count = A().count || 6, open = new Set() } = {}, stop) {
+export async function feed(board, { pick = '', only = null, count = A().count || 6 } = {}, stop) {
   const d0 = await load(); if (board === 'anon') board = 'global';   // 匿名区没了：以前存的样子里还留着那一栏的，当全球刷
   const st = story(), book = board === 'anon' ? null : await photoBook(onForum()), must = pick || only || board === 'follow' ? [] : cast(lent ? D.meId : '');
+  const old = d0.posts.filter(p => !p.quiet && (board === 'all' || board === 'follow' || p.board === board)).slice(0, 8).map(p => '- ' + (p.tr || p.text).replace(/\n/g, ' ').slice(0, 30));   // 旧帖都留着：最近几条给 AI 看，别写重复
   const raw = await generate({ conn: resolveConn('text', 'forum'), system: '', app: '论坛', stop,
     prompt: compose('forumFeed', { imgen: imgEnRule('forum'), board: boardText(board), platform: platform(), count, story: st, time: time.forPrompt(),
-      world: (await worldBlock(st, board === 'anon' ? [] : crowd(), '', '', false, 'forum')).world, posters: posters(board, only, book), pick: (pick ? `\n【这次】${pick}` : '') + (must.length ? `\n【这次一定要有】${must.join('、')} 各发一条（照各自的性格和最近的事；名字写成「网名〔真名〕」）` : ''), atme: atMe(board),
+      world: (await worldBlock(st, board === 'anon' ? [] : crowd(), '', '', false, 'forum')).world, posters: posters(board, only, book), pick: (pick ? `\n【这次】${pick}` : '') + (old.length ? `\n【论坛上已经有这些帖，别写差不多的】\n${old.join('\n')}` : '') + (must.length ? `\n【这次一定要有】${must.join('、')} 各发一条（照各自的性格和最近的事；名字写成「网名〔真名〕」）` : ''), atme: atMe(board),
       lang: langRule(board, '正文先写中文意思，下面另起一行写 [原文：原文]，两样都要有', '一条帖只用一种语言'), setup: setup(board) }) });
   if (D !== d0) throw new Error('刷的时候进出了查手机，这次没放进去');   // 等 AI 的时候换了一份论坛（借出去 / 换回来），别放错地方
   const f = F(), got = [], hot = [], mine = new Set([...myNames(), ...yours()]); let cur = null, inFloors = false, inRp = false;
@@ -291,13 +292,7 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
   if (mayForeign(board)) await fillZh(got.flatMap(x => [x, ...(x.floors || []), ...(x.rps || [])]));
   got.forEach(p => { if (!p.likes) p.likes = rnd(300); p.cmts = Math.max(p.cmts || rnd(60), (p.floors || []).length); if (p.floors && !p.floors.length) p.floors = null; });
   if (hot.length) f.hot = hot;
-  // 点刷新（不是搜词、不是只要某人的）：刷的那一栏以前刷出来的全部换掉。留着：我发的、我投的稿、关注的、手机里的人发的、
-  // 我赞过 / 评论过 / 转发过的、手机里的人评论 / 转发过的、@ 了我的、正开着的。查手机里刷：「我」就是 TA，按 TA 的关注、赞过算；你论坛里本来就有的帖不动（D.real）
-  const fol = new Set(f.follows || []), rp = new Set(D.posts.filter(p => !p.quiet || p.by.k === 'c').map(p => p.rp).filter(Boolean)), my = [...mine].map(n => '@' + n);
-  const hit = p => board === 'all' ? p.board !== 'anon' : p.board === board;
-  const alts = new Set(Object.values((shadow.forum || F()).people || {}).map(x => x.alt).filter(Boolean));   // 手机里的人的小号发的也留着
-  if (!pick && !only && board !== 'follow') D.posts = D.posts.filter(p => !hit(p) || p.quiet || D.real?.has(p.id) || p.by.k === 'me' || (p.by.k === 'n' && alts.has(p.by.name)) || p.by.k === 'c' || p.sub || fol.has(keyOf(p.by)) || p.liked || rp.has(p.id) || open.has(p.id)
-    || (p.floors || []).some(x => x.by.k === 'me' || x.by.k === 'c') || my.some(n => p.text.includes(n)));
+  // 点刷新：新帖加在最上面，旧帖不删（满了 prune 只删没碰过的路人帖）
   const fresh = got.slice(0, count + 2); D.posts.unshift(...fresh, ...fresh.flatMap(rpOut));
   prune();   // 里面顺手把原帖换掉了的转发清掉
   await save();
