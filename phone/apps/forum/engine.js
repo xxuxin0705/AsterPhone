@@ -125,7 +125,18 @@ const netV = n => { const s = [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0))
 const strip = n => String(n || '').replace(/[（(][^）)]*[）)]/g, '').trim();
 // 剧情里的人在论坛的号：AI 写成「网名〔真名〕」，记下这个号是谁（你或 TA 关注了，这个人以后就固定用这个号，见 atMe）
 export const noNpc = s => String(s || '').replace(/〔[^〕]{1,12}〕/g, '');   // 正文里混进来的〔真名〕不显示
-export const takeNpc = s => { const m = /〔([^〕]{1,12})〕/.exec(s || ''); if (!m) return s; s = s.replace(m[0], ''); const n = strip(s); if (n) ((F().npc ||= {})[n] ||= {}).who = m[1].trim(); return s; };
+// 名字带〔真名〕：真名是手机里的人 → 就是 TA 那个号（不另开号）；是你 → 不要（不替你写）；别的剧情里的人 → 记下这个网名是谁
+export function nameBy(raw, board) {
+  const m = /〔([^〕]{1,12})〕/.exec(raw || ''), s = m ? raw.replace(m[0], '') : raw, real = m && m[1].trim();
+  if (real) {
+    if ([myName(), ...(shadow.forum || state.forum).accounts.map(accName)].includes(real)) return null;
+    if (board === 'anon' || /^匿名/.test(strip(s))) return byName(s, board);   // 匿名就是匿名，不认出是谁
+    const c = onForum().find(x => [x.name, x.nick, x.remark, nameOf(x)].filter(Boolean).includes(real));
+    if (c) { const a = F().accounts.find(x => x.as === 'c:' + c.id); return a ? { k: 'me', id: a.id } : { k: 'c', id: c.id }; }   // 查手机里 TA 就是「我」
+    const n = strip(s); if (n && board !== 'anon') ((F().npc ||= {})[n] ||= {}).who = real;
+  }
+  return byName(s, board);
+}
 const fixedNpc = () => { const fol = new Set([...F().follows || [], ...shadow.forum?.follows || []]); return Object.entries(F().npc || {}).filter(([n, x]) => x.who && fol.has('n:' + n)).map(([n, x]) => `${x.who} → ${n}`); };
 export function byName(raw, board) {
   const n = strip(raw);
@@ -224,9 +235,9 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
     }
     if ((m = /^热榜\s*[|｜]\s*(.+?)(?:\s*[|｜]\s*(.+))?$/.exec(l))) { if (hot.length < 10) hot.push({ topic: m[1].slice(0, 30), heat: num(m[2]) || 1e4 + rnd(9e5) }); continue; }
     if ((m = /^作者[:：]\s*(.+)$/.exec(l))) {
-      end(); m[1] = takeNpc(m[1]);
-      if (yours().includes(strip(m[1]))) { cur = null; continue; }   // 查手机里：AI 替你的号发的帖不要
-      cur = { id: uid('fp'), board: board === 'follow' || board === 'all' ? 'global' : board, by: myAcc(m[1]) || byName(m[1], board), title: '', text: '', tr: '', img: '', likes: 0, cmts: 0, reposts: 0, floors: null, ...time.stamp() };
+      end(); const nm = noNpc(m[1]), by = myAcc(nm) || nameBy(m[1], board);
+      if (!by || yours().includes(strip(nm))) { cur = null; continue; }   // 查手机里：AI 替你的号发的帖不要
+      cur = { id: uid('fp'), board: board === 'follow' || board === 'all' ? 'global' : board, by, title: '', text: '', tr: '', img: '', likes: 0, cmts: 0, reposts: 0, floors: null, ...time.stamp() };
       if (cur.by.anon) cur.by.no = 0;
       continue;
     }
@@ -299,12 +310,13 @@ function addLikers(p, o, names) {
 /** 一行楼层「名字：话」「名字 回复 3：话」→ 一层；all = 这条帖已经有的楼（算回的是哪一楼）。不替我写，认不出来就 null */
 function floorOf(l, p, all, mine) {
   l = l.replace(/([（(])\s*(?:IP\s*属地|IP|属地)\s*[:：]?\s*/i, '$1');   // AI 照抄成「（IP属地：广东）」：去掉这几个字，不然在冒号那里切错
-  const m = /^(?:\d+\s*楼\s*)?(.+?)(?:\s*回复\s*(楼主|博主|\d+)\s*楼?)?\s*[:：]\s*(.+)$/.exec(l); if (m) m[1] = takeNpc(m[1]); if (!m || strip(m[1]).length > 24 || /^回复?\s*(?:楼主|博主|\d+\s*楼?)?$/.test(strip(m[1]))) return null;   // 「回楼主：…」没写是谁说的：不要
+  const m = /^(?:\d+\s*楼\s*)?(.+?)(?:\s*回复\s*(楼主|博主|\d+)\s*楼?)?\s*[:：]\s*(.+)$/.exec(l), raw = m && m[1]; if (m) m[1] = noNpc(m[1]); if (!m || strip(m[1]).length > 24 || /^回复?\s*(?:楼主|博主|\d+\s*楼?)?$/.test(strip(m[1]))) return null;   // 「回楼主：…」没写是谁说的：不要
   const [text, t2] = takeTr(noNpc(m[3])), tr = t2 === text ? '' : t2, op = ['楼主', '博主'].includes(strip(m[1]));
   if ((op && (p.by.k === 'me' || isYours(p.by))) || mine.has(strip(m[1]))) return null;
-  const by = op ? { ...p.by, op: true } : byName(m[1], p.board);
+  const b1 = op ? { ...p.by, op: true } : nameBy(raw, p.board); if (!b1 || (!op && b1.k === 'me')) return null;   // 「我」的话不替写
+  const by = !op && b1.k === p.by.k && b1.id === p.by.id && b1.k === 'c' ? { ...p.by, op: true } : b1;   // 博主写成了自己的名字也算博主
   const to = m[2] === '楼主' || m[2] === '博主' ? 'op' : m[2] ? (all[+m[2] - 1] || {}).id || 'op' : '';
-  const ip = !op && !by.anon && (/[（(]([^）)]{1,10})[）)]/.exec(m[1]) || [])[1];   // 名字后面括号里写的 IP 属地
+  const ip = !by.op && !by.anon && (/[（(]([^）)]{1,10})[）)]/.exec(m[1]) || [])[1];   // 名字后面括号里写的 IP 属地
   return { id: uid('ff'), by, to, text, tr, likes: rnd(40), ...time.stamp(), ...(ip && { ip }) };
 }
 // 我发的帖谁能看（发帖时选；仅自己可见的不出评论）

@@ -22,7 +22,7 @@ export async function forumAs(c) {
   const of = k => rows.filter(([r]) => r[0] === k);
   const nt = word('forum.title.need') === 'no', post = ([, i], j, by, title, body, likes, dev, cmts, reposts) => { const [text, tr] = takeTr(body || ''); return { id: 'pk' + i, board: by.anon ? 'anon' : 'global', by, title: nt ? '' : takeTr(title || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: String(dev || '').trim().slice(0, 16), likes: parseInt(likes) || 3 + (text.length * 7) % 90, cmts: parseInt(cmts) || 0, reposts: parseInt(reposts) || 0, floors: [], at: Date.now() - (j + 1) * 9e6 }; };
   const taMe = b => b.k === 'c' && b.id === c.id ? { k: 'me', id: 'ta' } : b;
-  const net = (x, j) => post(x, j, taMe(E.byName(E.takeNpc(x[0][1] || '网友'), 'global')), x[0][2], x[0][3], x[0][4], ...x[0].length < 8 ? [x[0][5]] : [x[0][7], x[0][5], x[0][6]]);   // 以前生成的少两格：第 6 格是来自   // 网名对得上手机里的人就是那个人
+  const net = (x, j) => post(x, j, taMe(E.nameBy(x[0][1] || '网友', 'global') || { k: 'n', name: E.noNpc(x[0][1]).trim() || '网友' }), x[0][2], x[0][3], x[0][4], ...x[0].length < 8 ? [x[0][5]] : [x[0][7], x[0][5], x[0][6]]);   // 以前生成的少两格：第 6 格是来自   // 网名对得上手机里的人就是那个人
   const tree = of('树洞').map((x, j) => post(x, j, { k: 'me', id: 'ta', anon: true, no: 0 }, '', x[0][1]));
   const [so, sz] = takeTr((of('搜索')[0] || [[]])[0][1] || ''), cut = t => t.split(/[、,，]/).map(x => x.trim()).filter(Boolean), A = cut(so), Z = cut(sz);
   const ta = { favs: of('收藏').map(net), liked: of('赞过').map((x, j) => ({ ...net(x, j), liked: true })), drafts: of('草稿').map((x, j) => post(x, j, { k: 'me', id: 'ta' }, x[0][1], x[0][2])),

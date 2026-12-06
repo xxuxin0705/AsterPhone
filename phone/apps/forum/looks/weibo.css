@@ -170,8 +170,9 @@
 [data-as-app="forum"] .as-fo-fan.is-dia { background: #f2e6ff; color: #9a5cf5; }
 [data-as-page="forum-post"] .as-fo-dock { position: absolute; left: 12px; right: 12px; bottom: max(10px, env(safe-area-inset-bottom, 0px)); padding: 4px 8px; border-radius: 28px; background: var(--fo-card); box-shadow: 0 4px 18px rgba(0,0,0,.12), 0 0 0 .5px var(--fo-line); }
 [data-as-page="forum-post"] .as-fo-dock__pill { flex: none; width: 40px; padding: 0; font-size: 0; background: none; }
-[data-as-page="forum-post"] .as-fo-dock__pill::before { content: '☺'; font-size: 22px; color: var(--fo-ink-2); }
-[data-as-page="forum-post"] .as-fo-dock .as-fo-act { flex: 1; height: 44px; font-size: 14px; color: var(--fo-ink); }
+[data-as-page="forum-post"] .as-fo-dock__pill::before { content: "☺"; font-size: 26px; color: var(--fo-ink); }
+[data-as-page="forum-post"] .as-fo-dock .as-fo-act { flex: 1; height: 44px; font-size: 16px; font-weight: 500; color: var(--fo-ink); opacity: 1; }
+[data-as-page="forum-post"] .as-fo-dock .as-fo-act svg { width: 23px; height: 23px; stroke-width: 2.1; }   /* 真微博底下这条的图标、数字是黑的、粗的，不发虚 */
 .as-page[data-as-page="forum-post"] .as-page__body { padding-bottom: 90px; }
 
 /* 个人主页（没装扮时，照真微博普通人的主页）：背景图在最上面（顶栏透明压在图上），下面白色圆角卡片压住图的下沿，头像一半在图上；
