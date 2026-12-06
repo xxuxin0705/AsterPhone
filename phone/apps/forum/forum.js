@@ -350,7 +350,7 @@ const BLOCK = {
     const show = id => {
       row.querySelectorAll('button').forEach(b => b.classList.toggle('is-on', b.dataset.b === id));
       if (!made[id]) {
-        const m = p => (id === 'all' ? p.board !== 'anon' : p.board === id);
+        const m = p => !p.quiet && (id === 'all' ? p.board !== 'anon' : p.board === id);
         made[id] = h('div'); body.append(made[id]);
         E.load().then(d => { made[id].append(liveList(m, d.posts.filter(m))); applyTexts(); });
       }
@@ -364,7 +364,7 @@ const BLOCK = {
 
 /* ---------- 主页面：底部标签（样子定几个、是什么） ---------- */
 let R = null;   // 开着的主页面
-const feedOf = f => p => f === 'all' ? p.board !== 'anon' : f === 'follow' ? !p.by.anon && p.by.k !== 'me' && (state.forum.follows || []).includes(keyOf(p.by)) : p.board === f;
+const feedOf = f => p => f !== 'follow' && p.quiet ? false : f === 'all' ? p.board !== 'anon' : f === 'follow' ? !p.by.anon && p.by.k !== 'me' && (state.forum.follows || []).includes(keyOf(p.by)) : p.board === f;
 function homePane(feeds, isHome) {
   const made = {};
   let cur = feeds[0].feed;
@@ -593,6 +593,7 @@ const rootOf = (p, f) => { let x = f; for (let n = 0; n < 50 && !top(x); n++) { 
 const fanOf = (p, by) => { const s = [...keyOf(by) + keyOf(p.by)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7); return s % 10 < 4 ? [['iron', '铁粉'], ['gold', '金粉'], ['dia', '钻粉']][(s >>> 4) % 3].concat((s >>> 7) % 9 + 1) : null; };
 // later：画好以后才加的（自己回的、「再来一些」）——那条评论的回复全部展开，新加的看得到
 function putFloor(box, p, f, i, later) {
+  box.querySelector(':scope > .as-fo-nocmt')?.remove();
   const el = floorEl(p, f, i), r = nest() && rootOf(p, f), subs = r && r !== f && box.querySelector(`.as-fo-floor[data-id="${r.id}"] .as-fo-floor__subs`);
   if (!subs) return box.append(el);
   subs.append(el);
@@ -601,15 +602,15 @@ function putFloor(box, p, f, i, later) {
 }
 function floorEl(p, f, i) {
   const w = f.by.op ? E.who(p.by) : E.who(f.by), up = f.to && f.to !== 'op' && p.floors.find(x => x.id === f.to);
-  const to = f.to === 'op' ? (nest() ? '' : word('forum.op')) : up && !(nest() && top(up)) ? (up.by.op ? word('forum.op') : E.floorWho(p, up)) : '', no = word('forum.floor'), fan = nest() && !f.by.op && !f.by.anon && fanOf(p, f.by);
+  const to = f.to === 'op' ? (nest() ? '' : word('forum.op')) : up && !(nest() && top(up)) ? (up.by.op ? word('forum.op') : E.floorWho(p, up)) : '', fn = nest() ? (p.floors || []).filter(top).indexOf(f) + 1 : i + 1, no = fn > 0 && word('forum.floor'), fan = nest() && !f.by.op && !f.by.anon && fanOf(p, f.by);
   return h('div.as-fo-floor' + (up ? '.is-sub' : '') + (f.by.op ? '.is-op' : '') + (f.by.k === 'me' ? '.is-me' : ''), { dataset: { id: f.id } },
-    h('span.as-fo-floor__ava', { onclick: e => { e.stopPropagation(); const u = f.by.op ? p.by : f.by; if (!u.anon) openUser(u); } }, ava(f.by.op ? p.by : f.by, nest() ? (top(f) ? 40 : 26) : 32, true)),
+    h('span.as-fo-floor__ava', { onclick: e => { e.stopPropagation(); const u = f.by.op ? p.by : f.by; if (!u.anon) openUser(u); } }, ava(f.by.op ? p.by : f.by, nest() ? (top(f) ? 40 : 26) : 32, true), w.v ? h('i.as-fo-post__badge.is-' + w.v) : null),
     h('div.as-fo-floor__main',
       h('div.as-fo-floor__who', h('span.as-fo-floor__name' + (w.vip ? '.is-vip' : ''), w.name), vipEl(w, true), w.v ? vMark() : null, fan ? h('span.as-fo-fan.is-' + fan[0], fan[1] + fan[2]) : null, f.by.op ? W('forum.op', 'span.as-fo-floor__op') : null, to ? h('span.as-fo-floor__to', '回复 ' + to) : null,
         nest() && f === (p.floors || []).find(top) ? h('span.as-fo-floor__first', '首评') : null),
       up ? h('div.as-fo-floor__quote', h('b', E.floorWho(p, up) + '：'), trEl(up, h('span'))) : null,
       ...tx(f, 'as-fo-floor__text'),
-      h('div.as-fo-floor__meta', no ? h('span.as-fo-floor__no', no.replace('{n}', i + 1)) : null, h('span.as-fo-floor__time', when(f.at)), nest() && (f.ip || w.ip) ? h('span.as-fo-floor__ip', f.ip || w.ip) : null, h('span.as-fo-floor__re', icon('chatdots', 17, 1.7)), likeBtn(f)),
+      h('div.as-fo-floor__meta', no ? h('span.as-fo-floor__no', no.replace('{n}', fn)) : null, h('span.as-fo-floor__time', when(f.at)), nest() && (f.ip || w.ip) ? h('span.as-fo-floor__ip', f.ip || w.ip) : null, h('span.as-fo-floor__re', icon('chatdots', 17, 1.7)), likeBtn(f)),
       nest() && top(f) ? h('div.as-fo-floor__subs') : null));
 }
 const runThread = (p, opts) => jobs['thread:' + p.id] ? null : go('thread:' + p.id, '正在出评论…', s => E.thread(p, s, opts)).then(add => {
@@ -631,6 +632,8 @@ function openPost(p) {
   pg.el.dataset.post = p.id;
   const floors = h('div.as-fo-floors');
   (p.floors || []).forEach((f, i) => putFloor(floors, p, f, i));
+  // 还没有评论：放个沙发，点了就写
+  if (!(p.floors || []).length) floors.append(h('div.as-fo-nocmt', h('span', '🛋️'), h('div', '还没有人评论，快来抢沙发'), h('button.as-btn.as-btn--primary', { onclick: () => replySheet(p, null, floors) }, '我来抢首评')));
   // 出评论只在点了才出（右上角那个键）：自己发的帖、投的稿也一样
   // 楼里我说过、还没人接的那几层：直接从楼层里找，不另外记
   const ask = () => {
@@ -891,7 +894,7 @@ function openBoard(id) {
   const list = h('div');
   pg.body.append(h('div.as-fo-boardhead', h('span.as-fo-board__icon', g.name.slice(0, 1)), h('div.as-fo-boardhead__main', h('b.as-fo-boardhead__name', g.name),
     h('span.as-fo-boardhead__count', g.members ? E.fmt(g.members) + ' ' : '', W('forum.members')), g.intro ? h('span.as-fo-boardhead__intro', g.intro) : null), join || null), list);
-  E.load().then(d => { list.append(liveList(p => p.board === id, d.posts.filter(p => p.board === id))); applyTexts(); });
+  E.load().then(d => { list.append(liveList(p => p.board === id && !p.quiet, d.posts.filter(p => p.board === id && !p.quiet))); applyTexts(); });
   nav.push(pg.el); applyTexts();
 }
 /* ---------- 热搜（热榜）整页 ---------- */
@@ -909,7 +912,7 @@ function openSearch(q0) {
   const q = input({ value: q0, placeholder: '搜索' }), res = h('div.as-fo-list');
   const find = async () => {
     const k = q.value.trim(), d = await E.load();
-    const hit = k ? d.posts.filter(p => [p.title, p.text, p.tr, E.who(p.by).name].some(x => x && x.includes(k))) : [];
+    const hit = k ? d.posts.filter(p => !p.quiet && [p.title, p.text, p.tr, E.who(p.by).name].some(x => x && x.includes(k))) : [];
     if (hist) hist.hidden = !!k;
     res.replaceChildren(...hit.map(p => card(p)), k ? jobBtn('feed:global', () => [`全网搜「${k}」`], () => feedTo('global', { pick: `都围绕这个话题：${k}` }).then(got => { if (got) find(); }), 'button.as-btn.as-btn--secondary.as-fo-morebtn') : null);
     applyTexts();

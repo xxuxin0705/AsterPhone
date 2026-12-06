@@ -55,13 +55,15 @@ export async function forumAs(c) {
   const rps = new Set((fo?.posts || []).map(p => p.rp).filter(Boolean));   // TA 转发过的原帖
   const rel = p => p.by.k === 'c' || (p.by.k === 'me' && p.vis !== 'self') || (p.floors || []).some(me) || at.some(n => p.text.includes(n)) || rps.has(p.id) || (!!alt && p.by.k === 'n' && p.by.name === alt);
   const fx = p => ({ ...fix(p), floors: (p.floors || []).map(fix), liked: liked.has(p.id), likes: (p.likes || 0) + (liked.has(p.id) ? 1 : 0) });
-  const keep = p => p.liked || (p.by.k === 'me' && !p.by.anon) || (p.floors || []).some(f => f.by.k === 'me' && !f.g);   // 重新生成过：TA 自己发的、赞过的、评论过的留着（树洞是生成的，换新）
+  const keep = p => !(p.rp && /^pk\d/.test(p.rp)) && (p.liked || (p.by.k === 'me' && !p.by.anon) || (p.floors || []).some(f => f.by.k === 'me' && !f.g));   // 重新生成过：TA 自己发的、赞过的、评论过的留着（树洞是生成的，换新）
   // 推荐的帖：生成时写在它底下的评论、转发挂上去（你的号不能被替写）
   // 「推2」是生成时第 2 条推荐（删掉、空着的那几条占着位置，编号不错开）
   const recs = same ? [] : of('推荐').map(net), byId = new Map(recs.map(p => [p.id, p])), order = (L.rows || []).map((r, i) => r[0] === '推荐' ? byId.get('pk' + i) || null : undefined).filter(x => x !== undefined);
   if (!same) (await import('./gen.js')).hang(rows.map(x => x[0]), '推', order, E, new Set([myName(), ...Object.values(mine)]), taMe);
-  const mineP = same ? fo.posts : [...tree, ...recs, ...(fo?.posts || []).filter(keep).map(p => /^pk\d/.test(p.id) ? { ...p, id: 'kp' + p.id.slice(2) + '-' + fo.at } : p)];   // 旧的推荐帖换个 id，别和新生成的撞
-  const shared = D.posts.filter(rel), realIds = new Set(shared.map(p => p.id)), had = new Map(shared.map(p => [p.id, new Set((p.floors || []).map(f => f.id))]));
+  const rp2 = recs.flatMap(p => { const r = (p.rps || []).map(f => E.rpPost(p, f)); delete p.rps; return r; });
+  const mineP = same ? fo.posts : [...tree, ...recs, ...rp2, ...(fo?.posts || []).filter(keep).map(p => /^pk\d/.test(p.id) ? { ...p, id: 'kp' + p.id.slice(2) + '-' + fo.at } : p)];   // 旧的推荐帖换个 id，别和新生成的撞
+  // 转发这些帖的也带上
+  const s0 = D.posts.filter(rel), sid = new Set(s0.map(p => p.id)), shared = D.posts.filter(p => sid.has(p.id) || (p.quiet && sid.has(p.rp))), realIds = new Set(shared.map(p => p.id)), had = new Map(shared.map(p => [p.id, new Set((p.floors || []).map(f => f.id))]));
   // 在这里编辑了 TA 的主页：改了的写回你论坛里 TA 那个号（名字、简介、头像、认证、装扮…），两边是同一份
   const J = JSON.stringify, taAcc = state.forum.accounts, was = taAcc.map(a => ({ ...a })), deco0 = [J(decos['me:ta']), J(decos['me:ta2'])];
   const syncMe = () => { const F = shadow.forum ? state.forum : null; if (!F) return;

@@ -42,6 +42,9 @@ export const postOf = id => D && D.posts.find(p => p.id === id);
 // 论坛上真有的号的网名（@ 翻译时对照用）：我的号、手机里的人、营销号、见过的网友
 export const knownNames = () => D ? [...new Set([...F().accounts.map(accName), ...onForum().map(x => who({ k: 'c', id: x.id }).name), ...(F().bots || []).map(b => b.name), ...Object.keys(F().npc || {}),
   ...D.posts.flatMap(p => [p.by, ...(p.floors || []).map(f => f.by)]).filter(b => b.k === 'n' && !b.anon && b.name).map(b => b.name)])].filter(Boolean) : [];
+/** 别人转发了这条：就是那个人主页上的一条帖（quiet：不进推荐，只在 TA 主页、关注、这条帖的「转发」里看得到） */
+export const rpPost = (p, f) => { const { op, ...by } = f.by.op ? p.by : f.by; return { id: uid('fp'), board: p.board === 'anon' ? 'global' : p.board, by, title: '', text: f.text, tr: f.tr || '', img: '', pic: '', rp: p.id, dev: '', likes: f.likes || 0, cmts: 0, reposts: 0, floors: null, at: f.at, ...(f.st && { st: f.st }), quiet: 1 }; };
+const rpOut = p => { const r = (p.rps || []).map(f => rpPost(p, f)); delete p.rps; p.reposts = Math.max(p.reposts || 0, r.length); return r; };
 export const repostsOf = id => D ? D.posts.filter(p => p.rp === id) : [];
 // 查手机借着的时候：删的、TA 新发的都改到真的那份里（读不到就别写，免得把你的论坛盖成空的）
 // 一次只改一处（生成完放帖和你删帖同时来，先后读写会互相盖掉）
@@ -56,16 +59,17 @@ async function real(fn) {
 }
 /** 删帖：在 TA 手机里删的，你的论坛里也删掉（同一条）；只在 TA 手机里有的（树洞、推荐、收藏这些）记下以后不再显示 */
 export async function removePost(id) {
-  D.posts = D.posts.filter(p => p.id !== id);
+  D.posts = D.posts.filter(p => p.id !== id); orphan(D);
   if (!lent) return save();
-  await D.drop?.(id).catch(e => log('warn', '论坛', '没记下删掉的那条：' + e.message)); await toReal(d => { d.posts = d.posts.filter(p => p.id !== id); }); await save();
+  await D.drop?.(id).catch(e => log('warn', '论坛', '没记下删掉的那条：' + e.message)); await toReal(d => { d.posts = d.posts.filter(p => p.id !== id); orphan(d); }); await save();
 }
 /** 查手机里 TA 新发的帖：放进你的论坛（一样的正文不再放）；返回放了几条 */
 export async function addPosts(ps) {
-  let add = []; await toReal(d => { const had = new Set(d.posts.map(p => p.text)); add = ps.filter(p => !had.has(p.text)); d.posts.unshift(...add); });
+  let add = []; await toReal(d => { const had = new Set(d.posts.map(p => p.text)); add = ps.filter(p => !p.quiet && !had.has(p.text));
+    const ids = new Set(add.map(p => p.id)); add.push(...ps.filter(p => p.quiet && ids.has(p.rp))); d.posts.unshift(...add); });   // 转发的跟着原帖：原帖放进去了才放
   if (lent && D.fix) { add = add.map(D.fix); D.posts.unshift(...add); add.forEach(p => D.real.add(p.id)); }   // 正借着看 TA 的论坛：换成 TA 的身份，马上插进开着的列表
   if (add.length) land?.(add);
-  return add.length;
+  return add.filter(p => !p.quiet).length;
 }
 /** 查手机里 TA 回了你的帖：{ 帖子 id: [楼层] } 接到你论坛那条帖底下 */
 export async function addFloors(by) {
@@ -79,7 +83,10 @@ export const onLand = f => { land = f; };
 function prune() {
   const keep = new Set(F().favs || []);
   while (D.posts.length > 300) { const i = D.posts.findLastIndex(p => !keep.has(p.id)); if (i < 0) break; D.posts.splice(i, 1); }
+  orphan(D);
 }
+// 原帖没了（删了、挤掉了），别人转发它的那几条也不留；我自己转发的留着（显示原帖已删除）
+const orphan = d => { const ids = new Set(d.posts.map(p => p.id)); d.posts = d.posts.filter(p => !p.quiet || ids.has(p.rp)); };
 
 const platform = () => `这是一个像「${word('forum.platform')}」的平台，照那里的人说话的方式写，像真网友那样时不时带表情（直接写 emoji）。` + ({ yes: '每条帖子都要有标题。', no: '不用写标题。' }[word('forum.title.need')] || '');
 
@@ -268,12 +275,13 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
   if (hot.length) f.hot = hot;
   // 点刷新（不是搜词、不是只要某人的）：刷的那一栏以前刷出来的全部换掉。留着：我发的、我投的稿、关注的、手机里的人发的、
   // 我收藏 / 赞过 / 评论过 / 转发过的、@ 了我的、正开着的。查手机里刷：「我」就是 TA，按 TA 的关注、赞过算；你论坛里本来就有的帖不动（D.real）
-  const fol = new Set(f.follows || []), fav = new Set(f.favs || []), rp = new Set(D.posts.map(p => p.rp).filter(Boolean)), my = [...mine].map(n => '@' + n);
+  const fol = new Set(f.follows || []), fav = new Set(f.favs || []), rp = new Set(D.posts.filter(p => !p.quiet).map(p => p.rp).filter(Boolean)), my = [...mine].map(n => '@' + n);
   const hit = p => board === 'all' ? p.board !== 'anon' : p.board === board;
   const alts = new Set(Object.values((shadow.forum || F()).people || {}).map(x => x.alt).filter(Boolean));   // 手机里的人的小号发的也留着
-  if (!pick && !only && board !== 'follow') D.posts = D.posts.filter(p => !hit(p) || D.real?.has(p.id) || p.by.k === 'me' || (p.by.k === 'n' && alts.has(p.by.name)) || p.by.k === 'c' || p.sub || fol.has(keyOf(p.by)) || fav.has(p.id) || p.liked || rp.has(p.id) || open.has(p.id)
+  if (!pick && !only && board !== 'follow') D.posts = D.posts.filter(p => !hit(p) || p.quiet || D.real?.has(p.id) || p.by.k === 'me' || (p.by.k === 'n' && alts.has(p.by.name)) || p.by.k === 'c' || p.sub || fol.has(keyOf(p.by)) || fav.has(p.id) || p.liked || rp.has(p.id) || open.has(p.id)
     || (p.floors || []).some(x => x.by.k === 'me') || my.some(n => p.text.includes(n)));
-  D.posts.unshift(...got.slice(0, count + 2)); prune();
+  const fresh = got.slice(0, count + 2); D.posts.unshift(...fresh, ...fresh.flatMap(rpOut));
+  prune();   // 里面顺手把原帖换掉了的转发清掉
   await save();
   return got.slice(0, count + 2);
 }
@@ -343,7 +351,7 @@ export async function thread(p, stop, { focus = '', count } = {}) {
   if (!add.length && !rps.length) { log('error', '论坛', 'AI 没有按格式写评论', raw); throw new Error('AI 没有按格式写评论'); }
   if (mayForeign(p.board)) await fillZh([...add, ...rps]);
   p.floors = list.concat(add); p.cmts = Math.max(p.cmts, p.floors.length);
-  if (rps.length) { p.rps = [...p.rps || [], ...rps]; p.reposts = Math.max(p.reposts || 0, p.rps.length); }
+  if (rps.length) { D.posts.unshift(...rps.map(f => rpPost(p, f))); p.reposts = Math.max(p.reposts || 0, repostsOf(p.id).length + (p.rps || []).length); }
   for (const [, no, names] of likes) { const o = no ? p.floors[no - 1] : p; if (o && isMine(p, o)) addLikers(p, o, names); }
   if (p.by.k === 'me') p.likes += rnd(add.length * 5);   // 我的帖子有人来看，也有人点赞（消息 → 赞）
   await save();

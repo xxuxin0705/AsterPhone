@@ -125,7 +125,11 @@ button.as-fo-post__img.is-busy { justify-content: center; color: var(--fo-accent
 .as-fo-floors { background: var(--fo-card); }
 .as-fo-floors.is-op-only .as-fo-floor:not(.is-op):not(:has(.is-op)) { display: none; }
 .as-fo-floor { display: grid; grid-template-columns: 32px 1fr; gap: 10px; padding: 12px 16px; box-shadow: inset 0 -.5px 0 var(--fo-line); cursor: pointer; }
-.as-fo-floor__ava { cursor: pointer; }
+.as-fo-floor__ava { cursor: pointer; position: relative; justify-self: start; align-self: start; line-height: 0; }
+.as-fo-floor__ava .as-fo-post__badge { width: 11px; height: 11px; right: -3px; }
+.as-fo-nocmt { display: grid; justify-items: center; gap: 10px; padding: 44px 0 30px; color: var(--fo-ink-2); font: 400 14px/1.4 var(--font-ui); }
+.as-fo-nocmt > span { font-size: 44px; line-height: 1; opacity: .75; }
+.as-fo-nocmt .as-btn { min-width: 132px; border: 0; border-radius: 20px; background: var(--fo-tint); color: #fff; box-shadow: none; }
 .as-fo-floor__who { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font: 500 13.5px/1.3 var(--font-ui); color: var(--fo-name, var(--fo-ink)); }
 .as-fo-floor__op { padding: 1px 5px; border-radius: 4px; background: var(--fo-accent); color: #fff; font-size: 10.5px; }
 .as-fo-floor__to { color: var(--fo-ink-2); font-weight: 400; }
