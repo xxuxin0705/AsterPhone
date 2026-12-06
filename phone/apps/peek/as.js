@@ -72,7 +72,7 @@ export async function forumAs(c) {
         if (k === 'name') { if (!i) (real.people[c.id] ||= {}).name = a[k]; } else ((real.over ||= {})[key] ||= {})[k] = a[k]; }   // 小号改名不跟（帖子上的名字对不上）
       const d = F.decos['me:' + a.id]; if (J(d) !== deco0[i]) { deco0[i] = J(d); real.decos[key] = d; } }); };
   let pq = Promise.resolve();
-  const lent = { posts: [...mineP, ...shared.map(fx)], dms, fix: fx, real: realIds, meName: c.name || nameOf(c), yours: Object.values(mine),
+  const lent = { posts: [...mineP, ...shared.map(fx)], dms, fix: fx, real: realIds, meName: c.name || nameOf(c), meId: c.id, yours: Object.values(mine),
     // 存 TA 这份：先把要存的都拿好（退出时 state.forum 马上换回去），再写
     persist: () => {
       syncMe();

@@ -197,9 +197,11 @@ function posters(board, only, book) {
   if (board === 'anon') return '（匿名区：不写名字）';
   const fol = new Set(F().follows || []);
   const bots = F().bots.filter(b => !only || only.includes('b:' + b.id) || (board === 'follow' && fol.has('b:' + b.id)));
-  const cs = onForum().filter(c => !only || only.includes('c:' + c.id) || (board === 'follow' && fol.has('c:' + c.id)));
+  // 查手机里「我」就是 TA：不把 TA 列成可以发帖的号（列了 AI 就替 TA 发，发了又得丢掉，白占名额）
+  const cs = onForum().filter(c => !(lent && c.id === D.meId) && (!only || only.includes('c:' + c.id) || (board === 'follow' && fol.has('c:' + c.id))));
   return [...bots.map(b => `- ${b.name}｜营销号（有认证），主题：${b.topic}`),
-    ...cs.map(c => `- ${netName(c)}｜真名：${c.name || nameOf(c)}${isV(c) ? '｜有认证' : ''}${personaOf(c) ? '｜' + personaOf(c).slice(0, 200).replace(/\n/g, ' ') : ''}${book && book.line(c.id) ? `\n  TA 的照片：${book.line(c.id)}` : ''}`)].join('\n') || '（没有）';
+    ...cs.map(c => `- ${netName(c)}｜真名：${c.name || nameOf(c)}${isV(c) ? '｜有认证' : ''}${personaOf(c) ? '｜' + personaOf(c).slice(0, 200).replace(/\n/g, ' ') : ''}${book && book.line(c.id) ? `\n  TA 的照片：${book.line(c.id)}` : ''}`),
+    ...only ? [] : ['- 没列在上面、但设定和最近的事里有的人（同学、同事、前后辈、家人、对头…）也都有自己的号，照样发帖、评论：名字写成「网名〔真名〕」']].join('\n') || '（没有）';
 }
 const num = s => { const m = /([\d.]+)\s*([万wWkK])?/.exec(s || ''); if (!m) return 0; const v = parseFloat(m[1]) * ({ 万: 1e4, w: 1e4, W: 1e4, k: 1e3, K: 1e3 }[m[2]] || 1); return Math.round(v); };
 const rnd = n => Math.floor(Math.random() * n);
