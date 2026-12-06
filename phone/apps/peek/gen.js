@@ -40,7 +40,8 @@ export const FORMS = {
 ＃草稿｜对谁｜※打了没发出去的话（有才写，最多两行）
 （写 3～5 个对话，每个 6～12 句，同一个对话的挨着写、按先后；{{char}} 自己说的那句「这句谁说的」写「自己」；不要写和 {{user}} 的聊天，那个手机里已经有了；可以有 {{user}} 不在的群）`,
   论坛: `＃帖子｜※标题（不用标题的平台空着）｜※正文｜发在哪（本地 / 全球）｜几天前几点发的（写「天数 时:分」，天数今天是 0）｜几个赞（只写数字）｜几条评论（只写数字）｜几次转发（只写数字）｜来自（发帖用的手机型号或客户端）
-＃评论｜第几条帖子（上面「帖子」的第几条）｜评论人的网名｜IP 属地（省份或城市）｜※评论
+＃评论｜哪条（「帖子」第几条写「帖1」，「推荐」第几条写「推1」）｜评论人的网名｜IP 属地（省份或城市）｜回复谁（回楼里某个人写 TA 的网名，直接评论就空着）｜※评论
+＃转发｜哪条（同上）｜转发人的网名｜※转发时说的话
 ＃树洞｜※{{char}} 在论坛树洞里匿名发的心事（一两句到一小段，不点名）
 ＃草稿｜※标题｜※写了没发出去的正文
 ＃推荐｜发帖人的网名｜※标题｜※正文｜几个赞｜几条评论｜几次转发｜来自（手机型号或客户端）
@@ -50,7 +51,7 @@ export const FORMS = {
 ＃搜索｜※最近搜过的词（5～8 个，用顿号隔开，最近搜的在前面）
 ＃私信｜对方的网名｜这句谁说的（自己 / 对方）｜※内容
 ＃回帖｜{{user}} 的帖子编号（下面列的那几条）｜※{{char}} 在那条帖子底下回的话
-（帖子是 {{char}} 用自己的论坛网名公开发的，1～3 条，每条帖子写完紧跟着写它底下的 2～5 条评论（网友、熟人都行，不替 {{user}} 写）；树洞 2～4 条；草稿 0～2 条，有才写；推荐是论坛照 {{char}} 平时爱看的推给 TA 的别人的帖子，3～5 条；收藏、赞过各 2～4 条，是别人的帖子；私信写 1～3 个网友，每人 3～8 句，同一个人的挨着写、按先后，不要写和 {{user}} 的；帖子、评论、私信像真网友那样时不时带表情，直接写 emoji）`,
+（帖子是 {{char}} 用自己的论坛网名公开发的，1～3 条，每条帖子写完紧跟着写它底下的 2～5 条评论和 0～2 条转发（网友、熟人都行，不替 {{user}} 写；评论要有来有回，有人回别人、博主也出来回）；推荐的每条也一样紧跟着写评论和转发；树洞 2～4 条；草稿 0～2 条，有才写；推荐是论坛照 {{char}} 平时爱看的推给 TA 的别人的帖子，3～5 条；收藏、赞过各 2～4 条，是别人的帖子；私信写 1～3 个网友，每人 3～8 句，同一个人的挨着写、按先后，不要写和 {{user}} 的；帖子、评论、私信像真网友那样时不时带表情，直接写 emoji）`,
   音乐: '＃资料｜粉丝数（只写数字）｜等级（1～10）｜一共听了多少小时（只写数字）\n＃最近｜歌名 - 歌手（最近在听的歌，一行一首，5～10 行，只从下面 {{char}} 的歌单里挑，照最近的剧情和心情挑，最近听的写在前面）\n＃搜索｜最近搜过的词（5～8 个，用顿号隔开，最近搜的在前面：歌名、歌手、记不全的一句歌词、跟最近的事有关的词）\n＃关注｜关注的歌手（用顿号隔开）\n（资料、搜索、关注各写一行）',
   屏幕使用时间: '应用名｜今天用了多少分钟（只写数字）\n（写 6～8 个，从多到少）',
   相册: `＃图库｜这张照片拍的是什么（一句话写清画面；拍到人就写名字，TA 自己也写名字或「自拍」，别用「少年」「他」代替；横着拍的在最后加「〔横〕」）｜几天前几点拍的（写「天数 时:分」，天数今天是 0）｜地点｜从哪来（相机拍的写「相机」，截屏写「截屏」，别的 App 里存下来的写那个 App 的名字）
@@ -122,6 +123,23 @@ const had = L => { L = L.filter(r => r[0] !== '心声').slice(0, 40); if (!L.len
 // 音乐「最近播放」只能从 TA 歌单里已有的歌里挑（真能放的歌，不另去搜）：把歌单写给 AI
 const songList = async c => { const L = (await import('../../core/music.js')).charSongs(c);
   return L.length ? `\n${c.name || nameOf(c)} 的歌单里有这些歌：\n${[...new Set(L.map(s => `${s.name} - ${s.artist}`))].slice(0, 80).join('\n')}` : '\n（还没有歌单：「＃最近」那几行不写）'; };
+// 论坛的「评论」「转发」行挂到帖子底下：ref 写「帖1」「推2」（只写数字算帖子）；me 是不能替写的名字；评论人就是发帖的那个人就算博主
+export const foRef = v => { v = String(v || '').replace(/[０-９]/g, d => d.charCodeAt(0) - 0xff10); const m = /\d+/.exec(v); return m ? [/推/.test(v) ? '推' : '帖', +m[0] - 1] : null; };
+export function hang(rows, which, posts, E, me, fix = b => b) {
+  const clean = n => String(n || '').replace(/[（(].*?[）)]/g, '').trim();
+  for (const r of rows) {
+    if (r[0] !== '评论' && r[0] !== '转发') continue;
+    const [w, i] = foRef(r[1]) || [], p = w === which && posts[i]; if (!p || !r[2]) continue;
+    const nm = E.takeNpc(r[2]); if (me.has(clean(nm))) continue;
+    const b0 = fix(E.byName(nm, p.board)), by = E.keyOf(b0) === E.keyOf(p.by) ? { ...p.by, op: true } : b0, rp = r[0] === '转发', nw = r.length >= 6;   // 以前的评论行少「回复谁」那格
+    const [text, tr] = takeTr(E.noNpc((rp ? r[3] : nw ? r[5] : r[4] || r[3]) || '')); if (!text) continue;
+    const ip = rp || !(nw || r[4]) || by.anon ? '' : String(r[3] || '').replace(/^\s*(?:IP\s*属地|IP|属地)\s*[:：]?/i, '').trim().slice(0, 10), up = nw && clean(r[4]);
+    const to = !up ? '' : /^(博主|楼主)$/.test(up) || up === E.who(p.by).name ? 'op' : ((p.floors || []).filter(f => E.who(f.by.op ? p.by : f.by).name === up).pop() || {}).id || '';
+    const L = rp ? (p.rps ||= []) : (p.floors ||= []);
+    L.push({ id: uid('ff'), by, to: rp ? '' : to, text, tr, likes: Math.floor(Math.random() * 40), at: Math.min(Date.now(), p.at + 6e4 * (5 + L.length * 7)), g: 1, ...(ip && { ip }) });   // g：生成时写的（不算 TA 在这里自己评论的）
+    if (rp) p.reposts = Math.max(p.reposts || 0, L.length); else p.cmts = Math.max(p.cmts || 0, L.length);
+  }
+}
 // 你的论坛里：TA 以前发过的（给 AI 看，别再发一样的）、你发的 TA 看得到的（仅自己可见的不算，TA 回过的不再列；让 TA 回）
 const foList = async c => {
   const P = ((await kvGet('forum:' + win.key).catch(() => null)) || { posts: [] }).posts, who = c.name || nameOf(c), me = myName();
@@ -291,13 +309,12 @@ export async function make(c, names, done) {
         return { id: uid('fp'), board: /本地|同城/.test(r[3]) ? 'local' : 'global', by: { k: 'c', id: c.id }, title: nt ? '' : takeTr(r[1] || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', reposts: parseInt(r[7]) || 0, dev: String(r[8] || '').trim().slice(0, 16), likes: parseInt(r[5]) || 0, cmts: parseInt(r[6]) || 0, floors: null,
           at: Math.min(Date.now(), new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() - dd, mm / 60 | 0, mm % 60).getTime()), ...(st && { st: { d: st.day - dd, m: mm } }) }; })());
       // 帖子底下的评论（TA 自己回的算楼主，不替你写）；TA 回你的帖接到你那条帖底下
-      const me = new Set([myName(), ...(shadow.forum || state.forum).accounts.map(E.accName)]), no = v => +(/\d+/.exec(v || '') || [])[0], fl = (by, r, at, ip) => { const [text, tr] = takeTr(r || ''); return text && { id: uid('ff'), by, to: '', text, tr, likes: Math.floor(Math.random() * 40), at, ...(ip && { ip }) }; };
-      for (const r of got.论坛.filter(r => r[0] === '评论')) { const p = all[no(r[1]) - 1], by = p && r[2] && !me.has(r[2].replace(/[（(].*?[）)]/g, '').trim()) && E.byName(r[2], p.board), f = by && fl(by.k === 'c' && by.id === c.id ? { ...p.by, op: true } : by, r[4] || r[3], Math.min(Date.now(), p.at + 6e4 * (5 + (p.floors || []).length * 7)), r[4] ? String(r[3] || '').replace(/^\s*(?:IP\s*属地|IP|属地)\s*[:：]?/i, '').trim().slice(0, 10) : '');   // 漏了 IP 那格：第四格就是评论
-        if (f) { (p.floors ||= []).push(f); p.cmts = Math.max(p.cmts, p.floors.length); } }
+      const me = new Set([myName(), ...(shadow.forum || state.forum).accounts.map(E.accName)]), no = v => +(/\d+/.exec(v || '') || [])[0], fl = (by, r, at) => { const [text, tr] = takeTr(r || ''); return text && { id: uid('ff'), by, to: '', text, tr, likes: Math.floor(Math.random() * 40), at }; };
+      hang(got.论坛, '帖', all, E, me);
       const re = {};
       for (const r of got.论坛.filter(r => r[0] === '回帖')) { const id = foIds[no(r[1]) - 1], f = id && fl({ k: 'c', id: c.id }, r[2], Date.now()); if (f) (re[id] ||= []).push(f); }
       const ps = all.filter(Boolean);
-      got.论坛 = got.论坛.filter(r => !['帖子', '评论', '回帖'].includes(r[0])); wrote = ps.length + Object.keys(re).length;
+      got.论坛 = got.论坛.filter(r => !['帖子', '回帖'].includes(r[0]) && !(['评论', '转发'].includes(r[0]) && foRef(r[1])?.[0] === '帖')); wrote = ps.length + Object.keys(re).length;   // 推荐底下的评论、转发留着，打开 TA 的论坛时再挂
       try { if (ps.length) posted = await E.addPosts(ps); if (wrote > ps.length) await E.addFloors(re); }   // 放不进论坛也别耽误别的应用存下来
       catch (e) { log('error', '查手机', '没放进论坛：' + e.message, e); }
     }

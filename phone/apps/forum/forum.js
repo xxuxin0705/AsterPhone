@@ -104,7 +104,14 @@ async function atPick(t) {
 const atNote = text => { const ns = [...new Set([...text.matchAll(AT)].map(m => m[1]))]; return ns.length ? `里面 @ 了 ${ns.join('、')}，被 @ 的人看到了会来回（用 TA 的网名）。` : ''; };
 /** 外语只显示一种：右上角「译」一下，整个论坛的原文 / 中文一起换（只换字，不重画） */
 const isZh = () => phone().dataset.forumZh === '1';
-function trEl(o, el, f = x => [x]) { const show = () => el.replaceChildren(...f(isZh() && o.tr ? o.tr : o.text)); if (o.tr) { el.classList.add('as-fo-tx'); el._flip = show; } show(); return el; }
+// @ 的网名不跟着翻译变：一边 @ 的是论坛上真有的号、另一边 @ 的不是（被翻译过），就换成真有的那个
+let known = null, knownAt = 0;
+const knownNames = () => { if (!known || Date.now() - knownAt > 3000) { known = E.knownNames().sort((a, b) => b.length - a.length); knownAt = Date.now(); } return known; };
+const fixAt = (s, other) => {
+  const K = knownNames(), real = t => K.find(n => t.startsWith('@' + n)), want = (String(other).match(/@[^\s@，。！？、,.!?：:）)」]+/g) || []).map(real).filter(Boolean); let i = 0;
+  return want.length ? s.replace(/@[^\s@，。！？、,.!?：:）)」]+/g, t => { const r = real(t); if (r) { i++; return t; } return want[i] ? '@' + want[i++] : t; }) : s;
+};
+function trEl(o, el, f = x => [x]) { const show = () => el.replaceChildren(...f(isZh() && o.tr ? fixAt(o.tr, o.text) : o.tr ? fixAt(o.text, o.tr) : o.text)); if (o.tr) { el.classList.add('as-fo-tx'); el._flip = show; } show(); return el; }
 const tx = (o, cls) => [trEl(o, h('div.' + cls), rich)];
 // 这一页没有外语就不显示（CSS）
 // 按钮上的字（译 / 原）跟着手机上的记号走（CSS），换了底部标签也对得上
@@ -594,7 +601,7 @@ function floorEl(p, f, i) {
     h('span.as-fo-floor__ava', { onclick: e => { e.stopPropagation(); const u = f.by.op ? p.by : f.by; if (!u.anon) openUser(u); } }, ava(f.by.op ? p.by : f.by, nest() ? (top(f) ? 40 : 26) : 32, true)),
     h('div.as-fo-floor__main',
       h('div.as-fo-floor__who', h('span.as-fo-floor__name' + (w.vip ? '.is-vip' : ''), w.name), vipEl(w, true), w.v ? vMark() : null, fan ? h('span.as-fo-fan.is-' + fan[0], fan[1] + fan[2]) : null, f.by.op ? W('forum.op', 'span.as-fo-floor__op') : null, to ? h('span.as-fo-floor__to', '回复 ' + to) : null,
-        nest() && f === p.floors.find(top) ? h('span.as-fo-floor__first', '首评') : null),
+        nest() && f === (p.floors || []).find(top) ? h('span.as-fo-floor__first', '首评') : null),
       up ? h('div.as-fo-floor__quote', h('b', E.floorWho(p, up) + '：'), trEl(up, h('span'))) : null,
       ...tx(f, 'as-fo-floor__text'),
       h('div.as-fo-floor__meta', no ? h('span.as-fo-floor__no', no.replace('{n}', i + 1)) : null, h('span.as-fo-floor__time', when(f.at)), nest() && (f.ip || w.ip) ? h('span.as-fo-floor__ip', f.ip || w.ip) : null, h('span.as-fo-floor__re', icon('chatdots', 17, 1.7)), likeBtn(f)),
@@ -604,7 +611,7 @@ const runThread = (p, opts) => jobs['thread:' + p.id] ? null : go('thread:' + p.
   if (!add) return;
   const v = views.get(p.id); if (v && v.el.isConnected) v.add(add);
   document.querySelectorAll(`[data-id="${p.id}"] .as-fo-post__count, [data-id="${p.id}"] .is-comment .as-fo-act__n, [data-post="${p.id}"] .is-comment .as-fo-act__n`).forEach(n => { n.textContent = E.fmt(p.cmts); n.closest('.as-fo-act')?.setAttribute('data-n', p.cmts); });
-  toast(`新增 ${add.length} 条${word('forum.act.comment')}`);
+  toast(add.length ? `新增 ${add.length} 条${word('forum.act.comment')}` : '多了几条转发');
 });
 /** 回帖：点底下那条、或者点某一层弹出来；to = 回哪一楼（'' 回帖子） */
 function replySheet(p, to, floors) {
@@ -615,11 +622,11 @@ function replySheet(p, to, floors) {
   } });
 }
 function openPost(p) {
-  const pg = page({ app: 'forum', id: 'forum-post', title: E.groupName(p.board) || word('forum.act.comment'), back: true, right: [trTog(), jobBtn('thread:' + p.id, () => [icon('chatdots', 22, 1.8)], () => ask())] });
+  const pg = page({ app: 'forum', id: 'forum-post', title: E.groupName(p.board) || word('forum.act.comment'), back: true, right: [trTog(), jobBtn('thread:' + p.id, () => [icon('sparkles', 22, 1.7)], () => ask())] });   // 出评论只在右上角这一个键
   pg.el.dataset.post = p.id;
   const floors = h('div.as-fo-floors');
   (p.floors || []).forEach((f, i) => putFloor(floors, p, f, i));
-  // 出评论只在点了才出（右上的评论键、底下「再来一些」）：自己发的帖、投的稿也一样
+  // 出评论只在点了才出（右上角那个键）：自己发的帖、投的稿也一样
   // 楼里我说过、还没人接的那几层：直接从楼层里找，不另外记
   const ask = () => {
     if (p.vis === 'self') { toast('仅自己可见，别人看不到'); return; }
@@ -627,12 +634,16 @@ function openPost(p) {
     const q = wait.map(([f, i]) => { const up = f.to && f.to !== 'op' && fl.find(x => x.id === f.to); return `${E.meName()}（${E.who(f.by).name}）在 ${i + 1} 楼${up ? '回复了' + E.floorWho(p, up) : '说'}：「${f.text}」。${up ? '被回复的人要回 TA。' : ''}${atNote(f.text)}`; }).join('\n');
     return runThread(p, q ? { focus: q + '\n别人想回就回。', count: '3～6' } : fl.length ? {} : { count: '10～15', focus: [p.sub ? `这条是 ${E.meName()} 匿名投的稿，营销号替 TA 发出来；网友不知道是谁投的。` : '', atNote(p.text)].filter(Boolean).join('') });
   };
-  const more = jobBtn('thread:' + p.id, () => [(p.floors || []).length ? '再来一些' : '出' + word('forum.act.comment')], ask, 'button.as-btn.as-btn--secondary.as-fo-morebtn');
-  const stat = (k, n, on) => h('button.as-fo-stat__item' + (on ? '.is-on' : ''), W(k), h('span', E.fmt(n)));
-  const onlyOp = h('button.as-fo-sort__op', { onclick: () => { floors.classList.toggle('is-op-only'); onlyOp.classList.toggle('is-on'); } }, W('forum.only.op'));
+  // 转发 / 评论两栏点着换：转发里是生成的转发和我转发的那几条
+  const rps = h('div.as-fo-floors.as-fo-rps', { hidden: true }), sort = h('div.as-fo-sort', W('forum.all.reply', 'span.as-fo-sort__all'), onlyOp());
+  const showRp = on => { rps.hidden = !on; floors.hidden = sort.hidden = on; pg.body.querySelectorAll('.as-fo-stat__item').forEach((b, i) => b.classList.toggle('is-on', i === (on ? 0 : 1)));
+    // 我转发的那几条直接用原来那条帖（点赞改的是它本身）
+    if (on) { const all = [...E.repostsOf(p.id), ...p.rps || []]; rps.replaceChildren(...all.length ? all.map((f, i) => floorEl(p, f, i)) : [empty('还没有人转发')]); } };
+  const stat = (k, n, on, go2) => h('button.as-fo-stat__item' + (on ? '.is-on' : ''), go2 ? { onclick: go2 } : {}, W(k), h('span', E.fmt(n)));
+  function onlyOp() { const b = h('button.as-fo-sort__op', { onclick: () => { floors.classList.toggle('is-op-only'); b.classList.toggle('is-on'); } }, W('forum.only.op')); return b; }
   floors.addEventListener('click', e => { const el = e.target.closest('.as-fo-floor'); if (!el || e.target.closest('button, .as-fo-floor__ava')) return; replySheet(p, el.dataset.id, floors); });
-  pg.body.append(card(p, true), h('div.as-fo-stat', stat('forum.act.repost', p.reposts), stat('forum.act.comment', p.cmts, true), stat('forum.act.like', p.likes), stat('forum.act.fav', 0)),
-    h('div.as-fo-sort', W('forum.all.reply', 'span.as-fo-sort__all'), onlyOp), floors, more);
+  pg.body.append(card(p, true), h('div.as-fo-stat', stat('forum.act.repost', p.reposts, false, () => showRp(true)), stat('forum.act.comment', p.cmts, true, () => showRp(false)), stat('forum.act.like', p.likes), stat('forum.act.fav', 0)),
+    sort, floors, rps);
   pg.el.append(h('div.as-fo-dock', accChip(), h('button.as-fo-dock__pill', { onclick: () => replySheet(p, '', floors) }, W('forum.reply.ph')),
     act('repost', p.reposts, () => repost(p)), act('comment', p.cmts, () => replySheet(p, '', floors)), likeBtn(p)));
   views.set(p.id, { el: pg.el, add: list => { const n = p.floors.length - list.length; list.forEach((f, i) => putFloor(floors, p, f, n + i, true)); } });
@@ -727,7 +738,7 @@ function userView(by, host) {
     return t.length ? h('div.as-fo-user__tags', t.slice(0, 2).map(x => h('span', x))) : editing ? h('div.as-fo-user__tags', h('span', ph('橙色小字'))) : null;
   };
   const as = mine && (E.accOf(by.id) || {}).as;   // 查手机里用 TA 的身份看：粉丝数照你平时看 TA 主页的那个算
-  const seed = hash(as || key), fans = b ? b.fans : mine && !as ? 0 : 50 + seed % 5000;
+  const seed = hash(as || key), fans = b ? b.fans : mine && !as ? 0 : w.v ? 2e4 + seed % 5e5 : 50 + seed % 5000;   // 有 V 的粉丝多
   const list = h('div.as-fo-list.is-user');
   const more = mine || E.isYours(by) ? null : jobBtn('more:' + key, () => ['看看 TA 还发了什么'], () => go('more:' + key, '正在刷新…', s => E.feed(b ? 'global' : 'local', {
     count: 3, only: by.k === 'bot' ? ['b:' + by.id] : by.k === 'c' ? ['c:' + by.id] : [], pick: `只由「${w.name}」发，${by.k === 'n' ? '这是一个普通网友，' : ''}写 TA 最近会发的` }, s)).then(got => { if (got) { landed(got); toast('刷到了'); } }),
@@ -771,7 +782,7 @@ function userView(by, host) {
   const mainOf = () => { const w = E.who(by), o = O(); return h('div.as-fo-user__main', avaBox, h('div.as-fo-user__name', h('span', w.name), vipEl(w), w.v ? vMark() : null),
     (w.v || o.cert) && certOf() || editing ? h('div.as-fo-user__cert', icon('shield', 16, 1.7), (w.v || o.cert) && certOf() || ph('认证')) : null,
     w.ip || editing ? h('div.as-fo-user__cert.is-ip', w.ip ? 'IP属地：' + w.ip : ph('IP 属地')) : null,
-    h('div.as-fo-user__bio', (o.bio ?? (b ? b.bio : '')) || (editing ? ph('简介') : '')), tagsOf(),
+    h('div.as-fo-user__bio', (o.bio ?? (b ? b.bio : w.bio || '')) || (editing ? ph('简介') : '')), tagsOf(),
     h('div.as-fo-user__nums', n(o.fans ?? fans, 'forum.fans'), n(o.follows ?? (mine ? (state.forum.follows || []).length : 20 + seed % 400), 'forum.follows'), n(o.likes ?? (b ? b.fans * 7 : 100 + seed % 90000), 'forum.likes'))); };
   let main = mainOf();
   const refresh = () => { const m = mainOf(); main.replaceWith(m); main = m; paint(); applyTexts(); };

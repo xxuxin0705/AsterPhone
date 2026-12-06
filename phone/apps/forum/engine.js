@@ -1,7 +1,7 @@
 // 论坛的数据和找 AI。号、bot、地区这些小的放 state.forum（跟着窗口走）；帖子大，放 kv 的 forum:窗口。
 // 两种调用：刷一批帖（forumFeed）、出楼层（forumThread），点一下只调一次
 import { uid } from '../../core/util.js';
-import { state, win, kvGet, kvSet, commit, contact, chatForContact, friends, nickOf } from '../../core/store.js';
+import { state, shadow, win, kvGet, kvSet, commit, contact, chatForContact, friends, nickOf } from '../../core/store.js';
 import { generate, resolveConn, splitEn, imgEnRule } from '../../core/api.js';
 import { photoBook, urlOf } from '../../core/photos.js';
 import { compose, myName, myNick, myAvatar } from '../../core/promptstore.js';
@@ -38,6 +38,10 @@ export const isReal = id => lent && !!D.real?.has(id);   // 查手机里：这�
 const meN = () => (lent && D.meName) || myName(), yours = () => (lent && D.yours) || [];
 export const meName = meN, isYours = by => !!by && by.k === 'n' && yours().includes(by.name);
 export const postOf = id => D && D.posts.find(p => p.id === id);
+// 论坛上真有的号的网名（@ 翻译时对照用）：我的号、手机里的人、营销号、见过的网友
+export const knownNames = () => D ? [...new Set([...F().accounts.map(accName), ...onForum().map(x => who({ k: 'c', id: x.id }).name), ...(F().bots || []).map(b => b.name), ...Object.keys(F().npc || {}),
+  ...D.posts.flatMap(p => [p.by, ...(p.floors || []).map(f => f.by)]).filter(b => b.k === 'n' && !b.anon && b.name).map(b => b.name)])].filter(Boolean) : [];
+export const repostsOf = id => D ? D.posts.filter(p => p.rp === id) : [];
 // 查手机借着的时候：删的、TA 新发的都改到真的那份里（读不到就别写，免得把你的论坛盖成空的）
 // 一次只改一处（生成完放帖和你删帖同时来，先后读写会互相盖掉）
 let q = Promise.resolve();
@@ -114,11 +118,15 @@ function who0(by) {
   if (by.k === 'bot') { const b = botOf(by.id); const v = b && (b.v ?? (b.fans >= 2e5 ? 'r' : 'y')); return b ? { name: b.name, avatar: b.avatar, v, vip: club(b, b.id, v), sub: b.topic } : { name: by.name || '已删除的号' }; }
   if (by.k === 'me') { const a = accOf(by.id); return a ? { name: accName(a), avatar: a.avatar || (a.id === 'main' ? myAvatar() : ''), me: true, v: a.v || '', vip: a.vip || '', ip: a.ip || '' } : { name: '已注销', me: true }; }
   if (by.k === 'c') { const c = contact(by.id); return c ? { name: netName(c), avatar: c.avatar, v: isV(c), vip: club(P(c.id), c.id, isV(c)) } : { name: by.name || '用户' }; }
-  return { name: by.name || '网友', ...netV(by.name || '') };
+  return { name: by.name || '网友', ...netV(by.name || ''), bio: F().npc?.[by.name]?.bio || '' };
 }
 // 网友：同一个名字每次一样，三成左右有认证（黄 V 多，蓝 V、橙 V 少），有认证的多半是会员，没认证的也有两成多是会员
 const netV = n => { const s = [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), v = ['y', 'y', 'y', 'b', 'r'][s % 16] || ''; return { v, vip: v ? club(null, n, v) : ['vip', 'svip'][(s >>> 4) % 8] || '' }; };
 const strip = n => String(n || '').replace(/[（(][^）)]*[）)]/g, '').trim();
+// 剧情里的人在论坛的号：AI 写成「网名〔真名〕」，记下这个号是谁（你或 TA 关注了，这个人以后就固定用这个号，见 atMe）
+export const noNpc = s => String(s || '').replace(/〔[^〕]{1,12}〕/g, '');   // 正文里混进来的〔真名〕不显示
+export const takeNpc = s => { const m = /〔([^〕]{1,12})〕/.exec(s || ''); if (!m) return s; s = s.replace(m[0], ''); const n = strip(s); if (n) ((F().npc ||= {})[n] ||= {}).who = m[1].trim(); return s; };
+const fixedNpc = () => { const fol = new Set([...F().follows || [], ...shadow.forum?.follows || []]); return Object.entries(F().npc || {}).filter(([n, x]) => x.who && fol.has('n:' + n)).map(([n, x]) => `${x.who} → ${n}`); };
 export function byName(raw, board) {
   const n = strip(raw);
   if (board === 'anon' || /^匿名/.test(n)) return { k: 'n', anon: true, no: +((/(\d+)/.exec(n) || [])[1]) || 0 };
@@ -182,7 +190,7 @@ const crowd = () => onForum().slice(0, 15);
 export const myNames = () => F().accounts.map(accName);
 const myAcc = n => { const a = F().accounts.find(x => accName(x) === strip(n)); return a && { k: 'me', id: a.id }; };
 /** 告诉 AI 我的网名、可以 @ 我（匿名区不 @） */
-const atMe = board => (yours().length ? `【别人】${yours().join('、')} 是 ${myName()} 的号：不要替 TA 发帖、写评论，TA 是楼主的帖也别写「楼主」那层。\n` : '') + (board === 'anon' ? '' : `【${meN()} 在论坛的网名】${myNames().join('、')}（别人只认得网名）\n- ${A().mePost ? `${meN()} 也可以发帖，但只能用上面这几个网名，不另编号` : `${meN()} 本人不发帖，别替 TA 编号发帖`}。\n- 帖子、评论里可以 @ 人，写成「@网名」；剧情里和 ${meN()} 有关的人偶尔会 @ TA 的网名，一次最多一两处。\n`);
+const atMe = board => (fixedNpc().length ? `【固定的号】这些人在论坛上的号是固定的，写到 TA 就用这个网名：${fixedNpc().join('、')}\n` : '') + (yours().length ? `【别人】${yours().join('、')} 是 ${myName()} 的号：不要替 TA 发帖、写评论，TA 是楼主的帖也别写「楼主」那层。\n` : '') + (board === 'anon' ? '' : `【${meN()} 在论坛的网名】${myNames().join('、')}（别人只认得网名）\n- ${A().mePost ? `${meN()} 也可以发帖，但只能用上面这几个网名，不另编号` : `${meN()} 本人不发帖，别替 TA 编号发帖`}。\n- 帖子、评论里可以 @ 人，写成「@网名」；剧情里和 ${meN()} 有关的人偶尔会 @ TA 的网名，一次最多一两处。\n`);
 
 /** 刷一批帖。opts.pick：额外要求（话题、只让谁发）；opts.only：只能由这些号发（'b:id' / 'c:id'） */
 export async function feed(board, { pick = '', only = null, count = A().count || 6, open = new Set() } = {}, stop) {
@@ -193,8 +201,8 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
       world: (await worldBlock(st, board === 'anon' ? [] : crowd(), '', '', false, 'forum')).world, posters: posters(board, only, book), pick: pick ? `\n【这次】${pick}` : '', atme: atMe(board),
       lang: langRule(board, '正文先写中文意思，下面另起一行写 [原文：原文]，两样都要有', '一条帖只用一种语言'), setup: setup(board) }) });
   if (D !== d0) throw new Error('刷的时候进出了查手机，这次没放进去');   // 等 AI 的时候换了一份论坛（借出去 / 换回来），别放错地方
-  const f = F(), got = [], hot = [], mine = new Set([...myNames(), ...yours()]); let cur = null, inFloors = false;
-  const end = () => { inFloors = false; if (cur && cur.text.trim() && (cur.by.k !== 'me' || A().mePost)) { const [t, tr] = cur.tr ? [cur.text, cur.tr] : takeTr(cur.text.trim()); cur.text = t.trim(); cur.tr = tr === cur.text ? '' : tr; got.push(cur); } cur = null; };
+  const f = F(), got = [], hot = [], mine = new Set([...myNames(), ...yours()]); let cur = null, inFloors = false, inRp = false;
+  const end = () => { inFloors = inRp = false; if (cur) { cur.text = noNpc(cur.text); cur.tr = noNpc(cur.tr); } if (cur && cur.text.trim() && (cur.by.k !== 'me' || A().mePost)) { const [t, tr] = cur.tr ? [cur.text, cur.tr] : takeTr(cur.text.trim()); cur.text = t.trim(); cur.tr = tr === cur.text ? '' : tr; got.push(cur); } cur = null; };
   for (const l of clean(raw).split('\n').map(x => x.trim())) {
     let m;
     if (/^={3,}$/.test(l)) { end(); continue; }
@@ -216,14 +224,17 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
     }
     if ((m = /^热榜\s*[|｜]\s*(.+?)(?:\s*[|｜]\s*(.+))?$/.exec(l))) { if (hot.length < 10) hot.push({ topic: m[1].slice(0, 30), heat: num(m[2]) || 1e4 + rnd(9e5) }); continue; }
     if ((m = /^作者[:：]\s*(.+)$/.exec(l))) {
-      end();
+      end(); m[1] = takeNpc(m[1]);
       if (yours().includes(strip(m[1]))) { cur = null; continue; }   // 查手机里：AI 替你的号发的帖不要
       cur = { id: uid('fp'), board: board === 'follow' || board === 'all' ? 'global' : board, by: myAcc(m[1]) || byName(m[1], board), title: '', text: '', tr: '', img: '', likes: 0, cmts: 0, reposts: 0, floors: null, ...time.stamp() };
       if (cur.by.anon) cur.by.no = 0;
       continue;
     }
     if (!cur) continue;
-    if (/^评论[:：]\s*$/.test(l)) { inFloors = true; cur.floors = []; continue; }
+    if (/^评论[:：]\s*$/.test(l)) { inFloors = true; inRp = false; cur.floors = []; continue; }
+    if (/^转发[:：]\s*(（.*）)?$/.test(l)) { inFloors = false; inRp = true; continue; }
+    if ((m = /^简介[:：]\s*(.+)$/.exec(l))) { if (cur.by.k === 'n' && cur.by.name && !cur.by.anon) ((f.npc ||= {})[cur.by.name] ||= {}).bio ||= m[1].slice(0, 40); continue; }
+    if (inRp) { const r = floorOf(l, cur, [], mine); if (r) (cur.rps ||= []).push(r); continue; }
     if ((m = /^标题[:：]\s*(.*)$/.exec(l))) { if (word('forum.title.need') !== 'no') cur.title = m[1].slice(0, 40); continue; }   // 不用标题的平台 AI 还写了：丢掉
     if ((m = /^小组[:：]\s*(.+)$/.exec(l))) { const g = boards().find(x => x.name === strip(m[1])); if (g && board === 'all') cur.board = g.id; continue; }
     if ((m = /^来自[:：]\s*(.+)$/.exec(l))) { cur.dev = m[1].slice(0, 16); continue; }
@@ -240,7 +251,7 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
     Object.assign(p, { img: x.what, imgEn: x.en, pic: await urlOf(x) }, x.key && { pk: x.key });
   }
   if (!got.length) { log('error', '论坛', 'AI 没有按格式写帖子', raw); throw new Error('AI 没有按格式写帖子'); }
-  if (mayForeign(board)) await fillZh(got.flatMap(x => [x, ...(x.floors || [])]));
+  if (mayForeign(board)) await fillZh(got.flatMap(x => [x, ...(x.floors || []), ...(x.rps || [])]));
   got.forEach(p => { if (!p.likes) p.likes = rnd(300); p.cmts = Math.max(p.cmts || rnd(60), (p.floors || []).length); if (p.floors && !p.floors.length) p.floors = null; });
   if (hot.length) f.hot = hot;
   // 点刷新（不是搜词、不是只要某人的）：刷的那一栏以前刷出来的全部换掉。留着：我发的、我投的稿、关注的、手机里的人发的、
@@ -288,8 +299,8 @@ function addLikers(p, o, names) {
 /** 一行楼层「名字：话」「名字 回复 3：话」→ 一层；all = 这条帖已经有的楼（算回的是哪一楼）。不替我写，认不出来就 null */
 function floorOf(l, p, all, mine) {
   l = l.replace(/([（(])\s*(?:IP\s*属地|IP|属地)\s*[:：]?\s*/i, '$1');   // AI 照抄成「（IP属地：广东）」：去掉这几个字，不然在冒号那里切错
-  const m = /^(?:\d+\s*楼\s*)?(.+?)(?:\s*回复\s*(楼主|博主|\d+)\s*楼?)?\s*[:：]\s*(.+)$/.exec(l); if (!m || strip(m[1]).length > 24 || /^回复?\s*(?:楼主|博主|\d+\s*楼?)?$/.test(strip(m[1]))) return null;   // 「回楼主：…」没写是谁说的：不要
-  const [text, t2] = takeTr(m[3]), tr = t2 === text ? '' : t2, op = ['楼主', '博主'].includes(strip(m[1]));
+  const m = /^(?:\d+\s*楼\s*)?(.+?)(?:\s*回复\s*(楼主|博主|\d+)\s*楼?)?\s*[:：]\s*(.+)$/.exec(l); if (m) m[1] = takeNpc(m[1]); if (!m || strip(m[1]).length > 24 || /^回复?\s*(?:楼主|博主|\d+\s*楼?)?$/.test(strip(m[1]))) return null;   // 「回楼主：…」没写是谁说的：不要
+  const [text, t2] = takeTr(noNpc(m[3])), tr = t2 === text ? '' : t2, op = ['楼主', '博主'].includes(strip(m[1]));
   if ((op && (p.by.k === 'me' || isYours(p.by))) || mine.has(strip(m[1]))) return null;
   const by = op ? { ...p.by, op: true } : byName(m[1], p.board);
   const to = m[2] === '楼主' || m[2] === '博主' ? 'op' : m[2] ? (all[+m[2] - 1] || {}).id || 'op' : '';
@@ -307,15 +318,18 @@ export async function thread(p, stop, { focus = '', count } = {}) {
       world: (await worldBlock(st, anon ? [] : crowd(), '', '', false, 'forum')).world, people: anon ? '（匿名区：名字都写「匿名 几号」，同一个人编号不变，楼主写「楼主」）' : posters('local'),
       lang: langRule(p.board, trHow(''), '每个人用自己的语言'), focus: [mineNote(p), VISN[p.vis], focus].filter(Boolean).join('\n'),
       atme: atMe(p.board), likes: anon ? '' : likesAsk(p) }) });
-  const list = p.floors || [], add = [], mine = new Set([...myNames(), ...yours()]), likes = [];
+  const list = p.floors || [], add = [], rps = [], mine = new Set([...myNames(), ...yours()]), likes = [];
   for (const l of clean(raw).split('\n').map(x => x.trim()).filter(Boolean)) {
     const lk = /^赞\s*(\d*)\s*楼?\s*[:：]\s*(.+)$/.exec(l);
     if (lk) { likes.push(lk); continue; }
+    const rp = !/^转发[:：]?\s*$/.test(l) && /^转发\s*[:：]?\s*(.+[:：].+)$/.exec(l);   // 「转发 名字：话」，AI 也会写成「转发：名字：话」
+    if (rp) { const r = floorOf(rp[1], p, [], mine); if (r) rps.push(r); continue; }
     const f = floorOf(l, p, list.concat(add), mine); if (f) add.push(f);
   }
-  if (!add.length) { log('error', '论坛', 'AI 没有按格式写评论', raw); throw new Error('AI 没有按格式写评论'); }
-  if (mayForeign(p.board)) await fillZh(add);
+  if (!add.length && !rps.length) { log('error', '论坛', 'AI 没有按格式写评论', raw); throw new Error('AI 没有按格式写评论'); }
+  if (mayForeign(p.board)) await fillZh([...add, ...rps]);
   p.floors = list.concat(add); p.cmts = Math.max(p.cmts, p.floors.length);
+  if (rps.length) { p.rps = [...p.rps || [], ...rps]; p.reposts = Math.max(p.reposts || 0, p.rps.length); }
   for (const [, no, names] of likes) { const o = no ? p.floors[no - 1] : p; if (o && isMine(p, o)) addLikers(p, o, names); }
   if (p.by.k === 'me') p.likes += rnd(add.length * 5);   // 我的帖子有人来看，也有人点赞（消息 → 赞）
   await save();

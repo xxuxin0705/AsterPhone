@@ -3,7 +3,7 @@
 import { state, shadow, commit, nickOf } from '../../core/store.js';
 import * as nav from '../../core/nav.js';
 import { log } from '../../core/log.js';
-import { myAvatar } from '../../core/promptstore.js';
+import { myAvatar, myName } from '../../core/promptstore.js';
 import { charLists } from '../../core/music.js';
 import { nameOf, takeTr } from '../chat/engine.js';
 import { word } from '../forum/looks.js';
@@ -21,7 +21,8 @@ export async function forumAs(c) {
   const P0 = await (await import('./gen.js')).load(c), L = P0.apps.论坛 || {}, fo = P0.fo, same = !!fo && fo.at === L.at, hide = new Set(L.hide || []), rows = (L.rows || []).map((r, i) => [r, i]).filter(([r, i]) => r.slice(1).some(Boolean) && !hide.has(i));
   const of = k => rows.filter(([r]) => r[0] === k);
   const nt = word('forum.title.need') === 'no', post = ([, i], j, by, title, body, likes, dev, cmts, reposts) => { const [text, tr] = takeTr(body || ''); return { id: 'pk' + i, board: by.anon ? 'anon' : 'global', by, title: nt ? '' : takeTr(title || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: String(dev || '').trim().slice(0, 16), likes: parseInt(likes) || 3 + (text.length * 7) % 90, cmts: parseInt(cmts) || 0, reposts: parseInt(reposts) || 0, floors: [], at: Date.now() - (j + 1) * 9e6 }; };
-  const net = (x, j) => { const by = E.byName(x[0][1] || '网友', 'global'); return post(x, j, by.k === 'c' && by.id === c.id ? { k: 'me', id: 'ta' } : by, x[0][2], x[0][3], x[0][4], ...x[0].length < 8 ? [x[0][5]] : [x[0][7], x[0][5], x[0][6]]); };   // 以前生成的少两格：第 6 格是来自   // 网名对得上手机里的人就是那个人
+  const taMe = b => b.k === 'c' && b.id === c.id ? { k: 'me', id: 'ta' } : b;
+  const net = (x, j) => post(x, j, taMe(E.byName(E.takeNpc(x[0][1] || '网友'), 'global')), x[0][2], x[0][3], x[0][4], ...x[0].length < 8 ? [x[0][5]] : [x[0][7], x[0][5], x[0][6]]);   // 以前生成的少两格：第 6 格是来自   // 网名对得上手机里的人就是那个人
   const tree = of('树洞').map((x, j) => post(x, j, { k: 'me', id: 'ta', anon: true, no: 0 }, '', x[0][1]));
   const [so, sz] = takeTr((of('搜索')[0] || [[]])[0][1] || ''), cut = t => t.split(/[、,，]/).map(x => x.trim()).filter(Boolean), A = cut(so), Z = cut(sz);
   const ta = { favs: of('收藏').map(net), liked: of('赞过').map((x, j) => ({ ...net(x, j), liked: true })), drafts: of('草稿').map((x, j) => post(x, j, { k: 'me', id: 'ta' }, x[0][1], x[0][2])),
@@ -44,15 +45,19 @@ export async function forumAs(c) {
   const over = { ...real.over }, decos = { ...real.decos, 'me:ta': real.decos['c:' + c.id] };
   real.accounts.forEach(a => { const k = 'n:' + mine[a.id]; over[k] = { avatar: a.avatar || (a.id === 'main' ? myAvatar() : ''), v: a.v || '', vip: a.vip || '', ip: a.ip }; decos[k] = real.decos['me:' + a.id]; });
   shadow.forum = real;
-  state.forum = { ...real, accounts: [{ ...real.people[c.id], ...(real.over || {})['c:' + c.id], id: 'ta', as: 'c:' + c.id, name: w.name, avatar: w.avatar || '', v: w.v, vip: w.vip, ip: w.ip }], cur: 'ta', over, decos, seen: {}, ta, follows, favs: [],
+  state.forum = { ...real, accounts: [{ ...real.people[c.id], ...(real.over || {})['c:' + c.id], id: 'ta', as: 'c:' + c.id, name: w.name, avatar: w.avatar || '', v: w.v, vip: w.vip, ip: w.ip }], cur: 'ta', over, decos, seen: {}, ta, follows, favs: [], npc: real.npc ||= {},   // 剧情里的人的号是同一个世界的，记在你那份里
     bots: [...real.bots || [], ...(fo?.bots || []).filter(b => !(real.bots || []).some(x => x.id === b.id))], groups: [...real.groups || [], ...(fo?.groups || []).filter(g => !(real.groups || []).some(x => x.id === g.id))] };   // TA 那边刷出来的营销号、小组只记在 TA 这份
   // 你论坛里的帖，TA 这边只看得到：手机里的人发的、你发的（仅自己可见的除外）、TA 评论过的、@ 了 TA 的；你刷出来的网友帖不算 TA 的推荐
   const liked = new Set(fo?.liked || []), at = [...ta.names, w.name].map(n => '@' + n), me = f => f.by.k === 'c' && f.by.id === c.id;
   const rps = new Set((fo?.posts || []).map(p => p.rp).filter(Boolean));   // TA 转发过的原帖
   const rel = p => p.by.k === 'c' || (p.by.k === 'me' && p.vis !== 'self') || (p.floors || []).some(me) || at.some(n => p.text.includes(n)) || rps.has(p.id);
   const fx = p => ({ ...fix(p), floors: (p.floors || []).map(fix), liked: liked.has(p.id), likes: (p.likes || 0) + (liked.has(p.id) ? 1 : 0) });
-  const keep = p => p.liked || (p.by.k === 'me' && !p.by.anon) || (p.floors || []).some(f => f.by.k === 'me');   // 重新生成过：TA 自己发的、赞过的、评论过的留着（树洞是生成的，换新）
-  const mineP = same ? fo.posts : [...tree, ...of('推荐').map(net), ...(fo?.posts || []).filter(keep).map(p => /^pk\d/.test(p.id) ? { ...p, id: 'kp' + p.id.slice(2) + '-' + fo.at } : p)];   // 旧的推荐帖换个 id，别和新生成的撞
+  const keep = p => p.liked || (p.by.k === 'me' && !p.by.anon) || (p.floors || []).some(f => f.by.k === 'me' && !f.g);   // 重新生成过：TA 自己发的、赞过的、评论过的留着（树洞是生成的，换新）
+  // 推荐的帖：生成时写在它底下的评论、转发挂上去（你的号不能被替写）
+  // 「推2」是生成时第 2 条推荐（删掉、空着的那几条占着位置，编号不错开）
+  const recs = same ? [] : of('推荐').map(net), byId = new Map(recs.map(p => [p.id, p])), order = (L.rows || []).map((r, i) => r[0] === '推荐' ? byId.get('pk' + i) || null : undefined).filter(x => x !== undefined);
+  if (!same) (await import('./gen.js')).hang(rows.map(x => x[0]), '推', order, E, new Set([myName(), ...Object.values(mine)]), taMe);
+  const mineP = same ? fo.posts : [...tree, ...recs, ...(fo?.posts || []).filter(keep).map(p => /^pk\d/.test(p.id) ? { ...p, id: 'kp' + p.id.slice(2) + '-' + fo.at } : p)];   // 旧的推荐帖换个 id，别和新生成的撞
   const shared = D.posts.filter(rel), realIds = new Set(shared.map(p => p.id)), had = new Map(shared.map(p => [p.id, new Set((p.floors || []).map(f => f.id))]));
   let pq = Promise.resolve();
   const lent = { posts: [...mineP, ...shared.map(fx)], dms, fix: fx, real: realIds, meName: c.name || nameOf(c), yours: Object.values(mine),
