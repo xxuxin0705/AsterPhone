@@ -40,7 +40,7 @@ export const FORMS = {
 ＃草稿｜对谁｜※打了没发出去的话（有才写，最多两行）
 （写 3～5 个对话，每个 6～12 句，同一个对话的挨着写、按先后；{{char}} 自己说的那句「这句谁说的」写「自己」；不要写和 {{user}} 的聊天，那个手机里已经有了；可以有 {{user}} 不在的群）`,
   论坛: `＃帖子｜※标题（不用标题的平台空着）｜※正文｜发在哪（本地 / 全球）｜几天前几点发的（写「天数 时:分」，天数今天是 0）｜几个赞（只写数字）｜几条评论（只写数字）｜几次转发（只写数字）｜来自（发帖用的手机型号或客户端）
-＃评论｜哪条（「帖子」第几条写「帖1」，「推荐」第几条写「推1」）｜评论人的网名｜IP 属地（省份或城市）｜回复谁（回楼里某个人写 TA 的网名，直接评论就空着）｜※评论
+＃评论｜哪条（「帖子」第几条写「帖1」，「推荐」第几条写「推1」）｜评论人的网名（发这条的人自己出来回就写「博主」）｜IP 属地（省份或城市）｜回复谁（回楼里某个人写 TA 的网名，直接评论就空着）｜※评论
 ＃转发｜哪条（同上）｜转发人的网名｜※转发时说的话
 ＃树洞｜※{{char}} 在论坛树洞里匿名发的心事（一两句到一小段，不点名）
 ＃草稿｜※标题｜※写了没发出去的正文
@@ -131,7 +131,7 @@ export function hang(rows, which, posts, E, me, fix = b => b) {
     if (r[0] !== '评论' && r[0] !== '转发') continue;
     const [w, i] = foRef(r[1]) || [], p = w === which && posts[i]; if (!p || !r[2]) continue;
     const nm = E.takeNpc(r[2]); if (me.has(clean(nm))) continue;
-    const b0 = fix(E.byName(nm, p.board)), by = E.keyOf(b0) === E.keyOf(p.by) ? { ...p.by, op: true } : b0, rp = r[0] === '转发', nw = r.length >= 6;   // 以前的评论行少「回复谁」那格
+    const b0 = fix(E.byName(nm, p.board)), by = /^(博主|楼主)$/.test(clean(nm)) || E.keyOf(b0) === E.keyOf(p.by) ? { ...p.by, op: true } : b0, rp = r[0] === '转发', nw = r.length >= 6;   // 以前的评论行少「回复谁」那格
     const [text, tr] = takeTr(E.noNpc((rp ? r[3] : nw ? r[5] : r[4] || r[3]) || '')); if (!text) continue;
     const ip = rp || !(nw || r[4]) || by.anon ? '' : String(r[3] || '').replace(/^\s*(?:IP\s*属地|IP|属地)\s*[:：]?/i, '').trim().slice(0, 10), up = nw && clean(r[4]);
     const to = !up ? '' : /^(博主|楼主)$/.test(up) || up === E.who(p.by).name ? 'op' : ((p.floors || []).filter(f => E.who(f.by.op ? p.by : f.by).name === up).pop() || {}).id || '';
@@ -146,7 +146,7 @@ const foList = async c => {
   const E = await import('../forum/engine.js'), W = (await import('../forum/looks.js')).word, A = (shadow.forum || state.forum).accounts, ns = [c.name, c.nick, c.remark, nameOf(c), E.netName(c)].filter(Boolean), L = P.filter(p => p.by.k === 'c' && p.by.id === c.id).slice(0, 5);
   const U = P.filter(p => p.by.k === 'me' && !p.by.anon && p.vis !== 'self' && !(p.floors || []).some(f => f.by.k === 'c' && f.by.id === c.id)).slice(0, 8);
   const kn = E.onForum().filter(x => x.id !== c.id).map(x => `${E.netName(x)}（${nameOf(x)}）`);
-  return { ids: U.map(p => p.id), t: `\n论坛上的熟人（网名（真名））：${[`${E.accName(A.find(a => a.id === 'main'))}（${me}）`, ...kn].join('、')}` + (W('forum.title.need') === 'no' ? `\n这个论坛像「${W('forum.platform')}」，不用标题：所有「标题」格一律空着。` : '') + (L.length ? `\n${who} 以前在论坛发过这些（别再发一样的）：\n${L.map(p => '- ' + (p.tr || p.text).slice(0, 60)).join('\n')}` : '')
+  return { ids: U.map(p => p.id), t: `\n${who} 在论坛的网名是「${E.netName(c)}」，只用这一个号。\n论坛上的熟人（网名（真名））：${[`${E.accName(A.find(a => a.id === 'main'))}（${me}）`, ...kn].join('、')}` + (W('forum.title.need') === 'no' ? `\n这个论坛像「${W('forum.platform')}」，不用标题：所有「标题」格一律空着。` : '') + (L.length ? `\n${who} 以前在论坛发过这些（别再发一样的）：\n${L.map(p => '- ' + (p.tr || p.text).slice(0, 60)).join('\n')}` : '')
     + (U.length ? `\n下面这些帖 ${who} 看得到（大号是 ${me} 的，小号别人不知道是谁；@ 了 ${who} 的一定回，别的大多也会回）：\n${U.map((p, i) => `${i + 1}. （${E.accName(A.find(a => a.id === p.by.id))}${p.by.id === 'main' ? `，就是 ${me}` : ''} 发的）${ns.some(n => p.text.includes('@' + n)) ? `〔@了${who}〕` : ''}${(p.tr || p.text).slice(0, 120)}`).join('\n')}` : `\n（${me} 没有 ${who} 要回的帖：「回帖」不写）`) };
 };
 const calList = async c => {

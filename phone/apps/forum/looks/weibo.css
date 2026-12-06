@@ -152,6 +152,7 @@
 [data-as-app="forum"] .as-fo-floor__name { font-weight: 400; font-size: 14px; color: #555; }
 [data-as-app="forum"] .as-fo-floor .as-fo-post__v { display: none; }
 [data-as-app="forum"] .as-fo-floor__text { font-size: 16px; }
+[data-as-app="forum"] .as-fo-floor__text { margin-top: 2px; }
 [data-as-app="forum"] .as-fo-floor__meta { font-size: 12px; margin-top: 6px; }
 /* 回复缩在那条评论下面：小头像、不加框，先露两条，多了「共 N 条回复」 */
 [data-as-app="forum"] .as-fo-floor__subs > .as-fo-floor { grid-template-columns: 26px 1fr; column-gap: 9px; padding: 12px 0 0; }
@@ -161,7 +162,7 @@
 .as-fo-floor__subs:not(:has(> .as-fo-floor:nth-child(3))) > .as-fo-floor__more { display: none; }
 [data-as-app="forum"] .as-fo-floor__more { display: block; border: 0; background: none; padding: 10px 0 0 35px; color: var(--fo-link); font: 400 14px/1.3 var(--font-ui); cursor: pointer; }
 [data-as-app="forum"] .as-fo-floor__re { display: inline-flex; margin-left: auto; color: var(--fo-ink-2); }
-[data-as-app="forum"] .as-fo-floor__meta .as-fo-act { margin-left: 16px; }
+[data-as-app="forum"] .as-fo-floor__meta .as-fo-act { height: 18px; margin-left: 16px; }   /* 字和时间那行挨近一点，像真微博 */
 [data-as-app="forum"] .as-fo-floor__first { margin-left: auto; color: #ff8200; font: italic 700 13px/1 var(--font-ui); }
 [data-as-app="forum"] .as-fo-fan { padding: 2px 5px; border-radius: 3px; font: 500 10.5px/1 var(--font-ui); }
 [data-as-app="forum"] .as-fo-fan.is-iron { background: #e6f0ff; color: #4a85f0; }
@@ -171,7 +172,7 @@
 [data-as-page="forum-post"] .as-fo-dock__pill { flex: none; width: 40px; padding: 0; font-size: 0; background: none; }
 [data-as-page="forum-post"] .as-fo-dock__pill::before { content: '☺'; font-size: 22px; color: var(--fo-ink-2); }
 [data-as-page="forum-post"] .as-fo-dock .as-fo-act { flex: 1; height: 44px; font-size: 14px; color: var(--fo-ink); }
-[data-as-page="forum-post"] .as-page__body { padding-bottom: 90px; }
+.as-page[data-as-page="forum-post"] .as-page__body { padding-bottom: 90px; }
 
 /* 个人主页（没装扮时，照真微博普通人的主页）：背景图在最上面（顶栏透明压在图上），下面白色圆角卡片压住图的下沿，头像一半在图上；
    名字在头像右边，粉丝 / 关注 / 转评赞，认证一行；标签下面橙色短条；底栏白色：图标 + 字，右边橙色「+关注」 */
