@@ -297,6 +297,11 @@ button.as-fo-post__img.is-busy { justify-content: center; color: var(--fo-accent
 .as-fo-post__pinbg { display: none; }   /* 置顶那条的底（会员才有），真的小元素：吸管吸得到 */
 /* 发帖整页（照真微博）：正文占满，底下话题小组一排、工具一排 */
 .as-fo-cp .as-page__body { display: flex; flex-direction: column; padding: 0; background: var(--fo-card); }
+/* 评论、转发从底下升起来，只占下半屏 */
+.as-fo-cp.is-half { top: auto; height: min(56%, 330px); border-radius: 16px 16px 0 0; box-shadow: 0 -8px 28px rgba(0,0,0,.16); }
+.as-fo-cp.is-half:is(.is-entering, .is-leaving) { transform: translateY(100%); }
+.as-fo-cp.is-half .as-fo-cp__body { min-height: 0; flex: 1; }
+.as-fo-cp.is-half .as-navbar { margin-top: 0; }
 .as-fo-cp__head { display: grid; justify-items: center; gap: 2px; line-height: 1.2; }
 .as-fo-cp__head b { font-size: 17px; }
 .as-fo-cp__acc { border: 0; background: none; padding: 0; font: 400 12px/1.2 var(--font-ui); color: var(--as-color-text-2); cursor: pointer; }

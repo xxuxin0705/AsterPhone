@@ -124,9 +124,10 @@ export const speakOf = id => { const ch = state.chats.find(x => !isGroup(x) && x
 // 外语那句话怎么写（各处提示词共用这一句）
 export const trHow = lang => `写成「中文意思[原文：${lang}原文]」：先写中文，后面紧跟原文，两样都要有`;   // lang：「日语」这样的名字
 export const takeTr = l => { l = parenTr(l);
-  const o = /\s*[\[【]\s*原文\s*[:：]([^\]】]*)[\]】]\s*$/.exec(l);   // 「[语音] 中文[原文：外文]」→ 正文是「[语音] 外文」，中文是翻译
+  const o = /\s*(?:\[\s*原文\s*[:：]([^\]]*)\]|【\s*原文\s*[:：]([^】]*)】|[\[【]\s*原文\s*[:：]([^\]】]*)[\]】])\s*$/.exec(l); if (o) o[1] ??= o[2] ?? o[3];   // 用 [ 开的到 ] 才算完：里面可以有【】   // 「[语音] 中文[原文：外文]」→ 正文是「[语音] 外文」，中文是翻译
+  if (o && /^\s*[\[【]/.test(o[1])) return [o[1].trim(), l.slice(0, o.index).trim()];   // 原文自己带着开头的【…】：不是「[语音]」那种标记，别再补一遍
   if (o) { const zh = l.slice(0, o.index), tag = /^\s*((?:[\[【][^\]】]*[\]】]\s*)*)/.exec(zh)[1]; return [tag + o[1].trim(), zh.slice(tag.length).trim()]; }
-  const t = /\s*[\[【]\s*翻译\s*[:：]([^\]】]*)[\]】]\s*$/.exec(l); return t ? [l.slice(0, t.index).trim(), t[1].trim()] : [l, '']; };
+  const t = /\s*(?:\[\s*翻译\s*[:：]([^\]]*)\]|【\s*翻译\s*[:：]([^】]*)】|[\[【]\s*翻译\s*[:：]([^\]】]*)[\]】])\s*$/.exec(l); return t ? [l.slice(0, t.index).trim(), (t[1] ?? t[2] ?? t[3]).trim()] : [l, '']; };
 // AI 有时不照格式，把翻译写成末尾的「（中文）」：前面是外文（有假名 / 谚文，或者全是字母没有汉字）、括号里是两个字以上的中文（没有假名）才算，换成 [翻译：…]
 export const parenTr = s => typeof s !== 'string' || /[[［【]翻译[:：]/.test(s) ? s : s.split(/(?<!:)\/\//).map(p => {
   const m = /^([\s\S]+?)\s*[（(]([^（）()]+)[）)]\s*$/.exec(p);

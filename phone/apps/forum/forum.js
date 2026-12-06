@@ -186,7 +186,7 @@ async function pin(p) {
 }
 /** 转发：写一句话（可以不写），发成我的一条，下面带着原帖 */
 function repost(p) {
-  writePage({ head: word('forum.act.repost'), ph: '说说分享心得…', empty: true, done: async ({ text, tr }) => {
+  writePage({ head: word('forum.act.repost'), ph: '说说分享心得…', empty: true, half: true, done: async ({ text, tr }) => {
     const o = p.rp && E.postOf(p.rp) || p;   // 转发的转发：带着最早那条
     const mine = await E.post({ board: o.board === 'anon' ? 'global' : o.board, text: text || '转发微博', tr, rp: o.id });
     o.reposts = (o.reposts || 0) + 1; await E.save();
@@ -301,8 +301,11 @@ function writePage(o) {
   }, lang === 'none' || body.value.trim() === trOf ? '' : '正在翻译…').catch(() => toast('没翻译成，还没发')) }, '发送');
   const pg = page({ app: 'forum', id: 'forum-write', title: h('div.as-fo-cp__head', h('b', o.head), who), right: [send] });
   pg.nav.firstChild.replaceWith(navText('取消', () => nav.back()));
-  pg.el.classList.add('as-fo-cp');
+  pg.el.classList.add('as-fo-cp'); if (o.half) pg.el.classList.add('is-half');   // 评论、转发：只占下半屏，上面的帖子还看得到、能划
   pg.body.append(title || '', body, trBox, pv, h('div.as-fo-cp__chips', o.chips || ''), h('div.as-fo-cp__tools', tools));
+  // 半屏写着的时候，上面那页只能看、能划，点不动（不然会在写字页上面再叠页面）；写字页关了就恢复
+  const under = o.half && nav.top()?.el, eat = e => { if (pg.el.isConnected && !pg.el.classList.contains('is-leaving')) { e.stopPropagation(); e.preventDefault(); } else under.removeEventListener('click', eat, true); };
+  if (under) under.addEventListener('click', eat, true);
   nav.push(pg.el); body.focus();
 }
 /** 发帖：选版块 / 小组、来自；微博样式没有标题 */
@@ -386,7 +389,7 @@ function homePane(feeds, isHome) {
     for (const [k, el] of Object.entries(made)) el.hidden = k !== f;
   }
   return { el: box, title: sw, left: isHome ? [h('button.as-fo-navgroups', { onclick: openGroups }, W('forum.group'))] : [],
-    right: [navBtn('search', '搜索', () => openSearch('')), refresh, trTog(), ...E.isLent() ? [] : [h('span.as-fo-navpost', navBtn('edit', word('forum.post.new'), () => compose(R.feed)))]],   // TA 手机里不替 TA 发帖
+    right: [navBtn('search', '搜索', () => openSearch('')), trTog(), refresh, ...E.isLent() ? [] : [h('span.as-fo-navpost', navBtn('edit', word('forum.post.new'), () => compose(R.feed)))]],   // TA 手机里不替 TA 发帖
     first: () => show(cur), feed: () => cur };
 }
 /* ---------- 消息：动态（关注的人新发的）/ 提醒（评论、赞）/ 私信；样子定有哪几栏 ---------- */
@@ -615,7 +618,7 @@ const runThread = (p, opts) => jobs['thread:' + p.id] ? null : go('thread:' + p.
 });
 /** 回帖：点底下那条、或者点某一层弹出来；to = 回哪一楼（'' 回帖子） */
 function replySheet(p, to, floors) {
-  writePage({ head: word('forum.act.comment'), ph: to ? '回复 ' + E.floorWho(p, p.floors.find(x => x.id === to)) : word('forum.reply.ph'), done: async ({ text, tr }) => {
+  writePage({ half: true, head: word('forum.act.comment'), ph: to ? '回复 ' + E.floorWho(p, p.floors.find(x => x.id === to)) : word('forum.reply.ph'), done: async ({ text, tr }) => {
     const f = await E.reply(p, text, to, tr);
     putFloor(floors, p, f, p.floors.length - 1, true);
     // 不自动出：点评论键时，楼里我还没人回的那几层会让被我回的人来回（看 ask）
