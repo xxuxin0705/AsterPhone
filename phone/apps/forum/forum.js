@@ -310,7 +310,7 @@ function writePage(o) {
 }
 /** 发帖：选版块 / 小组、来自；微博样式没有标题 */
 function compose(b0) {
-  let board = ['follow', 'all'].includes(b0) || !E.groupOf(b0) ? 'global' : b0;
+  let board = ['follow', 'all', 'anon'].includes(b0) || !E.groupOf(b0) ? 'global' : b0;
   const from = fromChip(''), vis = visChip(''), where = h('div.as-fo-pick', E.boards().map(g => h('button' + (g.id === board ? '.is-on' : ''), { dataset: { b: g.id }, onclick: () => {
     board = g.id; where.querySelectorAll('button').forEach(x => x.classList.toggle('is-on', x.dataset.b === board)); vis.hidden = board === 'anon';   // 匿名区没有谁能看
   } }, g.base ? word('forum.tab.' + g.id) : g.name)));
@@ -533,7 +533,9 @@ function mePane(p) {
   const bar = h('div.as-fo-editbar', { hidden: true }, h('span', ib('download', '导入', importMe), ib('upload', '导出', exportMe), ib('bookmark', '存成套装', () => saveSet('me:' + E.F().cur))), h('b', '编辑主页'), h('span', h('button.is-done', { onclick: () => edit(false) }, '完成')));
   const edit = on => { bar.hidden = !on; R.meEdit(on); if (!on) toast('已保存'); };
   p.el.querySelector('.as-navbar').append(bar);   // 盖在原来的顶栏上，高度、位置都跟顶栏一样
-  return { el: box, title: E.who({ k: 'me', id: E.curAcc().id }).name, onShow: () => {}, right: [navBtn('search', '搜索', () => openSearch('')), navBtn('edit', '编辑主页', () => edit(true)), trTog(), navBtn('gear', '设置', openSettings)] };
+  return { el: box, title: E.who({ k: 'me', id: E.curAcc().id }).name, onShow: () => {}, right: [navBtn('search', '搜索', () => openSearch('')), navBtn('edit', '编辑主页', () => edit(true)), trTog(),
+    // TA 的手机里：没有设置（那是你论坛的设置），换成切大号 / 小号
+    E.isLent() ? (E.F().accounts.length > 1 ? navBtn('users', '换号', async () => { const v = await actionSheet('换号', E.F().accounts.map(a => ({ value: a.id, label: E.accName(a), active: a.id === E.F().cur }))); if (v && v !== E.F().cur) { E.F().cur = v; R.meSwitch(); } }) : '') : navBtn('gear', '设置', openSettings)] };
 }
 /** 发现 / 小组页：样子放哪些积木；发现页第一块是搜索框时放到顶栏 */
 function blocksPane(kind, title) {

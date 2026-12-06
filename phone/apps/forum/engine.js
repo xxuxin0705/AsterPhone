@@ -15,7 +15,7 @@ import { loadSets } from './dress.js';
 
 export const F = () => state.forum;
 export const A = () => state.apps.forum;
-export const BOARDS = ['follow', 'local', 'global', 'anon'];
+export const BOARDS = ['follow', 'local', 'global'];   // 匿名区去掉了（作者定的：想匿名就用小号）；以前的匿名帖挪到全球，还是显示匿名
 
 /* ---------- 帖子存在 kv ---------- */
 let D = null, Dkey = null;
@@ -25,6 +25,7 @@ export async function load() {
   const k = win.key; let d = null;
   try { d = await kvGet('forum:' + k); } catch (e) { log('warn', '论坛', '读不到帖子：' + e.message); }
   Dkey = k; D = d || { posts: [], dms: {} };
+  D.posts.forEach(p => { if (p.board === 'anon') p.board = 'global'; });
   return D;
 }
 let lent = false;
@@ -88,7 +89,7 @@ export function groupOf(id) {
   const g = F().groups.find(x => x.id === id);
   return BASE[id] ? { id, name: word('forum.tab.' + id), intro: '', ...g, base: true } : g || null;
 }
-export const boards = () => [...['local', 'global', 'anon'].map(groupOf), ...F().groups.filter(g => !BASE[g.id])];
+export const boards = () => [...['local', 'global'].map(groupOf), ...F().groups.filter(g => !BASE[g.id])];
 export const groupName = id => (groupOf(id) || {}).name || '';
 
 /* ---------- 谁是谁 ---------- */
@@ -181,7 +182,7 @@ function setup(board) {
   if (!f.region) out.push('地区：地名（按正文判断故事发生在哪）');
   if (f.bots.length < 6 && board !== 'anon') { out.push(`号｜名字｜主题｜一句简介（再起 ${6 - f.bots.length} 个营销号，一行一个）`); rules.push(BOT_RULES); }
   if (board === 'global') out.push('热榜｜话题｜热度数字（最多 10 行，这个世界里现在大家在议论的事）');
-  const need = ['local', 'global', 'anon'].filter(id => !f.groups.some(g => g.id === id)), more = f.groups.filter(g => !BASE[g.id]).length < 3;
+  const need = ['local', 'global'].filter(id => !f.groups.some(g => g.id === id)), more = f.groups.filter(g => !BASE[g.id]).length < 3;
   if (need.length || more) out.push(`小组｜${need.map(id => BASE[id]).concat(more ? ['新'] : []).join('/')}｜名字｜一句简介｜人数（${need.length ? `给${need.map(id => BASE[id] + '版').join('、')}各起一个这个世界里的名字` : ''}${need.length && more ? '；' : ''}${more ? '再按这个世界起 3～5 个大家会去的兴趣小组，写「小组｜新｜…」' : ''}）`);
   return out.length ? `\n\n先写下面这些行，写完单独一行 === 再写帖子：\n${out.join('\n')}${rules.join('')}` : '';
 }
@@ -205,7 +206,7 @@ const atMe = board => (fixedNpc().length ? `【固定的号】这些人在论坛
 
 /** 刷一批帖。opts.pick：额外要求（话题、只让谁发）；opts.only：只能由这些号发（'b:id' / 'c:id'） */
 export async function feed(board, { pick = '', only = null, count = A().count || 6, open = new Set() } = {}, stop) {
-  const d0 = await load();
+  const d0 = await load(); if (board === 'anon') board = 'global';   // 匿名区没了：以前存的样子里还留着那一栏的，当全球刷
   const st = story(), book = board === 'anon' ? null : await photoBook(onForum());
   const raw = await generate({ conn: resolveConn('text', 'forum'), system: '', app: '论坛', stop,
     prompt: compose('forumFeed', { imgen: imgEnRule('forum'), board: boardText(board), platform: platform(), count, story: st, time: time.forPrompt(),
@@ -269,7 +270,8 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
   // 我收藏 / 赞过 / 评论过 / 转发过的、@ 了我的、正开着的。查手机里刷：「我」就是 TA，按 TA 的关注、赞过算；你论坛里本来就有的帖不动（D.real）
   const fol = new Set(f.follows || []), fav = new Set(f.favs || []), rp = new Set(D.posts.map(p => p.rp).filter(Boolean)), my = [...mine].map(n => '@' + n);
   const hit = p => board === 'all' ? p.board !== 'anon' : p.board === board;
-  if (!pick && !only && board !== 'follow') D.posts = D.posts.filter(p => !hit(p) || D.real?.has(p.id) || p.by.k === 'me' || p.by.k === 'c' || p.sub || fol.has(keyOf(p.by)) || fav.has(p.id) || p.liked || rp.has(p.id) || open.has(p.id)
+  const alts = new Set(Object.values((shadow.forum || F()).people || {}).map(x => x.alt).filter(Boolean));   // 手机里的人的小号发的也留着
+  if (!pick && !only && board !== 'follow') D.posts = D.posts.filter(p => !hit(p) || D.real?.has(p.id) || p.by.k === 'me' || (p.by.k === 'n' && alts.has(p.by.name)) || p.by.k === 'c' || p.sub || fol.has(keyOf(p.by)) || fav.has(p.id) || p.liked || rp.has(p.id) || open.has(p.id)
     || (p.floors || []).some(x => x.by.k === 'me') || my.some(n => p.text.includes(n)));
   D.posts.unshift(...got.slice(0, count + 2)); prune();
   await save();
@@ -324,7 +326,7 @@ const VISN = { fans: '这条只有关注了楼主的人看得到，来评论的�
 /** 给这条帖出几层楼（自己发的帖、以前没带评论的帖第一次点开，或者「再来一些」） */
 export async function thread(p, stop, { focus = '', count } = {}) {
   await load();
-  const st = story(), anon = p.board === 'anon', first = !(p.floors || []).length;
+  const st = story(), anon = p.board === 'anon' || !!p.by.anon, first = !(p.floors || []).length;
   const raw = await generate({ conn: resolveConn('text', 'forum'), system: '', app: '论坛', stop,
     prompt: compose('forumThread', { thread: threadText(p), platform: platform(), story: st, time: time.forPrompt(), count: count || (first ? '10～15' : '5～8'),
       world: (await worldBlock(st, anon ? [] : crowd(), '', '', false, 'forum')).world, people: anon ? '（匿名区：名字都写「匿名 几号」，同一个人编号不变，楼主写「楼主」）' : posters('local'),
@@ -356,7 +358,7 @@ export async function post({ board, title = '', text, tr = '', pic = '', rp = ''
 }
 /** 我回一层：to = 回哪一楼（'op' 楼主）；在自己的帖里回就是楼主 */
 export async function reply(p, text, to = '', tr = '') {
-  const by = p.by.k === 'me' && p.by.id === curAcc().id ? { ...p.by, op: true } : meBy(p.board === 'anon');
+  const by = p.by.k === 'me' && p.by.id === curAcc().id ? { ...p.by, op: true } : meBy(p.board === 'anon' || !!p.by.anon);   // 以前的匿名帖（挪到全球了）底下还是匿名回
   if (by.anon && !by.op) by.no = p.myNo || (p.myNo = Math.max(0, ...(p.floors || []).map(f => f.by.no || 0)) + 1);
   const f = { id: uid('ff'), by, to, text, tr, likes: 0, ...time.stamp() };
   (p.floors = p.floors || []).push(f); p.cmts++;
