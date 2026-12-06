@@ -812,7 +812,7 @@ function userView(by, host) {
   const mainOf = () => { const w = E.who(by), o = O(); return h('div.as-fo-user__main', avaBox, h('div.as-fo-user__name', trEl({ text: w.name, tr: w.zh }, h('span')), vipEl(w), w.v ? vMark() : null),
     (w.v || o.cert) && certOf() || editing ? h('div.as-fo-user__cert', icon('shield', 16, 1.7), (w.v || o.cert) && certOf() || ph('认证')) : null,
     w.ip || editing ? h('div.as-fo-user__cert.is-ip', w.ip ? 'IP属地：' + w.ip : ph('IP 属地')) : null,
-    h('div.as-fo-user__bio', (o.bio ?? (b ? b.bio : w.bio || '')) || (editing ? ph('简介') : '')), tagsOf(),
+    h('div.as-fo-user__bio', (o.bio ?? (b ? botBio(b) : w.bio || '')) || (editing ? ph('简介') : '')), tagsOf(),
     h('div.as-fo-user__nums', n(o.fans ?? fans, 'forum.fans'), n(o.follows ?? (mine ? (state.forum.follows || []).length : 20 + seed % 400), 'forum.follows'), n(o.likes ?? (b ? b.fans * 7 : 100 + seed % 90000), 'forum.likes'))); };
   let main = mainOf();
   const refresh = () => { const m = mainOf(); main.replaceWith(m); main = m; paint(); applyTexts(); };
@@ -981,6 +981,8 @@ function avaPick(get, set, name, frame = () => '') {
   b.paint = () => b.replaceChildren(addFrame(avatar(get(), name, 64), frame()));   // 戴着选的框给你看
   b.paint(); return b;
 }
+// 营销号的简介都带一句「XX博主」（以前起的没带，显示时补上）
+const botBio = b => !b.topic || /博主/.test(b.bio || '') ? b.bio || '' : [b.topic.replace(/博主$/, '') + '博主', b.bio].filter(Boolean).join(' · ');
 /** 改别人的资料：先填上现在看到的样子，保存后这个人的主页、帖子、评论一起换 */
 function editUser(by, v) {
   const w = E.who(by), o = E.over(by), now = v.now(), c = by.k === 'c' && contact(by.id);
