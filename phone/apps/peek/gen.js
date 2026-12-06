@@ -46,13 +46,16 @@ export const FORMS = {
 ＃小号｜※{{char}} 用小号发的帖（不想让熟人看到的心事、吐槽，一两句到一小段，不点名）｜几天前几点发的（写「天数 时:分」）｜几个赞（只写数字）
 ＃草稿｜※标题｜※写了没发出去的正文
 ＃推荐｜发帖人的网名｜※标题｜※正文｜几个赞｜几条评论｜几次转发｜来自（手机型号或客户端）
-＃收藏｜发帖人的网名｜※标题｜※正文｜几个赞｜几条评论｜几次转发｜来自
-＃赞过｜发帖人的网名｜※标题｜※正文｜几个赞｜几条评论｜几次转发｜来自
 ＃关注｜{{char}} 在论坛关注的号（网名，用顿号隔开，5～15 个：认识的人、喜欢的博主、网友；下面列的手机里的人只写 {{char}} 认识的）
-＃搜索｜※最近搜过的词（5～8 个，用顿号隔开，最近搜的在前面）
 ＃私信｜对方的网名｜这句谁说的（自己 / 对方）｜※内容
-＃回帖｜{{user}} 的帖子编号（下面列的那几条）｜※{{char}} 在那条帖子底下回的话
-（帖子是 {{char}} 用自己的论坛网名公开发的，1～3 条，每条帖子写完紧跟着写它底下的 2～5 条评论和 0～2 条转发（网友、熟人都行，不替 {{user}} 写；评论要有来有回，有人回别人、被回的再回过去、博主也出来回）；推荐的每条也一样紧跟着写评论和转发；小号发的 0～1 条，真有想躲着人说的才写；草稿 0～2 条，有才写；推荐是论坛照 {{char}} 平时爱看的推给 TA 的别人的帖子，3～5 条；收藏、赞过各 2～4 条，是别人的帖子；私信写 1～3 个网友，每人 3～8 句，同一个人的挨着写、按先后，不要写和 {{user}} 的；帖子、评论、私信像真微博那样：短、带 emoji、现代背景就用真的网络用语，评论区有人抢沙发、复读、@ 朋友来看、阴阳怪气，博主回得随便；网友网名像真网友起的，剧情里认识的人写成「网名〔真名〕」，手机里的人只用列出来的网名）`,
+＃回帖｜下面列的论坛帖子编号｜※{{char}} 在那条帖子底下评论的话
+＃转帖｜下面列的论坛帖子编号｜※{{char}} 转发时说的话
+（只写 {{char}} 自己在论坛上干了什么。写多少照 TA 的人设和最近的事来：爱上网的多写，不爱上网的少写，最近没什么可写的那一种就不写，不用凑。
+- 帖子：{{char}} 用自己的论坛网名公开发的，最多 3 条；每条写完紧跟着写它底下收到的评论（最多 6 条）和转发（最多 2 条）：网友、熟人都行，不替 {{user}} 写；评论有来有回，有人回别人、被回的再回过去、博主也出来回。
+- 小号：真有想躲着人说的才写，最多 1 条。草稿：写了没发出去的，最多 2 条。
+- {{char}} 去评论、转发别人的帖，加起来最多 5 条：一部分是下面列出来的论坛上的帖（写「回帖」「转帖」），一部分是 TA 刷到的别的帖（写一行「推荐」，紧跟着写 TA 的「评论」或「转发」，评论人、转发人写 TA 的网名；也可以再带一两条别人的评论）。哪边多哪边少，照 TA 跟谁熟、最近关心什么来。
+- 私信：最多 3 个网友，每人 3～8 句，同一个人的挨着写、按先后，不要写和 {{user}} 的。
+帖子、评论、私信像真微博那样：短、带 emoji、现代背景就用真的网络用语，评论区有人抢沙发、复读、@ 朋友来看、阴阳怪气，博主回得随便；网友网名像真网友起的，剧情里认识的人写成「网名〔真名〕」，手机里的人只用列出来的网名）`,
   音乐: '＃资料｜粉丝数（只写数字）｜等级（1～10）｜一共听了多少小时（只写数字）\n＃最近｜歌名 - 歌手（最近在听的歌，一行一首，5～10 行，只从下面 {{char}} 的歌单里挑，照最近的剧情和心情挑，最近听的写在前面）\n＃搜索｜最近搜过的词（5～8 个，用顿号隔开，最近搜的在前面：歌名、歌手、记不全的一句歌词、跟最近的事有关的词）\n＃关注｜关注的歌手（用顿号隔开）\n（资料、搜索、关注各写一行）',
   屏幕使用时间: '应用名｜今天用了多少分钟（只写数字）\n（写 6～8 个，从多到少）',
   相册: `＃图库｜这张照片拍的是什么（一句话写清画面；拍到人就写名字，TA 自己也写名字或「自拍」，别用「少年」「他」代替；横着拍的在最后加「〔横〕」）｜几天前几点拍的（写「天数 时:分」，天数今天是 0）｜地点｜从哪来（相机拍的写「相机」，截屏写「截屏」，别的 App 里存下来的写那个 App 的名字）
@@ -146,11 +149,18 @@ export function hang(rows, which, posts, E, me, fix = b => b) {
 const foList = async c => {
   const P = ((await kvGet('forum:' + win.key).catch(() => null)) || { posts: [] }).posts, who = c.name || nameOf(c), me = myName();
   const E = await import('../forum/engine.js'), W = (await import('../forum/looks.js')).word, A = (shadow.forum || state.forum).accounts, ns = [c.name, c.nick, c.remark, nameOf(c), E.netName(c)].filter(Boolean), L = P.filter(p => p.by.k === 'c' && p.by.id === c.id).slice(0, 5);
-  const U = P.filter(p => p.by.k === 'me' && !p.by.anon && p.vis !== 'self' && !(p.floors || []).some(f => f.by.k === 'c' && f.by.id === c.id)).slice(0, 8);
+  const alt = FO().people[c.id]?.alt, done = p => (p.floors || []).some(f => f.by.k === 'c' && f.by.id === c.id) || P.some(x => x.quiet && x.rp === p.id && x.by.k === 'c' && x.by.id === c.id);   // TA 评论过、转发过的不再列
+  const U = P.filter(p => p.by.k === 'me' && !p.by.anon && !p.quiet && p.vis !== 'self' && !done(p)).slice(0, 8);
+  // 你论坛里别人的帖（剧情里的人、营销号、网友）：TA 想评论、转发就挑这里的
+  const O = P.filter(p => p.by.k !== 'me' && !p.by.anon && !p.quiet && !p.hid && !(p.by.k === 'c' && p.by.id === c.id) && !(alt && p.by.name === alt) && !done(p)).slice(0, 6);
   const kn = E.onForum().filter(x => x.id !== c.id).map(x => `${E.netName(x)}（${nameOf(x)}）`);
-  const alt = FO().people[c.id]?.alt;
-  return { ids: U.map(p => p.id), t: `\n${who} 在论坛的网名是「${E.netName(c)}」${alt ? `，另有一个小号「${alt}」（别人不知道是 TA，只有「小号」那几行用它）` : '，公开发帖、评论只用这一个号'}。\n论坛上的熟人（网名（真名））：${[`${E.accName(A.find(a => a.id === 'main'))}（${me}）`, ...kn].join('、')}` + (W('forum.title.need') === 'no' ? `\n这个论坛像「${W('forum.platform')}」，不用标题：所有「标题」格一律空着。` : '') + (L.length ? `\n${who} 以前在论坛发过这些（别再发一样的）：\n${L.map(p => '- ' + (p.tr || p.text).slice(0, 60)).join('\n')}` : '')
-    + (U.length ? `\n下面这些帖 ${who} 看得到（大号是 ${me} 的，小号别人不知道是谁；@ 了 ${who} 的一定回，别的大多也会回）：\n${U.map((p, i) => `${i + 1}. （${E.accName(A.find(a => a.id === p.by.id))}${p.by.id === 'main' ? `，就是 ${me}` : ''} 发的）${ns.some(n => p.text.includes('@' + n)) ? `〔@了${who}〕` : ''}${(p.tr || p.text).slice(0, 120)}`).join('\n')}` : `\n（${me} 没有 ${who} 要回的帖：「回帖」不写）`) };
+  const bots = (FO().bots || []).map(b => b.name), must = E.cast(c.id);
+  return { ps: [...U, ...O], t: `\n${who} 在论坛的网名是「${E.netName(c)}」${alt ? `，另有一个小号「${alt}」（别人不知道是 TA，只有「小号」那几行用它）` : '，公开发帖、评论只用这一个号'}。\n论坛上的熟人（网名（真名））：${[`${E.accName(A.find(a => a.id === 'main'))}（${me}）`, ...kn].join('、')}` + (W('forum.title.need') === 'no' ? `\n这个论坛像「${W('forum.platform')}」，不用标题：所有「标题」格一律空着。` : '') + (L.length ? `\n${who} 以前在论坛发过这些（别再发一样的）：\n${L.map(p => '- ' + (p.tr || p.text).slice(0, 60)).join('\n')}` : '')
+    + (must.length ? `\n这次 ${must.join('、')} 一定要出现：去 ${who} 的帖子底下评论，或者私信 ${who}（照他们跟 ${who} 熟不熟来，不熟的就是路过评论一句；名字写成「网名〔真名〕」）` : '')
+    + (bots.length ? `\n论坛上的营销号：${bots.join('、')}（「推荐」的发帖人是营销号的，就用这几个名字）` : '')
+    + (U.length ? `\n下面这些帖 ${who} 看得到（大号是 ${me} 的，小号别人不知道是谁；@ 了 ${who} 的一定回，别的大多也会回）：\n${U.map((p, i) => `${i + 1}. （${E.accName(A.find(a => a.id === p.by.id))}${p.by.id === 'main' ? `，就是 ${me}` : ''} 发的）${ns.some(n => p.text.includes('@' + n)) ? `〔@了${who}〕` : ''}${(p.tr || p.text).slice(0, 120)}`).join('\n')}` : '')
+    + (O.length ? `\n论坛上最近的帖，${who} 刷得到，想评论、转发就挑（不想的不用写）：\n${O.map((p, i) => `${U.length + i + 1}. （${E.who(p.by).name} 发的）${(p.tr || p.text).slice(0, 80)}`).join('\n')}` : '')
+    + (U.length || O.length ? '' : '\n（没有列出论坛上的帖：「回帖」「转帖」不写）') };
 };
 const calList = async c => {
   if (!state.apps.memory.on) return '';
@@ -268,13 +278,13 @@ export async function make(c, names, done) {
   if (job) return;
   const ac = new AbortController(); job = { ac, who: c.id };
   try {
-    let old = [], foIds = [], step = `正在写${nameOf(c)}的手机…`;   // AI 写完后还要用机翻补漏掉的外文：提示条换成「补外文 几 / 几」，不然只剩个圈在转
+    let old = [], foPs = [], step = `正在写${nameOf(c)}的手机…`;   // AI 写完后还要用机翻补漏掉的外文：提示条换成「补外文 几 / 几」，不然只剩个圈在转
     const got = await waiting(() => step, async stop => {
       const prev = ((await kvGet('peek:' + c.id).catch(() => null))?.apps?.备忘录?.rows) || [];   // 上次的备忘录都还在：这次只加新的
       const story = storyText(S().floors || 30) || '（暂无）', now = time.isStory() ? time.story() : null;
       const ch = chatForContact(c.id, false), history = ch ? historyText(await getMsgs(ch.id), c, 30) : '（还没有聊过）';   // 手机上和你刚聊的：TA 手机里的东西要跟得上   // 正文只发最近几楼（TA 的设置里选）：发得越多越慢，也越容易被接口的审核拦下
       old = names.includes('相册') ? await noEn(c) : [];
-      const days = names.includes('日历') ? await calList(c) : '', songs = names.includes('音乐') ? await songList(c) : '', fo = names.includes('论坛') ? await foList(c) : { t: '', ids: [] }; foIds = fo.ids;
+      const days = names.includes('日历') ? await calList(c) : '', songs = names.includes('音乐') ? await songList(c) : '', fo = names.includes('论坛') ? await foList(c) : { t: '', ps: [] }; foPs = fo.ps;
       const pics = names.includes('备忘录') ? newInks(c) : [], images = await inkImages(pics);   // 共用的备忘录里新画的，TA 这次也一起看（和私聊里一样，看过就不再带）
       const raw = await generate({ conn: connOf(), system: '', app: '查手机', stop, images, resume: S().fill ? S().fillMax || 3 : 0,
         prompt: compose('peek', { char: c.name || nameOf(c), user: myName(), persona: personaOf(c) || '（没有写）', user_persona: myPersona() || '（没有写）',
@@ -318,7 +328,8 @@ export async function make(c, names, done) {
       hang(got.论坛, '帖', all, E, me);
       const rp2 = all.filter(Boolean).flatMap(p => { const r = (p.rps || []).map(f => E.rpPost(p, f)); delete p.rps; return r; });   // 转发 TA 的帖：是转发的那个人主页上的帖
       const re = {};
-      for (const r of got.论坛.filter(r => r[0] === '回帖')) { const id = foIds[no(r[1]) - 1], f = id && fl({ k: 'c', id: c.id }, r[2], Date.now()); if (f) (re[id] ||= []).push(f); }
+      const rp3 = [];   // TA 回、转你论坛里的帖：回的接到那条帖底下，转的是 TA 主页上的一条
+      for (const r of got.论坛.filter(r => r[0] === '回帖' || r[0] === '转帖')) { const p = foPs[no(r[1]) - 1], f = p && fl({ k: 'c', id: c.id }, r[2], Date.now()); if (f) r[0] === '回帖' ? (re[p.id] ||= []).push(f) : rp3.push(E.rpPost(p, f)); }
       // 小号发的：在你的论坛里就是个不认识的网友（小号名字起一次就固定）
       const P = FO().people[c.id] ||= {}, an = got.论坛.find(r => r[0] === '小号名' && r[1]);
       const hadAlt = P.alt;
@@ -328,8 +339,8 @@ export async function make(c, names, done) {
       if (P.alt !== hadAlt && [E.netName(c), ...FO().accounts.map(E.accName), ...E.knownNames()].includes(P.alt)) P.alt += '_' + String(Date.now()).slice(-4);   // 和别的号撞名：加个尾巴
       if (P.alt !== hadAlt) commit('forum');
       const ps = [...all.filter(Boolean), ...alts.map((r, j) => { const [text, tr] = takeTr(r[1]), [dd, mm] = dayMin(r[2], j + 1);
-        return { id: uid('fp'), board: 'global', by: { k: 'n', name: P.alt }, title: '', text, tr, img: '', pic: '', rp: '', dev: '', likes: parseInt(r[3]) || 0, cmts: 0, reposts: 0, floors: null, at: Math.min(Date.now(), new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() - dd, mm / 60 | 0, mm % 60).getTime()), ...(st && { st: { d: st.day - dd, m: mm } }), ...(Math.random() < .35 ? {} : { hid: 1 }) }; }), ...rp2];   // hid：小号的帖不一定刷得到，三成多进推荐，其余只在那个号的主页、搜索里
-      got.论坛 = got.论坛.filter(r => !['帖子', '回帖', '小号', '小号名'].includes(r[0]) && !(['评论', '转发'].includes(r[0]) && foRef(r[1])?.[0] === '帖')); wrote = ps.length + Object.keys(re).length;   // 推荐底下的评论、转发留着，打开 TA 的论坛时再挂
+        return { id: uid('fp'), board: 'global', by: { k: 'n', name: P.alt }, title: '', text, tr, img: '', pic: '', rp: '', dev: '', likes: parseInt(r[3]) || 0, cmts: 0, reposts: 0, floors: null, at: Math.min(Date.now(), new Date(n0.getFullYear(), n0.getMonth(), n0.getDate() - dd, mm / 60 | 0, mm % 60).getTime()), ...(st && { st: { d: st.day - dd, m: mm } }), ...(Math.random() < .35 ? {} : { hid: 1 }) }; }), ...rp2, ...rp3];   // hid：小号的帖不一定刷得到，三成多进推荐，其余只在那个号的主页、搜索里
+      got.论坛 = got.论坛.filter(r => !['帖子', '回帖', '转帖', '小号', '小号名'].includes(r[0]) && !(['评论', '转发'].includes(r[0]) && foRef(r[1])?.[0] === '帖')); wrote = ps.length + Object.keys(re).length;   // 推荐底下的评论、转发留着，打开 TA 的论坛时再挂
       try { if (ps.length) posted = await E.addPosts(ps); if (wrote > ps.length) await E.addFloors(re); }   // 放不进论坛也别耽误别的应用存下来
       catch (e) { log('error', '查手机', '没放进论坛：' + e.message, e); }
     }

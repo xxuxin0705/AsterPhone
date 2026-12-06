@@ -5,6 +5,7 @@ import { h, pickFile, fileToDataURL } from '../../core/util.js';
 import { state, commit, contact, friends, kvSet } from '../../core/store.js';
 import { page, navBtn, navText, icon, avatar, empty, badge, toast, waiting, busy, aiCount, group, item, field, toggleItem, segmented, actionSheet, dialog, btn, sheet, input, textarea, pickImage, fxRow, colorWheel, nudger } from '../../core/ui.js';
 import * as nav from '../../core/nav.js';
+import { log } from '../../core/log.js';
 import { applyTexts } from '../../core/skin.js';
 import { addFrame, pickDeco, decoName, loadImg, deco, frameOf } from '../../core/deco.js';
 import { LANGS, langName, langFor, translate, liveTr, myOut, myLang } from '../../core/translate.js';
@@ -154,8 +155,10 @@ function postMenu(p) {
   const by = p.by, k = keyOf(by), other = !by.anon && by.k !== 'me';
   return h('button.as-fo-post__menu', { 'aria-label': '更多', onclick: async e => {
     e.stopPropagation();
+    const list = e.currentTarget.closest('.as-fo-list'), home = list && R?.el.contains(list) && !R.el.classList.contains('is-picking');   // 首页的帖能多选
     const v = await actionSheet(E.who(by).name, [...(other ? [{ value: 'f', label: following(k) ? '取消关注' : '关注', icon: 'user' }] : []), ...(by.k === 'me' && !by.anon && !E.isReal(p.id) ? [{ value: 'top', label: p.top ? '取消置顶' : '置顶', icon: 'star' }] : []),
-      ...E.isReal(p.id) ? [] : [{ value: 'edit', label: '编辑', icon: 'edit' }], { value: 'del', label: '删除', icon: 'trash', danger: true }]);   // 查手机里：你论坛本来就有的帖不在这里改
+      ...E.isReal(p.id) ? [] : [{ value: 'edit', label: '编辑', icon: 'edit' }], ...home ? [{ value: 'pick', label: '多选', icon: 'list' }] : [], { value: 'del', label: '删除', icon: 'trash', danger: true }]);   // 查手机里：你论坛本来就有的帖不在这里改
+    if (v === 'pick') pickPosts(list, p.id);
     if (v === 'f') doFollow(k, E.who(by).name);
     if (v === 'top') pin(p);
     if (v === 'edit') editPost(p);
@@ -165,6 +168,24 @@ function postMenu(p) {
       toast('已删除');
     }
   } }, icon('down', 16, 1.6));
+}
+/** 首页多选删帖：这一栏的帖左边出勾，底栏换成「全选 · 删除 · 取消」；只改勾，不重画 */
+function pickPosts(list, first) {
+  const root = R.el, tb = root.querySelector(':scope > .as-fo-tabbar'), sel = new Set([first]), ck = a => a.querySelector(':scope > .as-chat-check'), arts = () => [...list.querySelectorAll(':scope > article.as-fo-post[data-id]')], cards = () => arts().filter(ck);   // 多选时新刷出来的不带勾，不算
+  const mark = () => { cards().forEach(a => ck(a)?.classList.toggle('is-active', sel.has(a.dataset.id))); allBtn.lastChild.textContent = sel.size && sel.size === cards().length ? '全不选' : '全选'; del.disabled = !sel.size; };
+  const allBtn = h('button', { onclick: () => { const all = sel.size < cards().length; sel.clear(); if (all) cards().forEach(a => sel.add(a.dataset.id)); mark(); } }, icon('check', 22, 1.7), h('span', '全选'));
+  const del = h('button.is-danger', { onclick: async () => {
+    if (!(await dialog({ title: `删除 ${sel.size} 条？`, confirm: '删除', danger: true }))) return;
+    let n = 0;
+    try { for (const id of sel) { await E.removePost(id); document.querySelectorAll(`article.as-fo-post[data-id="${id}"]`).forEach(a => a.remove()); n++; } toast(`删了 ${n} 条`); }
+    catch (e) { log('error', '论坛', '删帖没删完：' + e.message, e); toast(`删了 ${n} 条，剩下的没删成`); }
+    off();
+  } }, icon('trash', 22, 1.7), '删除');
+  const bar = h('div.as-chat-selectbar.as-fo-selbar', allBtn, del, h('button', { onclick: () => off() }, icon('close', 22, 1.7), '取消'));
+  const tap = e => { e.stopPropagation(); e.preventDefault(); const a = e.target.closest('article.as-fo-post[data-id]'); if (!a || !ck(a)) return; sel.has(a.dataset.id) ? sel.delete(a.dataset.id) : sel.add(a.dataset.id); mark(); };
+  function off() { list.removeEventListener('click', tap, true); cards().forEach(a => ck(a)?.remove()); bar.remove(); tb.hidden = false; root.classList.remove('is-picking'); }
+  arts().forEach(a => a.prepend(h('span.as-chat-check', icon('check', 14, 2.6))));
+  list.addEventListener('click', tap, true); tb.hidden = true; root.classList.add('is-picking'); root.append(bar); mark();
 }
 function editPost(p) {
   // 发成外语的帖子：改的是中文那份，改了按映像里我说的语言重翻
@@ -371,6 +392,7 @@ function homePane(feeds, isHome) {
   const sw = h('div.as-fo-switch', feeds.map(f => h('button', { dataset: { f: f.feed }, onclick: () => show(f.feed) }, f.text)));
   const box = h('div.as-fo-feeds');
   const refresh = h('span.as-fo-refresh', feeds.map(f => jobBtn('feed:' + f.feed, () => [icon('repeat', 20, 1.9)], () => {
+    if (E.isLent()) { E.regen(); return; }
     if (f.feed === 'follow' && !(state.forum.follows || []).length) { toast('还没有关注的人'); return; }
     feedTo(f.feed);
   })));
@@ -650,7 +672,7 @@ function openPost(p) {
   const stat = (k, n, on, go2) => h('button.as-fo-stat__item' + (on ? '.is-on' : ''), go2 ? { onclick: go2 } : {}, W(k), h('span', E.fmt(n)));
   function onlyOp() { const b = h('button.as-fo-sort__op', { onclick: () => { floors.classList.toggle('is-op-only'); b.classList.toggle('is-on'); } }, W('forum.only.op')); return b; }
   floors.addEventListener('click', e => { const el = e.target.closest('.as-fo-floor'); if (!el || e.target.closest('button, .as-fo-floor__ava')) return; replySheet(p, el.dataset.id, floors); });
-  pg.body.append(card(p, true), h('div.as-fo-stat', stat('forum.act.repost', p.reposts, false, () => showRp(true)), stat('forum.act.comment', p.cmts, true, () => showRp(false)), stat('forum.act.like', p.likes), stat('forum.act.fav', 0)),
+  pg.body.append(card(p, true), h('div.as-fo-stat', stat('forum.act.repost', p.reposts, false, () => showRp(true)), stat('forum.act.comment', p.cmts, true, () => showRp(false)), stat('forum.act.like', p.likes)),
     sort, floors, rps);
   pg.el.append(h('div.as-fo-dock', accChip(), h('button.as-fo-dock__pill', { onclick: () => replySheet(p, '', floors) }, W('forum.reply.ph')),
     act('repost', p.reposts, () => repost(p)), act('comment', p.cmts, () => replySheet(p, '', floors)), likeBtn(p)));
@@ -779,14 +801,14 @@ function userView(by, host) {
     list.classList.toggle('has-pinbg', !!(dr.pinbg || dr.pinbgfill));
     [ubar, tb].forEach(u0 => u0 && paintBar(u0, dr));
   }
-  // 查手机里看 TA 自己的主页：多几栏 TA 收藏的、赞过的、草稿箱（生成时 AI 写的）
-  const ta = mine && state.forum.ta, more2 = ta ? [['收藏', ta.favs], ['赞过', ta.liked], ['草稿箱', ta.drafts]].map(([t, ps]) => [t, h('div.as-fo-list.is-user', { hidden: true },
+  // 查手机里看 TA 自己的主页：多一栏草稿箱（生成时 AI 写的）
+  const ta = mine && state.forum.ta, more2 = ta ? [['草稿箱', ta.drafts]].map(([t, ps]) => [t, h('div.as-fo-list.is-user', { hidden: true },
     ps.length ? ps.map(p => t === '草稿箱' ? h('article.as-fo-post.as-fo-draft', p.title ? h('div.as-fo-post__title', p.title) : null, ...tx(p, 'as-fo-post__text')) : card(p)) : empty('还没有'))]) : [];
   const tabs = h('div.as-fo-user__tabs', tab, tabOf('相册', true), ...more2.map(([t, el]) => tabOf(t, false, el))), acc = mine && E.accOf(by.id), O = () => acc || E.over(by);   // 我的号的资料 / 我给别人改过的资料
   // 上面这块（头像、名字、V、认证、简介、橙色小字、数字）：改了资料只把这一块换掉
   let editing = false;
   // 改过（哪怕改成空的）就照改的来，空就是没有；我的号没填就是没有
-  const certOf = () => 'cert' in O() ? O().cert : acc ? '' : (b ? b.topic : ['生活', '美食', '情感', '摄影', '旅行', '游戏', '穿搭', '读书'][seed % 8] + '博主');
+  const certOf = () => 'cert' in O() ? O().cert : acc ? '' : (b ? b.topic.replace(/博主$/, '') + '博主' : ['生活', '美食', '情感', '摄影', '旅行', '游戏', '穿搭', '读书'][seed % 8] + '博主');
   const mainOf = () => { const w = E.who(by), o = O(); return h('div.as-fo-user__main', avaBox, h('div.as-fo-user__name', trEl({ text: w.name, tr: w.zh }, h('span')), vipEl(w), w.v ? vMark() : null),
     (w.v || o.cert) && certOf() || editing ? h('div.as-fo-user__cert', icon('shield', 16, 1.7), (w.v || o.cert) && certOf() || ph('认证')) : null,
     w.ip || editing ? h('div.as-fo-user__cert.is-ip', w.ip ? 'IP属地：' + w.ip : ph('IP 属地')) : null,
@@ -913,14 +935,11 @@ function openSearch(q0) {
   const find = async () => {
     const k = q.value.trim(), d = await E.load();
     const hit = k ? d.posts.filter(p => !p.quiet && [p.title, p.text, p.tr, E.who(p.by).name].some(x => x && x.includes(k))) : [];
-    if (hist) hist.hidden = !!k;
     res.replaceChildren(...hit.map(p => card(p)), k ? jobBtn('feed:global', () => [`全网搜「${k}」`], () => feedTo('global', { pick: `都围绕这个话题：${k}` }).then(got => { if (got) find(); }), 'button.as-btn.as-btn--secondary.as-fo-morebtn') : null);
     applyTexts();
   };
-  // 查手机里：TA 搜过的词（生成时 AI 写的），点了就搜
-  const hs = state.forum.ta?.search || [], hist = hs.length ? h('div.as-fo-hist', h('div.as-fo-hist__t', '搜索历史'), h('div.as-fo-hist__list', hs.map(x => h('button', { onclick: () => { q.value = x.split(' · ')[0]; find(); } }, x)))) : null;
   q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) find(); });
-  pg.body.append(h('div.as-fo-searchbar', q, h('button.as-fo-searchbar__go', { 'aria-label': '搜索', onclick: find }, icon('search', 18, 2))), hist || '', res);
+  pg.body.append(h('div.as-fo-searchbar', q, h('button.as-fo-searchbar__go', { 'aria-label': '搜索', onclick: find }, icon('search', 18, 2))), res);
   nav.push(pg.el); if (q0) find(); else setTimeout(() => q.focus(), 300);
 }
 
@@ -1071,5 +1090,8 @@ function openPeople() {
     } });
     return row;
   })) : empty('还没有联系人')));
+  // 论坛上认出来的剧情里的人（AI 写过「网名〔真名〕」的）：开着的刷新时会被点名出来发帖
+  const npc = Object.entries(F.npc || {}).filter(([, x]) => x.who);
+  if (npc.length) pg.body.append(h('div.as-fo-set', group('剧情里的人', npc.map(([n, x]) => toggleItem({ title: `${x.who}（${n}）` }, !x.off, v => { x.off = !v; commit('forum'); })))));
   nav.push(pg.el);
 }

@@ -54,6 +54,12 @@ export function push(el, { onShow } = {}) {
   notify();
 }
 
+/** 换掉栈里的一页（数据整份换了要重画）：新页先在外面画好，这里原地换上，退出时要做的事跟过去 */
+export function swap(old, el) {
+  const s = stack.find(x => x.el === old); if (!s) return;
+  prepare(el); old.replaceWith(el); el.classList.toggle('is-behind', old.classList.contains('is-behind'));
+  el._onLeave = old._onLeave; old._onLeave = null; s.el = el;
+}
 /** 返回一层 */
 export function back() {
   if (stack.length > 1) return pop();

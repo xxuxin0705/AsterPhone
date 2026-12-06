@@ -145,7 +145,7 @@
 /* 正文页：转发 · 评论 · 赞（赞靠右），评论一层一层，底下浮着的胶囊 */
 [data-as-page="forum-post"] .as-fo-stat { gap: 24px; padding-top: 14px; }
 [data-as-page="forum-post"] .as-fo-stat__item:nth-child(3) { margin-left: auto; }
-[data-as-page="forum-post"] .as-fo-stat__item:nth-child(4), [data-as-page="forum-post"] .as-fo-sort { display: none; }
+[data-as-page="forum-post"] .as-fo-sort { display: none; }
 [data-as-page="forum-post"] .as-fo-post .as-fo-post__acts { display: none; }
 [data-as-app="forum"] .as-fo-floor { grid-template-columns: 40px 1fr; column-gap: 11px; padding: 14px 0 0 15px; box-shadow: none; }
 [data-as-app="forum"] .as-fo-floor > .as-fo-floor__main { min-width: 0; padding: 0 15px 12px 0; box-shadow: inset 0 -.5px 0 var(--fo-line); }

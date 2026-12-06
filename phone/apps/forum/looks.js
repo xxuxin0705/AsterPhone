@@ -13,7 +13,7 @@ export const PAGES = ['home', 'feed', 'discover', 'groups', 'inbox', 'me'], FEED
 const WORDS = {
   'forum.tab.follow': '关注', 'forum.tab.local': '本地', 'forum.tab.global': '全球', 'forum.tab.anon': '匿名区', 'forum.group': '小组',
   'forum.hot': '热榜', 'forum.hot.title': '热榜', 'forum.hot.more': '更多', 'forum.boards': '小组', 'forum.discuss': '正在讨论', 'forum.search.ph': '搜索',
-  'forum.act.repost': '转发', 'forum.act.comment': '评论', 'forum.act.like': '赞', 'forum.act.fav': '收藏', 'forum.reply.ph': '写评论',
+  'forum.act.repost': '转发', 'forum.act.comment': '评论', 'forum.act.like': '赞', 'forum.reply.ph': '写评论',
   'forum.post.new': '发帖', 'forum.follow': '关注', 'forum.followed': '已关注', 'forum.join': '加入', 'forum.joined': '已加入', 'forum.op': '楼主',
   'forum.floor': '{n} 楼', 'forum.only.op': '只看楼主', 'forum.all.reply': '全部', 'forum.inbox.notice': '提醒', 'forum.inbox.dm': '私信', 'forum.inbox.activity': '动态', 'forum.chips.all': '全部',
   'forum.inbox.at': '@我的', 'forum.inbox.cmts': '评论', 'forum.inbox.likes': '赞', 'forum.at.post': '在帖子里@了你', 'forum.at.cmt': '在评论里@了你', 'forum.dyn.post': '发帖了', 'forum.dyn.in': '在 {g} 发帖了', 'forum.cmt.post': '评论了你的帖子', 'forum.cmt.reply': '回复了你的评论',
@@ -39,7 +39,7 @@ export const BUILTIN = {
       home: [{ feed: 'global', text: '为你推荐' }, { feed: 'follow', text: '正在关注' }], discover: ['search', 'hot', 'boards'], groups: ['boards', 'chips'],
       icons: { repost: 'repeat', comment: 'comment', like: 'heart' } },
     texts: { 'forum.tab.follow': '正在关注', 'forum.tab.local': '附近', 'forum.tab.global': '为你推荐', 'forum.tab.anon': '匿名投稿', 'forum.group': '社群', 'forum.hot': '趋势', 'forum.hot.title': '趋势',
-      'forum.hot.more': '显示更多', 'forum.boards': '社群', 'forum.search.ph': '搜索', 'forum.act.repost': '转帖', 'forum.act.comment': '回复', 'forum.act.like': '喜欢', 'forum.act.fav': '书签',
+      'forum.hot.more': '显示更多', 'forum.boards': '社群', 'forum.search.ph': '搜索', 'forum.act.repost': '转帖', 'forum.act.comment': '回复', 'forum.act.like': '喜欢',
       'forum.reply.ph': '发布你的回复', 'forum.post.new': '发帖', 'forum.followed': '正在关注', 'forum.floor': '', 'forum.fans': '关注者', 'forum.follows': '正在关注', 'forum.likes': '喜欢',
       'forum.user.tab': '帖子', 'forum.platform': '推特', 'forum.title.need': 'no', 'forum.inbox.notice': '全部', 'forum.join': '加入', 'forum.joined': '已加入' } },
 };

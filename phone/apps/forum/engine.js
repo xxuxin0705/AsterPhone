@@ -32,6 +32,7 @@ let lent = false;
 /** 查手机：借一份换了身份的帖子给论坛看（d 空 = 还回去，下次重新读真的）；借着的时候不存盘 */
 export function lend(d) { lent = !!d; D = d || null; if (d) Dkey = win.key; }
 export const isLent = () => lent;
+export const regen = () => D.regen();   // 查手机里点刷新：重新写 TA 的论坛
 export async function save() { if (!D) return;   // 查手机里出评论、生图还没回来就退出了：借的那份已经还了，别拿空的去存
   if (!lent) await kvSet('forum:' + Dkey, D); else await D.persist?.().catch(e => log('error', '查手机', '论坛没存上：' + e.message, e)); commit('forum'); }   // 借着时：TA 那份存到查手机里（as.js）
 export const isReal = id => lent && !!D.real?.has(id);   // 查手机里：这条是你论坛里本来就有的
@@ -66,7 +67,7 @@ export async function removePost(id) {
 /** 查手机里 TA 新发的帖：放进你的论坛（一样的正文不再放）；返回放了几条 */
 export async function addPosts(ps) {
   let add = []; await toReal(d => { const had = new Set(d.posts.map(p => p.text)); add = ps.filter(p => !p.quiet && !had.has(p.text));
-    const ids = new Set(add.map(p => p.id)); add.push(...ps.filter(p => p.quiet && ids.has(p.rp))); d.posts.unshift(...add); });   // 转发的跟着原帖：原帖放进去了才放
+    const ids = new Set([...d.posts, ...add].map(p => p.id)); add.push(...ps.filter(p => p.quiet && ids.has(p.rp) && !d.posts.some(x => x.rp === p.rp && x.text === p.text))); d.posts.unshift(...add); });   // 转发的跟着原帖：原帖在（这次放进去的、本来就有的）才放
   if (lent && D.fix) { add = add.map(D.fix); D.posts.unshift(...add); add.forEach(p => D.real.add(p.id)); }   // 正借着看 TA 的论坛：换成 TA 的身份，马上插进开着的列表
   if (add.length) land?.(add);
   return add.filter(p => !p.quiet).length;
@@ -79,10 +80,11 @@ export async function addFloors(by) {
 export async function addDm(key, by, list) { await toReal(d => { ((d.dms ||= {})[key] ||= { by, list: [] }).list.push(...list); }); }
 let land = null;
 export const onLand = f => { land = f; };
-// 最多留 300 条：超了删最旧的，收藏的不删
+// 最多留 300 条：超了删最旧的。我发的、投的稿、赞过的、评论过的、转发过的、关注的人发的，手机里的人评论、转发过的不删（这些加起来超了也都留着）
 function prune() {
-  const keep = new Set(F().favs || []);
-  while (D.posts.length > 300) { const i = D.posts.findLastIndex(p => !keep.has(p.id)); if (i < 0) break; D.posts.splice(i, 1); }
+  const fol = new Set(F().follows || []), rp = new Set(D.posts.filter(p => p.by.k === 'me' || (p.quiet && p.by.k === 'c')).map(p => p.rp).filter(Boolean));   // 我转发的、手机里的人转发的
+  const keep = p => p.by.k === 'me' || p.sub || p.liked || rp.has(p.id) || fol.has(keyOf(p.by)) || (p.floors || []).some(f => f.by.k === 'me' || f.by.k === 'c');
+  while (D.posts.length > 300) { const i = D.posts.findLastIndex(p => !keep(p)); if (i < 0) break; D.posts.splice(i, 1); }
   orphan(D);
 }
 // 原帖没了（删了、挤掉了），别人转发它的那几条也不留；我自己转发的留着（显示原帖已删除）
@@ -126,11 +128,11 @@ export function nameZh(s) {
 export function who(by) {
   const w = who0(by), o = !by.anon && by.k !== 'me' ? over(by) : {};
   const zc = by.k === 'c' && contact(by.id)?.nickCn?.forum, zh = by.anon || o.name ? '' : zc && zc !== w.name ? zc : F().nzh?.[w.name] || '';
-  return { ...w, zh, name: o.name || w.name, avatar: o.avatar || w.avatar, v: o.v ?? w.v, vip: o.vip ?? w.vip, ip: o.ip ?? w.ip };
+  return { ...w, zh, name: o.name || w.name, avatar: o.avatar || w.avatar, v: by.k === 'bot' ? o.v || w.v : o.v ?? w.v, vip: o.vip ?? w.vip, ip: o.ip ?? w.ip };
 }
 function who0(by) {
   if (by.anon) return { name: by.no ? `匿名 ${by.no} 号` : '匿名', anon: true };
-  if (by.k === 'bot') { const b = botOf(by.id); const v = b && (b.v ?? (b.fans >= 2e5 ? 'r' : 'y')); return b ? { name: b.name, avatar: b.avatar, v, vip: club(b, b.id, v), sub: b.topic } : { name: by.name || '已删除的号' }; }
+  if (by.k === 'bot') { const b = botOf(by.id); const v = b && (b.v || (b.fans >= 2e5 ? 'r' : 'y')); return b ? { name: b.name, avatar: b.avatar, v, vip: club(b, b.id, v), sub: b.topic } : { name: by.name || '已删除的号' }; }
   if (by.k === 'me') { const a = accOf(by.id); return a ? { name: accName(a), avatar: a.avatar || (a.id === 'main' ? myAvatar() : ''), me: true, v: a.v || '', vip: a.vip || '', ip: a.ip || '' } : { name: '已注销', me: true }; }
   if (by.k === 'c') { const c = contact(by.id); return c ? { name: netName(c), avatar: c.avatar, v: isV(c), vip: club(P(c.id), c.id, isV(c)) } : { name: by.name || '用户' }; }
   return { name: by.name || '网友', ...netV(by.name || ''), bio: F().npc?.[by.name]?.bio || '' };
@@ -194,7 +196,7 @@ const BOT_RULES = `
 function setup(board) {
   const f = F(), out = [], rules = [];
   if (!f.region) out.push('地区：地名（按正文判断故事发生在哪）');
-  if (f.bots.length < 6 && board !== 'anon') { out.push(`号｜名字｜主题｜一句简介（再起 ${6 - f.bots.length} 个营销号，一行一个）`); rules.push(BOT_RULES); }
+  if (f.bots.length < 6 && board !== 'anon') { out.push(`号｜名字｜主题｜一句简介（带上「XX博主」，XX 是它的主题）（再起 ${6 - f.bots.length} 个营销号，一行一个）`); rules.push(BOT_RULES); }
   if (board === 'global') out.push('热榜｜话题｜热度数字（最多 10 行，这个世界里现在大家在议论的事）');
   const need = ['local', 'global'].filter(id => !f.groups.some(g => g.id === id)), more = f.groups.filter(g => !BASE[g.id]).length < 3;
   if (need.length || more) out.push(`小组｜${need.map(id => BASE[id]).concat(more ? ['新'] : []).join('/')}｜名字｜一句简介｜人数（${need.length ? `给${need.map(id => BASE[id] + '版').join('、')}各起一个这个世界里的名字` : ''}${need.length && more ? '；' : ''}${more ? '再按这个世界起 3～5 个大家会去的兴趣小组，写「小组｜新｜…」' : ''}）`);
@@ -210,6 +212,13 @@ function posters(board, only, book) {
     ...cs.map(c => `- ${netName(c)}｜真名：${c.name || nameOf(c)}${isV(c) ? '｜有认证' : ''}${personaOf(c) ? '｜' + personaOf(c).slice(0, 200).replace(/\n/g, ' ') : ''}${book && book.line(c.id) ? `\n  TA 的照片：${book.line(c.id)}` : ''}`),
     ...only ? [] : ['- 没列在上面、但设定和最近的事里有的人（同学、同事、前后辈、家人、对头…）也都有自己的号，照样发帖、评论：名字写成「网名〔真名〕」']].join('\n') || '（没有）';
 }
+/** 这次点名出场的剧情里的人（2～3 个）：上论坛的熟人 + 论坛认出来的人（熟人页里能关掉）；skip：不点这个联系人 */
+export function cast(skip) {
+  const m = new Map([...onForum().filter(c => c.id !== skip).map(c => [c.name || nameOf(c), netName(c)]), ...Object.entries(F().npc || {}).filter(([, x]) => x.who && !x.off).map(([n, x]) => [x.who, n])]);
+  const L = [...m].map(([r, n]) => `${r}（网名「${n}」）`);
+  for (let i = L.length - 1; i > 0; i--) { const j = rnd(i + 1); [L[i], L[j]] = [L[j], L[i]]; }
+  return L.slice(0, 2 + rnd(2));
+}
 const num = s => { const m = /([\d.]+)\s*([万wWkK])?/.exec(s || ''); if (!m) return 0; const v = parseFloat(m[1]) * ({ 万: 1e4, w: 1e4, W: 1e4, k: 1e3, K: 1e3 }[m[2]] || 1); return Math.round(v); };
 const rnd = n => Math.floor(Math.random() * n);
 const clean = raw => String(raw).replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '');
@@ -223,10 +232,10 @@ const atMe = board => (fixedNpc().length ? `【固定的号】这些人在论坛
 /** 刷一批帖。opts.pick：额外要求（话题、只让谁发）；opts.only：只能由这些号发（'b:id' / 'c:id'） */
 export async function feed(board, { pick = '', only = null, count = A().count || 6, open = new Set() } = {}, stop) {
   const d0 = await load(); if (board === 'anon') board = 'global';   // 匿名区没了：以前存的样子里还留着那一栏的，当全球刷
-  const st = story(), book = board === 'anon' ? null : await photoBook(onForum());
+  const st = story(), book = board === 'anon' ? null : await photoBook(onForum()), must = pick || only || board === 'follow' ? [] : cast(lent ? D.meId : '');
   const raw = await generate({ conn: resolveConn('text', 'forum'), system: '', app: '论坛', stop,
     prompt: compose('forumFeed', { imgen: imgEnRule('forum'), board: boardText(board), platform: platform(), count, story: st, time: time.forPrompt(),
-      world: (await worldBlock(st, board === 'anon' ? [] : crowd(), '', '', false, 'forum')).world, posters: posters(board, only, book), pick: pick ? `\n【这次】${pick}` : '', atme: atMe(board),
+      world: (await worldBlock(st, board === 'anon' ? [] : crowd(), '', '', false, 'forum')).world, posters: posters(board, only, book), pick: (pick ? `\n【这次】${pick}` : '') + (must.length ? `\n【这次一定要有】${must.join('、')} 各发一条（照各自的性格和最近的事；名字写成「网名〔真名〕」）` : ''), atme: atMe(board),
       lang: langRule(board, '正文先写中文意思，下面另起一行写 [原文：原文]，两样都要有', '一条帖只用一种语言'), setup: setup(board) }) });
   if (D !== d0) throw new Error('刷的时候进出了查手机，这次没放进去');   // 等 AI 的时候换了一份论坛（借出去 / 换回来），别放错地方
   const f = F(), got = [], hot = [], mine = new Set([...myNames(), ...yours()]); let cur = null, inFloors = false, inRp = false;
@@ -283,12 +292,12 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
   got.forEach(p => { if (!p.likes) p.likes = rnd(300); p.cmts = Math.max(p.cmts || rnd(60), (p.floors || []).length); if (p.floors && !p.floors.length) p.floors = null; });
   if (hot.length) f.hot = hot;
   // 点刷新（不是搜词、不是只要某人的）：刷的那一栏以前刷出来的全部换掉。留着：我发的、我投的稿、关注的、手机里的人发的、
-  // 我收藏 / 赞过 / 评论过 / 转发过的、@ 了我的、正开着的。查手机里刷：「我」就是 TA，按 TA 的关注、赞过算；你论坛里本来就有的帖不动（D.real）
-  const fol = new Set(f.follows || []), fav = new Set(f.favs || []), rp = new Set(D.posts.filter(p => !p.quiet).map(p => p.rp).filter(Boolean)), my = [...mine].map(n => '@' + n);
+  // 我赞过 / 评论过 / 转发过的、手机里的人评论 / 转发过的、@ 了我的、正开着的。查手机里刷：「我」就是 TA，按 TA 的关注、赞过算；你论坛里本来就有的帖不动（D.real）
+  const fol = new Set(f.follows || []), rp = new Set(D.posts.filter(p => !p.quiet || p.by.k === 'c').map(p => p.rp).filter(Boolean)), my = [...mine].map(n => '@' + n);
   const hit = p => board === 'all' ? p.board !== 'anon' : p.board === board;
   const alts = new Set(Object.values((shadow.forum || F()).people || {}).map(x => x.alt).filter(Boolean));   // 手机里的人的小号发的也留着
-  if (!pick && !only && board !== 'follow') D.posts = D.posts.filter(p => !hit(p) || p.quiet || D.real?.has(p.id) || p.by.k === 'me' || (p.by.k === 'n' && alts.has(p.by.name)) || p.by.k === 'c' || p.sub || fol.has(keyOf(p.by)) || fav.has(p.id) || p.liked || rp.has(p.id) || open.has(p.id)
-    || (p.floors || []).some(x => x.by.k === 'me') || my.some(n => p.text.includes(n)));
+  if (!pick && !only && board !== 'follow') D.posts = D.posts.filter(p => !hit(p) || p.quiet || D.real?.has(p.id) || p.by.k === 'me' || (p.by.k === 'n' && alts.has(p.by.name)) || p.by.k === 'c' || p.sub || fol.has(keyOf(p.by)) || p.liked || rp.has(p.id) || open.has(p.id)
+    || (p.floors || []).some(x => x.by.k === 'me' || x.by.k === 'c') || my.some(n => p.text.includes(n)));
   const fresh = got.slice(0, count + 2); D.posts.unshift(...fresh, ...fresh.flatMap(rpOut));
   prune();   // 里面顺手把原帖换掉了的转发清掉
   await save();
