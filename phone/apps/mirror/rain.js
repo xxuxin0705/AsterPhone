@@ -1,4 +1,4 @@
-// 映像的「雨天玻璃」样子：整面是这个人的图，蒙着雾、挂着雨；五类是写在玻璃上的五个玻璃字，点了盖上一整页毛玻璃。
+// 映像的「雨天玻璃」样子：整面是这个人的图，蒙着雾、挂着雨；五类是写在玻璃上的五个玻璃字，点了盖上一整页透明玻璃。
 // 画法：一张「水图」（哪里有水、水面朝哪边鼓）交给着色器，有水的地方把后面的图折射出来，没水的地方是起雾的糊图；
 // 字也画成同样的一张图，所以字和雨滴一样会折射；手指划过的地方雾被擦开，过一会儿再蒙回去。
 import { h } from '../../core/util.js';
@@ -46,7 +46,7 @@ void main(){
 
 /** 在 stage 里搭好雨天玻璃。names(i) 给第 i 个词现在叫什么，onTap(i) 是点了它。返回 { tags, name, image } */
 export function rainStage(stage, names, onTap) {
-  const cfg = state.apps.mirror || {}, [tiny, gapA, gapB] = RAIN[cfg.rain ?? 1], canRub = cfg.wipe !== false;
+  const cfg = state.apps.mirror || {}, [tiny, gapA, gapB] = RAIN[cfg.rain ?? 1], fog = cfg.fog !== false, canRub = fog && cfg.wipe !== false;   // 不起雾就没有雾可擦
   const cv = h('canvas.mz-rain'), dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr;
   // 玻璃字的边：亮边、左上高光、右下一道影子，外面垫一圈很淡的暗影托住；字身留给着色器去折射
@@ -145,6 +145,7 @@ export function rainStage(stage, names, onTap) {
     busy = false; if (!want || lost) return; const [, x, y, w, hh] = want;
     bc.fillStyle = '#141a24'; bc.fillRect(0, 0, bg.width, bg.height);
     if (pic.naturalWidth) { const k = Math.max(w / pic.naturalWidth, hh / pic.naturalHeight) * 2, iw = pic.naturalWidth * k, ih = pic.naturalHeight * k; bc.drawImage(pic, x * 2 + (w * 2 - iw) / 2, y * 2 + (hh * 2 - ih) / 2, iw, ih); }
+    if (!fog) { up(0, bg); up(1, bg); return; }   // 不起雾：玻璃是清楚的，只挂着雨
     smc.drawImage(bg, 0, 0, sm.width, sm.height); BLUR.forEach(([dx, dy], k) => { lc.globalAlpha = 1 / (k + 1); lc.drawImage(sm, dx - 6, dy - 6, W + 12, H + 12); }); lc.globalAlpha = 1; lc.fillStyle = 'rgba(20,26,36,.1)'; lc.fillRect(0, 0, W, H); lc.fillStyle = 'rgba(214,226,236,.2)'; lc.fillRect(0, 0, W, H);
     up(0, bg); up(1, bl);
   }
@@ -162,14 +163,14 @@ export function rainStage(stage, names, onTap) {
   cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; });
   cv.addEventListener('webglcontextrestored', () => { lost = false; setup(); paint(); if (ready) text(); });
 
-  // 只在看得见的时候画：手机收起来、被别的页面盖住、盖着毛玻璃时都停；页面关了就不再画
+  // 只在看得见的时候画：手机收起来、被别的页面盖住时都停；页面关了就不再画（点开一个词盖的是透明玻璃，底下的雨照样看得见，不停）
   let t0 = 0, seen = false, ready = false, pre = false;
   (function frame(t) {
     if (cv.isConnected) seen = true; else if (seen) return;
-    const pg = page(), off = !seen || lost || !shell.visible || pg.classList.contains('is-behind') || pg.classList.contains('is-focus');
+    const pg = page(), off = !seen || lost || !shell.visible || pg.classList.contains('is-behind');
     if (!off) {
       if (!ready) { ready = true; document.fonts.load('500 20px "MZ Rain"', '资').then(() => document.fonts.load('300 20px "MZ Rain"', '资')).then(text, text); }
-      if (pre !== pg.classList.contains('is-pre')) { pre = !pre; if (pre) up(3, blank); else text(); }   // 预览里词藏起来了，折射的字形也收掉
+      if (pre !== (pg.classList.contains('is-pre') || pg.classList.contains('is-focus'))) { pre = !pre; if (pre) up(3, blank); else text(); }   // 预览里、盖着玻璃时词藏起来了，折射的字形也收掉
       step(Math.min(.05, (t - t0) / 1000 || 0)); up(2, map); up(4, wipe); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     t0 = t; requestAnimationFrame(frame);

@@ -2,7 +2,7 @@
 // 碎片里清清楚楚映着这个人的图，光从花心来：靠花心亮、往外暗。
 // 点一片：它亮起白边，整朵花挪到左边，右边一栏列出这一类的几项；点一项它按下去，上面出来能改的。
 // 换图（右上角，或某一片的「图片」）都先进预览：拖动挪、两指捏放大缩小，点确定才换上。
-// 还有一种样子「雨天玻璃」（rain.js）：整面一张图蒙着雨和雾，五类是玻璃上的五个词，点了盖一整页毛玻璃；右边那一栏的内容两种样子共用。
+// 还有一种样子「雨天玻璃」（rain.js）：整面一张图蒙着雨和雾，五类是玻璃上的五个词，点了盖一整页透明玻璃；右边那一栏的内容两种样子共用。
 import { h, pickFile, fileToDataURL } from '../../core/util.js';
 import { state, commit, contact, chatForContact, nickIn, setNick } from '../../core/store.js';
 import { page, navBtn, icon, input, textarea, segmented, btn, busy, waiting, toast, pickImage, dateField, nudger, actionSheet, dialog, fxRow, withInfo, sheet, switchEl, colorWheel } from '../../core/ui.js';
@@ -362,7 +362,7 @@ export function open() {
   }
   p.el.prepend(stage);   // 花铺满整页（连顶上那条也算），不放在正文里，免得被裁掉一截
   p.body.append(side, dock);
-  if (rain) p.el.append(side, h('button.mz-close', { 'aria-label': '返回', onclick: () => at(-1) }, icon('back', 24, 2)));   // 毛玻璃盖住整页（连顶栏），左上角自己带一个返回
+  if (rain) p.el.append(side, h('button.mz-close', { 'aria-label': '返回', onclick: () => at(-1) }, icon('back', 24, 2)));   // 玻璃盖住整页（连顶栏），左上角自己带一个返回
   // 第一次打开：5 片从四周飞进来拼成花，只放这一次
   try { if (!rainy && !localStorage.getItem('as-mz-intro')) { stage.classList.add('is-intro'); localStorage.setItem('as-mz-intro', '1'); setTimeout(() => stage.classList.remove('is-intro'), 1800); } } catch {}
   PT.preload(['me', ...people().map(c => c.id)]);

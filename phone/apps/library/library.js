@@ -344,8 +344,10 @@ const STYLE = {
   forum: () => h('div', lookTiles(), setTiles()),
   music: () => { const m = state.music;
     return group('样式', [field('主页文字', segmented([['zh', '中文'], ['en', 'English']], m.lang || time.clockCfg().lang || 'zh', v => { m.lang = v; commit('music'); }))]); },
-  // 映像：玻璃花，或者雨天玻璃；选了雨天玻璃才出来雨的大小、能不能擦雾（下次打开映像生效）
-  mirror: () => { const m = state.apps.mirror ||= {}, more = group('雨天玻璃', [field('雨', segmented([[0, '小'], [1, '中'], [2, '大']], m.rain ?? 1, v => { m.rain = v; commit('apps'); })), field('擦雾', switchEl(m.wipe !== false, v => { m.wipe = v; commit('apps'); }))]);
+  // 映像：玻璃花，或者雨天玻璃；选了雨天玻璃才出来雨的大小、起不起雾、能不能擦雾（下次打开映像生效）
+  mirror: () => { const m = state.apps.mirror ||= {}, wipe = field('擦雾', switchEl(m.wipe !== false, v => { m.wipe = v; commit('apps'); }));
+    const more = group('雨天玻璃', [field('雨', segmented([[0, '小'], [1, '中'], [2, '大']], m.rain ?? 1, v => { m.rain = v; commit('apps'); })), field('起雾', switchEl(m.fog !== false, v => { m.fog = v; commit('apps'); wipe.hidden = !v; })), wipe]);
+    wipe.hidden = m.fog === false;
     more.hidden = m.look !== 'rain';
     const tiles = h('div.as-lib-chatskins', [['', '玻璃花'], ['rain', '雨天玻璃']].map(([k, n]) => h('button' + ((m.look || '') === k ? '.is-on' : ''), { dataset: { k }, 'aria-label': n, onclick: () => {
       m.look = k; commit('apps'); tiles.querySelectorAll('button').forEach(b => b.classList.toggle('is-on', b.dataset.k === k)); more.hidden = k !== 'rain'; } }, h('span.as-lib-chatskins__mock.is-mz' + (k ? '.is-wet' : '')), h('em', n))));
