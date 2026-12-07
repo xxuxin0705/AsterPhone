@@ -2,9 +2,10 @@
 // 碎片里清清楚楚映着这个人的图，光从花心来：靠花心亮、往外暗。
 // 点一片：它亮起白边，整朵花挪到左边，右边一栏列出这一类的几项；点一项它按下去，上面出来能改的。
 // 换图（右上角，或某一片的「图片」）都先进预览：拖动挪、两指捏放大缩小，点确定才换上。
+// 还有一种样子「雨天玻璃」（rain.js）：整面一张图蒙着雨和雾，五类是玻璃上的五个词，点了盖一整页毛玻璃；右边那一栏的内容两种样子共用。
 import { h, pickFile, fileToDataURL } from '../../core/util.js';
 import { state, commit, contact, chatForContact, nickIn, setNick } from '../../core/store.js';
-import { page, navBtn, input, textarea, segmented, btn, busy, waiting, toast, pickImage, dateField, nudger, actionSheet, dialog, fxRow, withInfo, sheet, switchEl, colorWheel } from '../../core/ui.js';
+import { page, navBtn, icon, input, textarea, segmented, btn, busy, waiting, toast, pickImage, dateField, nudger, actionSheet, dialog, fxRow, withInfo, sheet, switchEl, colorWheel } from '../../core/ui.js';
 import { worldNames } from '../../core/bridge.js';
 import { wbOf, tavernBooks, storyText, ownEntryOn } from '../../core/context.js';
 import { bookPanel as wbPanel } from '../../core/bookpanel.js';
@@ -13,6 +14,7 @@ import { LANGS, langName, langFor, nickShow, relang } from '../../core/translate
 import { nameOf, inkOf } from '../chat/engine.js';
 import { myName, myAvatar, myPersona } from '../../core/promptstore.js';
 import { pickDeco, decoName } from '../../core/deco.js';
+import { rainStage } from './rain.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, a = {}) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); return e; };
@@ -196,20 +198,21 @@ function pickBooks(have) {
 }
 export function open() {
   const people = () => state.contacts.filter(c => !c.noMirror);   // 聊天里的人都在；映像里删掉的不列
+  const rainy = state.apps.mirror?.look === 'rain';   // 资源库 → 应用 → 映像 里选的样子：玻璃花，或者雨天玻璃（apps/mirror/rain.js）
   let cur = people()[0] || state.me, focus = -1, draft = null;   // draft：预览中的图 { M, sel 选中哪片（-1 是整张）, swap 等着跟哪片互换 }
   const p = page({ app: 'mirror', id: 'mirror-home', title: '', back: true, cls: 'as-mz' });
   const stage = h('div.mz-stage'), tilt = h('div.mz-tilt'), side = h('aside.mz-side'), dock = h('div.mz-dock'), roster = h('div.mz-roster');
   const real = h('small'), head = h('div.mz-head', h('b', '映像'), real);
   p.nav.querySelector('.as-navbar__title').replaceWith(head);
   p.nav.querySelector('.as-navbar__right').append(navBtn('image', '换图', () => (cur ? picMenu() : addMenu())), roster);
-  stage.append(h('img.mz-bg', { src: BG, alt: '', draggable: false, style: { top: OY / 8.52 + '%', height: 1869 * K / 8.52 + '%' } }));
-  const tags = [], parts = SH.map((s, i) => {
+  if (!rainy) stage.append(h('img.mz-bg', { src: BG, alt: '', draggable: false, style: { top: OY / 8.52 + '%', height: 1869 * K / 8.52 + '%' } }));
+  const tags = [], parts = (rainy ? [] : SH).map((s, i) => {
     const sh = shard(s, i, tap); tilt.append(sh.el);
     const t = h('div.mz-tag', { style: { left: s.l[0] / 3.93 + '%', top: s.l[1] / 8.52 + '%', transform: `rotate(${s.a}deg)${s.u ? '' : ' translateY(-100%)'}` }, onclick: e => { e.stopPropagation(); tap(i); } }, h('em', i + 1), h('b', s.n));
     tags.push(t); tilt.append(t); return sh;
   });
   // 碎片挪走后空出来那块：用底图糊开、压暗一点盖上，像那里本来就只有星云，不留一块亮玻璃也不抠出黑洞
-  const holes = SH.map((sh, k) => {
+  const holes = (rainy ? [] : SH).map((sh, k) => {
     const m = mid(sh.p), q = sh.p.map(([x, y]) => [m[0] + (x - m[0]) * 1.22, m[1] + (y - m[1]) * 1.22]), xs = q.map(v => v[0]), ys = q.map(v => v[1]);
     const x0 = Math.min(...xs) - 20, y0 = Math.min(...ys) - 20, W = Math.max(...xs) - x0 + 20, H = Math.max(...ys) - y0 + 20;
     const el = svg('svg', { viewBox: `${x0} ${y0} ${W} ${H}`, class: 'mz-hole', style: `left:${x0 / 3.93}%;top:${y0 / 8.52}%;width:${W / 3.93}%;height:${H / 8.52}%` });
@@ -217,7 +220,9 @@ export function open() {
     f.append(svg('feGaussianBlur', { stdDeviation: 6 })); mk.append(svg('polygon', { points: q.map(v => v.join(',')).join(' '), fill: '#fff', filter: `url(#mzhe${k})` })); d.append(f, mk);
     el.append(d, svg('image', { href: 'assets/mirror/stars.webp', x: 0, y: OY, width: 393, height: 1869 * K, preserveAspectRatio: 'none', mask: `url(#mzhm${k})` })); return el; });
   stage.append(...holes, tilt);   // 底图在 tilt 外面：点、拖、预览都不动它；碎片挪走后空出来的那块由 holes 露出同构图的纯星空
-  p.el.prepend(h('i.mz-meteor'), h('i.mz-meteor.is-b'));
+  if (!rainy) p.el.prepend(h('i.mz-meteor'), h('i.mz-meteor.is-b'));
+  const rain = rainy && rainStage(stage, i => shardName(i, cur), tap);   // 雨天玻璃：整面一张图，五类是玻璃上的五个词
+  if (rain) { tags.push(...rain.tags); p.el.classList.add('is-mzrain'); }
   // 每片的图：单独换过的照这片的大小摆；没换的用整张（没设就用头像）铺满画布，各错一点。x y 是挪了多少，k 是放大（旧存档里 fx fy 那套不认）
   const kOf = o => ('fx' in o ? 1 : o.k || 1);
   const posOf = i => { const M = draft?.M || cur?.mirror || {}, o = (M.shards || {})[i] || {}, a = M.pos || {}, sh = parts[i];
@@ -225,7 +230,8 @@ export function open() {
     const k = kOf(a) * kOf(o), W = 393 * k, H = 852 * k;
     return [M.main || (cur && faceOf(cur)) || '', (393 - W) / 2 + (a.x || 0) + (o.x || 0) + JIT[i][0], (852 - H) / 2 + (a.y || 0) + (o.y || 0) + JIT[i][1], W, H]; };
   const fxOf = i => ((draft?.M || cur?.mirror || {}).shards || {})[i] || {};
-  const pics = () => parts.forEach((sh, i) => { sh.place(...posOf(i)); const o = fxOf(i); sh.look(o.op ?? 1, o.br ?? 1); });
+  const whole = () => { const M = draft?.M || cur?.mirror || {}, a = M.pos || {}, k = kOf(a), W = 393 * k, H = 852 * k; return [M.main || (cur && faceOf(cur)) || '', (393 - W) / 2 + (a.x || 0), (852 - H) / 2 + (a.y || 0), W, H]; };
+  const pics = () => rain ? rain.image(...whole()) : parts.forEach((sh, i) => { sh.place(...posOf(i)); const o = fxOf(i); sh.look(o.op ?? 1, o.br ?? 1); });
   // 换上新图前先解码好，碎片里不会空一下
   const fresh = () => Promise.all([...new Set(parts.map((_, i) => posOf(i)[0]))].filter(Boolean).map(u => { const im = new Image(); im.src = u; return im.decode().catch(() => {}); })).then(pics);
   const mark = () => parts.forEach((sh, k) => sh.el.classList.toggle('is-on', k === (draft ? draft.sel : focus)));
@@ -285,10 +291,10 @@ export function open() {
   }
   // 右上角换图：一张拆开（5 片都映着它）/ 每片一张（按选的顺序放进 1～5 片，没选到的保持原样）/ 用立绘 / 用头像 / 调位置
   async function picMenu() {
-    const v = await actionSheet('换图', [['one', '一张拆开'], ['many', '每片一张'], ['pt', '用立绘'], ['avatar', '用头像'], ['adj', '调位置']].map(([value, label]) => ({ value, label })));
+    const v = await actionSheet('换图', (rain ? [['one', '换一张'], ['pt', '用立绘'], ['avatar', '用头像'], ['adj', '调位置']] : [['one', '一张拆开'], ['many', '每片一张'], ['pt', '用立绘'], ['avatar', '用头像'], ['adj', '调位置']]).map(([value, label]) => ({ value, label })));
     if (!v) return;
     const D = draftOf(cur); let pool = null;
-    if (v === 'one') { const s = await pickPic(1280); if (!s) return; D.main = s; delete D.pos; D.shards = {}; }
+    if (v === 'one') { const s = await pickPic(1280); if (!s) return; D.main = s; delete D.pos; if (!rain) D.shards = {}; }   // 雨天玻璃只换整张：玻璃花里每片单独换的图留着
     else if (v === 'many') { const fs = await pickFile('image/*', true); if (!fs.length) return; if (fs.length > 5) toast('只用前 5 张');
       pool = []; for (const [k, f] of fs.slice(0, 5).entries()) { const src = await fileToDataURL(f, 1080); D.shards[k] = { src }; pool.push(src); } }
     else if (v === 'pt') { const t = PT.loaded(idOf(cur)); if (!t) return toast('还没有立绘，先去照相馆'); D.main = t.base; }
@@ -299,7 +305,7 @@ export function open() {
   function show(c) {
     if (draft) { draft = null; p.el.classList.remove('is-pre'); }
     cur = c; at(-1);
-    fresh(); show2(); tags[4].lastChild.textContent = shardName(4, c);
+    fresh(); show2(); if (rain) rain.name(4, shardName(4, c)); else tags[4].lastChild.textContent = shardName(4, c);
     roster.querySelectorAll('button[data-id]').forEach(b => b.classList.toggle('is-on', b.dataset.id === idOf(c)));
     roster.querySelector('.is-on')?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
   }
@@ -334,7 +340,7 @@ export function open() {
     const pic = picOf(i);
     side.replaceChildren(h('h3', h('em', i + 1), shardName(i, cur)), pic, h('div.mz-cards', cards), i === 0 && !isMe(cur) ? h('div.mz-chips.mz-drop', h('button', { onclick: delPerson }, '删除')) : '');
   }
-  const picOf = i => h('div.mz-pic', h('small', '图片'), h('div.mz-chips', h('button', { onclick: () => pre(draftOf(cur), i) }, '调整位置'),
+  const picOf = i => rain ? '' : h('div.mz-pic', h('small', '图片'), h('div.mz-chips', h('button', { onclick: () => pre(draftOf(cur), i) }, '调整位置'),
     h('button', { onclick: async () => { const v = await pickPic(1080); if (!v) return; const D = draftOf(cur); D.shards[i] = { src: v }; pre(D, i); } }, '换张图片')));
   const show2 = () => { real.textContent = isMe(cur) ? myName() : cur.name || nameOf(cur); };
   // 添加：新建一个只在映像里的人（加不加进聊天以后在联系人里选）；或者把在映像里删掉过的联系人找回来
@@ -356,8 +362,9 @@ export function open() {
   }
   p.el.prepend(stage);   // 花铺满整页（连顶上那条也算），不放在正文里，免得被裁掉一截
   p.body.append(side, dock);
+  if (rain) p.el.append(side, h('button.mz-close', { 'aria-label': '返回', onclick: () => at(-1) }, icon('back', 24, 2)));   // 毛玻璃盖住整页（连顶栏），左上角自己带一个返回
   // 第一次打开：5 片从四周飞进来拼成花，只放这一次
-  try { if (!localStorage.getItem('as-mz-intro')) { stage.classList.add('is-intro'); localStorage.setItem('as-mz-intro', '1'); setTimeout(() => stage.classList.remove('is-intro'), 1800); } } catch {}
+  try { if (!rainy && !localStorage.getItem('as-mz-intro')) { stage.classList.add('is-intro'); localStorage.setItem('as-mz-intro', '1'); setTimeout(() => stage.classList.remove('is-intro'), 1800); } } catch {}
   PT.preload(['me', ...people().map(c => c.id)]);
   paintRoster(); show(cur);
   p.el._onShow = () => { if (focus === 3) { const k = focus; focus = -1; at(k); } if (!isMe(cur) && !people().includes(cur)) { cur = people()[0] || state.me; paintRoster(); show(cur); } };

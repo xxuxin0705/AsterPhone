@@ -32,6 +32,8 @@
 | 文件 | 是什么 | 来源 / 风险 |
 |---|---|---|
 | `phone/assets/fonts/SFProDisplay-Bold.woff2` | 苹果 SF Pro Display Bold（锁屏时钟） | 苹果的字体，许可只让在苹果设备上用，**不允许拿去分发**。作者决定放进来、自己承担风险（`design-system.md` 里也记了）。公开发布前最好换成免费可商用的字体 |
+| `phone/assets/fonts/mz-rain-300.woff2`、`mz-rain-500.woff2` | 思源宋体（Noto Serif CJK SC）Light / Medium，只抠了映像「雨天玻璃」用的 14 个字 | SIL OFL 1.1，可以嵌进来、可以分发；改字要重新抠（字见 apps/mirror/mirror.js 的 SH 和「装扮」）。Adobe / Google |
+| `phone/assets/mirror/glare.webp` | 映像「雨天玻璃」上那层窗户反光 | 作者用生图模型生成的 |
 | `phone/assets/music/rain-day.webp`、`rain-night.webp` | 下雨天皮肤的背景 | 作者给的图（v0.8.98 换成新的日间 / 夜间两张）。发布前确认是谁画的、能不能用 |
 | `phone/assets/music/together-l.webp`、`together-r.webp` | 一起听的有线耳机 | 作者让 GPT 画的，去掉了黑底、切成两半 |
 | `phone/assets/wallpapers/*` | 壁纸 | 作者给的图（照 `gpt-image-brief*.md` 让画图模型画的）。发布前确认一遍 |
@@ -108,3 +110,7 @@
 | 同上；等你看；不该想起 | 「记忆管线」01～06 几张图（待审隔离区、纠错 / 决策日志、注入块放最后） | 作者待确认（图上水印：小红书号 299234890） | 作者发给我的截图，原帖链接待补 | 还没问 |
 
 看过、这次没用上的：纯情卢关大帝「Reverie：无后端的 AI 自探索唤醒系统线路总图」https://xhslink.cn/o/ABDxU1tXY9H （小红书号 3628686381）；香脆小圆「新记忆系统稳定跑起来了」https://xhslink.cn/o/8BitrzJyNun 。以后用上了再挪到上面的表里。
+
+## 映像「雨天玻璃」（apps/mirror/rain.js）
+- 雨滴、雾、擦雾、玻璃字的代码都是自己写的。做法是常见的那一种（一张记着水面朝向的图交给着色器去折射后面的画面），没有抄现成的库。
+- 样子参考了作者发来的几条小红书（只学手法，没用它们的图、字、代码）：赏味期🔚「用我家窗户当底图做出了玻璃倒影一般的效果」、愿安「爱笔思画｜玻璃雨」（yc@北雁南飞）的玻璃字叠法（字形里透出后面的图 + 右下一道影子 + 亮边）、江不凝「极简字体排版关键词分享」的每个字大小错落。

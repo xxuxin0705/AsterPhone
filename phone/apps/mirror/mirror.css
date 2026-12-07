@@ -132,3 +132,51 @@
 .mz-hole.is-on { opacity: 1; transition: none; }
 /* 空位：碎片一走马上露出星空（慢慢淡出会看到底图的玻璃拖在后面）；碎片飞回来落定了再收 */
 .mz-book__head > .mz-line { white-space: normal; text-overflow: clip; overflow: visible; }
+/* ---------- 雨天玻璃（apps/mirror/rain.js）：整面一张图蒙着雨和雾，五类是玻璃上的五个词 ---------- */
+@font-face { font-family: "MZ Rain"; src: url("../../assets/fonts/mz-rain-300.woff2") format("woff2"); font-weight: 300; font-display: block; }
+@font-face { font-family: "MZ Rain"; src: url("../../assets/fonts/mz-rain-500.woff2") format("woff2"); font-weight: 500; font-display: block; }
+.is-mzrain { background: #141a24; }
+.is-mzrain .mz-stage { --u: calc(max(100cqw, 100cqh * 393 / 852) / 393); perspective: none; }
+.mz-rain { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mz-glare { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; mix-blend-mode: screen; filter: brightness(2.6); pointer-events: none; user-select: none; }
+.mz-rain__defs { position: absolute; width: 0; height: 0; }
+.mz-w { position: absolute; z-index: 3; padding: 0; border: 0; background: none; white-space: nowrap; color: #fff; font-family: "MZ Rain", "Noto Serif SC", "Songti SC", serif; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .16s cubic-bezier(.23, 1, .32, 1), opacity .2s; }
+.mz-w:active { transform: scale(.96); }
+.is-pre .mz-w { opacity: 0; pointer-events: none; }
+.mz-w__en { position: absolute; left: 50%; top: 50%; transform: translate(var(--ex), -46%); font: italic 400 calc(var(--u) * var(--fs) * 1.7)/1 "Noto Serif", Georgia, serif; color: rgba(255, 255, 255, .1); letter-spacing: .02em; pointer-events: none; }
+.mz-w__zh, .mz-w__ref { position: relative; display: block; font-size: calc(var(--u) * var(--fs)); line-height: 1.1; }
+.mz-w__zh { filter: url(#mz-glass); }
+.mz-w i { display: inline-block; font-style: normal; font-weight: var(--wt); font-size: calc(1em * var(--s)); transform: translateY(calc(var(--u) * var(--y))); margin-right: -.04em; }
+.mz-w__line { position: absolute; left: -8px; right: -14px; top: 100%; height: 1px; margin-top: 3px; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55) 30%, rgba(255, 255, 255, .55) 70%, transparent); }
+/* 倒影：字翻过来、往下虚掉，跟着水面轻轻晃 */
+.mz-w__ref { position: absolute; left: 0; top: 100%; margin-top: 6px; transform: scaleY(-.62); transform-origin: top; opacity: .16; filter: blur(.7px); -webkit-mask-image: linear-gradient(0deg, #000 10%, transparent 85%); mask-image: linear-gradient(0deg, #000 10%, transparent 85%); animation: mz-sway 4.6s ease-in-out var(--d) infinite; }
+@keyframes mz-sway { 0%, 100% { transform: scaleY(-.62) skewX(0); } 30% { transform: scaleY(-.6) skewX(-2.4deg); } 60% { transform: scaleY(-.64) skewX(1.8deg); } }
+/* 一滴水从字脚落下去，落点泛开三圈涟漪 */
+.mz-w__drop { position: absolute; left: var(--dx); top: 78%; width: 3px; height: 6px; border-radius: 50% 50% 50% 50% / 30% 30% 70% 70%; background: rgba(255, 255, 255, .9); opacity: 0; animation: mz-fall 4.6s cubic-bezier(.5, 0, .9, .5) var(--d) infinite; }
+@keyframes mz-fall { 0% { transform: translateY(0) scaleY(.6); opacity: 0; } 6% { opacity: 1; } 15% { transform: translateY(24px) scaleY(1.5); opacity: 1; } 16%, 100% { transform: translateY(24px); opacity: 0; } }
+.mz-w__rip { position: absolute; left: var(--dx); top: 100%; margin-top: 13px; }
+.mz-w__rip b { position: absolute; left: -66px; top: -11px; width: 132px; height: 22px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, .7); border-radius: 50%; opacity: 0; transform: scale(.05); animation: mz-rip 4.6s cubic-bezier(.16, .7, .3, 1) var(--d) infinite; }
+.mz-w__rip b:nth-child(2) { animation-delay: calc(var(--d) + .42s); }
+.mz-w__rip b:nth-child(3) { animation-delay: calc(var(--d) + .84s); }
+@keyframes mz-rip { 0%, 15% { transform: scale(.05); opacity: 0; } 18% { opacity: .8; } 70%, 100% { transform: scale(1); opacity: 0; } }
+.mz-w__dot { position: absolute; top: -3px; right: -12px; width: 3px; height: 3px; border-radius: 50%; background: #fff; box-shadow: 0 0 6px 1px rgba(255, 255, 255, .7); animation: mz-blink 3.4s ease-in-out var(--d) infinite; }
+.mz-w[style*="left"] .mz-w__dot { right: auto; left: -12px; }
+@keyframes mz-blink { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+.mz-w__star { position: absolute; right: -18px; top: 62%; width: 16px; height: 16px; background: #fff; clip-path: polygon(50% 0, 54% 46%, 100% 50%, 54% 54%, 50% 100%, 46% 54%, 0 50%, 46% 46%); animation: mz-tw 3.8s ease-in-out var(--d) infinite; }
+.mz-w__star.is-b { right: 38%; top: -30%; width: 9px; height: 9px; animation-delay: calc(var(--d) + 1.6s); }
+.mz-w[style*="left"] .mz-w__star { right: auto; left: -18px; }
+.mz-w[style*="left"] .mz-w__star.is-b { left: 38%; }
+@keyframes mz-tw { 0%, 100% { opacity: .15; transform: scale(.6) rotate(0); } 50% { opacity: .95; transform: scale(1) rotate(12deg); } }
+.as-page.is-behind .mz-w *, .is-focus .mz-w * { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .mz-w__drop, .mz-w__rip { display: none; } .mz-w * { animation: none; } }
+/* 点了一个词：整页盖上毛玻璃（透亮，但看不到底下），里面是这一类的几项 */
+.is-mzrain .mz-side { z-index: 6; inset: 0; width: auto; gap: 14px; padding: calc(var(--as-sb-h) + 12px) 16px 28px; translate: none; background: rgba(206, 220, 232, .16); backdrop-filter: blur(30px) saturate(1.15) brightness(.74); -webkit-backdrop-filter: blur(30px) saturate(1.15) brightness(.74); transition: opacity .18s ease-out; }
+.is-mzrain .mz-side h3 { min-height: 32px; align-items: center; padding-left: 36px; font-family: "MZ Rain", "Noto Serif SC", "Songti SC", serif; font-size: 22px; text-shadow: 0 1px 8px rgba(6, 20, 50, .45); }
+.is-mzrain .mz-side h3 em { display: none; }
+.is-mzrain .mz-card, .is-mzrain .mz-cards .as-wb__book, .is-mzrain .mz-cards .as-wb__sum { background: rgba(255, 255, 255, .1); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), inset 0 0 0 1px rgba(255, 255, 255, .1); }
+.is-mzrain .mz-card.is-open { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55); }
+.is-mzrain { --mz-fog: rgba(255, 255, 255, .66); }
+.mz-close { position: absolute; z-index: 7; top: calc(var(--as-sb-h) + 8px); left: 0; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: #fff; opacity: 0; pointer-events: none; cursor: pointer; transition: opacity .18s ease-out, transform .16s cubic-bezier(.23, 1, .32, 1); }
+.is-focus .mz-close { opacity: 1; pointer-events: auto; }
+.is-mzrain.is-focus .as-navbar, .is-mzrain.is-focus .mz-w { visibility: hidden; }   /* 盖着毛玻璃时底下的字、顶栏不留影子 */
+.mz-close:active { transform: scale(.94); }

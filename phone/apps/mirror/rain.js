@@ -1,0 +1,178 @@
+// 映像的「雨天玻璃」样子：整面是这个人的图，蒙着雾、挂着雨；五类是写在玻璃上的五个玻璃字，点了盖上一整页毛玻璃。
+// 画法：一张「水图」（哪里有水、水面朝哪边鼓）交给着色器，有水的地方把后面的图折射出来，没水的地方是起雾的糊图；
+// 字也画成同样的一张图，所以字和雨滴一样会折射；手指划过的地方雾被擦开，过一会儿再蒙回去。
+import { h } from '../../core/util.js';
+import { state } from '../../core/store.js';
+import { shell } from '../../core/shell.js';
+
+const W = 393, H = 852, NS = 'http://www.w3.org/2000/svg';
+// 五个词摆在哪（占画布的百分比，靠左或靠右）、多大、落水点在词的哪里；c 是每个字 [放大, 上下挪, 粗细]，照顺序轮着用
+const WORDS = [
+  { en: 'Profile', right: 7.6, top: 13.2, fs: 28, ex: -68, dx: 34, c: [[1.18, -5, 500], [.86, 7, 300]] },
+  { en: 'Voice', left: 5.6, top: 37.6, fs: 21, ex: -52, dx: 22, c: [[1.3, -3, 500], [1.02, 6, 300], [.66, -9, 500], [1.12, 4, 300], [.9, -4, 500]] },
+  { en: 'Image', right: 6.6, top: 53.5, fs: 27, ex: -70, dx: 66, c: [[.9, -6, 300], [1.18, 4, 500]] },
+  { en: 'Figure', left: 10.2, top: 70.8, fs: 27, ex: -36, dx: 30, c: [[1.18, 3, 500], [.92, -7, 300]] },
+  { en: 'World', right: 8.6, top: 84.8, fs: 24, ex: -60, dx: 58, c: [[.9, -5, 300], [1.18, 3, 500], [.96, -3, 300]] },
+];
+const RAIN = [[1, .5, 1.1], [2, .18, .5], [3, .08, .24]];   // 小 / 中 / 大：每帧攒几颗小水珠、隔多久（秒）落一滴大的
+const mk = (w, hh) => Object.assign(document.createElement('canvas'), { width: w, height: hh });
+const R = (a, b) => a + Math.random() * (b - a);
+
+// 一滴水的小图：红、绿两个通道记水面往左右、上下鼓多少，蓝记厚度
+const SP = 64; let sprite;
+function drop() {
+  if (sprite) return sprite;
+  sprite = mk(SP, SP); const c = sprite.getContext('2d'), im = c.createImageData(SP, SP);
+  for (let y = 0; y < SP; y++) for (let x = 0; x < SP; x++) {
+    const dx = (x + .5) / SP * 2 - 1, dy = (y + .5) / SP * 2 - 1, d = Math.hypot(dx, dy), i = (y * SP + x) * 4;
+    im.data[i] = (dx * .5 + .5) * 255; im.data[i + 1] = (dy * .5 + .5) * 255; im.data[i + 2] = Math.sqrt(Math.max(0, 1 - d * d)) * 255;
+    im.data[i + 3] = Math.max(0, Math.min(1, (1 - d) / .14)) * 255;
+  }
+  c.putImageData(im, 0, 0); return sprite;
+}
+const FRAG = `precision mediump float;varying vec2 v;uniform sampler2D uBg,uBlur,uMap,uText,uWipe;
+void main(){
+  vec4 m=texture2D(uMap,v);vec2 n=m.rg*2.-1.;float a=smoothstep(.22,.8,m.a);
+  float w=smoothstep(.06,.7,texture2D(uWipe,v).a);
+  vec3 col=mix(texture2D(uBlur,v).rgb,texture2D(uBg,v).rgb,w*.94);
+  vec3 d=texture2D(uBg,v-vec2(n.x,-n.y)*vec2(.07,.042)*(.35+m.b)*a).rgb*1.1+.05;
+  float rim=smoothstep(.55,1.,length(n));d*=1.-rim*.34*a;
+  d+=pow(clamp(dot(normalize(vec3(n,.55)),normalize(vec3(-.5,-.62,.6))),0.,1.),18.)*.75;
+  d+=smoothstep(.55,.95,n.y)*(1.-rim)*.18;
+  col=mix(col,d,a);
+  vec4 t=texture2D(uText,v);vec2 tn=t.rg*2.-1.;
+  col=mix(col,texture2D(uBg,v+vec2(tn.x,-tn.y)*.03).rgb*1.12+.09,t.a*.85);
+  gl_FragColor=vec4(col,1.);}`;
+
+/** 在 stage 里搭好雨天玻璃。names(i) 给第 i 个词现在叫什么，onTap(i) 是点了它。返回 { tags, name, image } */
+export function rainStage(stage, names, onTap) {
+  const cfg = state.apps.mirror || {}, [tiny, gapA, gapB] = RAIN[cfg.rain ?? 1], canRub = cfg.wipe !== false;
+  const cv = h('canvas.mz-rain'), dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = W * dpr; cv.height = H * dpr;
+  // 玻璃字的边：亮边、左上高光、右下一道影子，外面垫一圈很淡的暗影托住；字身留给着色器去折射
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'mz-rain__defs');
+  svg.innerHTML = `<filter id="mz-glass" x="-30%" y="-50%" width="160%" height="200%" color-interpolation-filters="sRGB">
+    <feGaussianBlur in="SourceAlpha" stdDeviation=".9" result="b"/>
+    <feSpecularLighting in="b" surfaceScale="3.2" specularConstant="1.25" specularExponent="26" lighting-color="#fff" result="sp"><feDistantLight azimuth="225" elevation="46"/></feSpecularLighting>
+    <feComposite in="sp" in2="SourceAlpha" operator="in" result="hi"/>
+    <feFlood flood-color="#fff" flood-opacity=".05"/><feComposite in2="SourceAlpha" operator="in" result="body"/>
+    <feGaussianBlur in="SourceAlpha" stdDeviation="5"/><feComponentTransfer><feFuncA type="linear" slope=".42"/></feComponentTransfer><feComposite in2="SourceAlpha" operator="out" result="h0"/><feFlood flood-color="#051230"/><feComposite in2="h0" operator="in" result="halo"/>
+    <feMorphology in="SourceAlpha" operator="erode" radius=".55" result="er"/><feComposite in="SourceAlpha" in2="er" operator="out" result="rim"/>
+    <feFlood flood-color="#fff" flood-opacity=".55"/><feComposite in2="rim" operator="in" result="edge"/>
+    <feOffset in="SourceAlpha" dx="1.6" dy="1.8"/><feGaussianBlur stdDeviation=".9" result="so"/>
+    <feFlood flood-color="#061a44" flood-opacity=".5"/><feComposite in2="so" operator="in"/><feComposite in2="SourceAlpha" operator="out" result="sh"/>
+    <feMerge><feMergeNode in="halo"/><feMergeNode in="sh"/><feMergeNode in="body"/><feMergeNode in="edge"/><feMergeNode in="hi"/></feMerge></filter>`;
+  const chars = (w, text) => [...text].map((ch, k) => { const [s, y, wt] = w.c[k % w.c.length]; return h('i', { style: `--s:${s};--y:${y};--wt:${wt}` }, ch); });
+  const tags = WORDS.map((w, i) => h('button.mz-w', { type: 'button', onclick: e => { e.stopPropagation(); onTap(i); },
+    style: `${w.left != null ? `left:${w.left}%` : `right:${w.right}%`};top:${w.top}%;--fs:${w.fs};--ex:${w.ex}%;--dx:${w.dx}%;--d:${(i * 1.7) % 3.4}s` },
+    h('span.mz-w__en', w.en), h('span.mz-w__zh', chars(w, names(i))), h('span.mz-w__line'), h('span.mz-w__drop'), h('span.mz-w__rip', h('b'), h('b'), h('b')),
+    h('span.mz-w__ref', chars(w, names(i))), h('span.mz-w__dot'), h('span.mz-w__star'), h('span.mz-w__star.is-b')));
+  stage.append(cv, h('img.mz-glare', { src: 'assets/mirror/glare.webp', alt: '', draggable: false }), svg, ...tags);
+
+  // 词改名（换到「我」时第 5 个是装扮）：没有 WebGL 时也要改
+  const rename = (i, t) => { const w = WORDS[i], el = tags[i], zh = el.querySelector('.mz-w__zh'); if (zh.textContent === t) return false; zh.replaceChildren(...chars(w, t)); el.querySelector('.mz-w__ref').replaceChildren(...chars(w, t)); return true; };
+  const gl = cv.getContext('webgl', { alpha: false, premultipliedAlpha: false });
+  if (!gl) return { tags, name: rename, image() {} };   // 没有 WebGL：只剩字，照样能点
+  const blank = mk(2, 2);
+  function setup() {
+    const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); return o; }, pr = gl.createProgram();
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;gl_Position=vec4(p,0.,1.);}')); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FRAG));
+    gl.linkProgram(pr); gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.viewport(0, 0, cv.width, cv.height);
+    ['uBg', 'uBlur', 'uMap', 'uText', 'uWipe'].forEach((name, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+      for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+      for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, blank); gl.uniform1i(gl.getUniformLocation(pr, name), i); });
+  }
+  setup();
+  const up = (i, src) => { gl.activeTexture(gl.TEXTURE0 + i); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); };
+
+  // 水：stat 是攒着不动的小水珠，drops 是往下滑的大水滴，合在 map 上
+  const sp = drop(), map = mk(W, H), mc = map.getContext('2d'), stat = mk(W, H), sc = stat.getContext('2d'), wipe = mk(W >> 1, H >> 1), wc = wipe.getContext('2d');
+  const put = (c, x, y, r, sy = 1.12) => c.drawImage(sp, x - r * .92, y - r * sy, r * 1.84, r * sy * 2);
+  const fade = (c, a, w, hh) => { c.globalCompositeOperation = 'destination-out'; c.fillStyle = `rgba(0,0,0,${a})`; c.fillRect(0, 0, w, hh); c.globalCompositeOperation = 'source-over'; };
+  let drops = [], next = 0, tick = 0;
+  function step(dt) {
+    tick++;
+    sc.globalAlpha = .62; for (let i = 0; i < tiny; i++) put(sc, R(0, W), R(0, H), .8 + Math.random() ** 3 * 3.2, 1); sc.globalAlpha = 1;   // 小的画淡一点，更透
+    if (tick % 30 === 0) fade(sc, .05, W, H);
+    if ((next -= dt) < 0) { next = R(gapA, gapB); drops.push({ x: R(0, W), y: R(-20, H * .7), r: R(4.5, 8.5), v: 0, wait: R(.2, 1.6), tr: 0 }); }
+    for (const d of drops) {
+      if (d.wait > 0) { d.wait -= dt; continue; }
+      d.v = Math.min(d.v + 900 * dt * (d.r / 7), 520); const dy = d.v * dt; d.y += dy; d.x += R(-.35, .35);
+      sc.globalCompositeOperation = 'destination-out'; sc.beginPath(); sc.arc(d.x, d.y, d.r * 1.25, 0, 7); sc.fill(); sc.globalCompositeOperation = 'source-over';   // 滑过的地方把小水珠带走
+      if ((d.tr += dy) > d.r * 2.2) { d.tr = 0; put(sc, d.x + R(-1.5, 1.5), d.y - d.r * 1.4, d.r * R(.22, .36), 1.3); d.r *= .985; }
+      if (Math.random() < .012) { d.v = 0; d.wait = R(.15, 1); }   // 走走停停
+    }
+    for (const a of drops) for (const b of drops) if (a !== b && !a.gone && !b.gone && a.r >= b.r && Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r * .5) { a.r = Math.min(13, Math.hypot(a.r, b.r) * .96); a.wait = 0; a.v += 60; b.gone = 1; }   // 碰上了并成一滴
+    drops = drops.filter(d => !d.gone && d.y < H + 20 && (d.r > 3 || (put(sc, d.x, d.y, d.r, 1), 0)));
+    mc.clearRect(0, 0, W, H); mc.drawImage(stat, 0, 0); for (const d of drops) put(mc, d.x, d.y, d.r, 1.12 + Math.min(.5, d.v / 700));
+    if (tick % 5 === 0) fade(wc, .035, wipe.width, wipe.height);   // 雾慢慢蒙回去
+  }
+  // 擦雾：预览里拖是挪图，那时不擦
+  const page = () => stage.closest('.as-page'); let last = null;
+  const rub = e => { if (!canRub || page()?.classList.contains('is-pre')) return;
+    const b = stage.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * wipe.width, y = (e.clientY - b.top) / b.height * wipe.height, o = last || { x, y }, n = Math.max(1, Math.hypot(x - o.x, y - o.y) / 4 | 0);
+    for (let i = 1; i <= n; i++) { const px = o.x + (x - o.x) * i / n, py = o.y + (y - o.y) * i / n, g = wc.createRadialGradient(px, py, 0, px, py, 17);
+      g.addColorStop(0, 'rgba(0,0,0,.5)'); g.addColorStop(1, 'rgba(0,0,0,0)'); wc.fillStyle = g; wc.fillRect(px - 17, py - 17, 34, 34); }
+    last = { x, y }; };
+  stage.addEventListener('pointerdown', e => { last = null; rub(e); });
+  stage.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse' || e.buttons) rub(e); });
+  stage.addEventListener('pointerup', () => { last = null; }); stage.addEventListener('pointercancel', () => { last = null; });
+
+  // 字的那张图：照每个字排版时的位置、字体画一遍（量的是排版位置，不是屏幕上的：页面从图标放大出来的那一会儿是缩着的），再从糊过的字形算出「往哪边鼓」
+  function text() {
+    const u = W / stage.offsetWidth; if (!stage.offsetWidth) return;
+    const a = mk(W, H), ac = a.getContext('2d'), b = mk(W, H), bc = b.getContext('2d');
+    ac.fillStyle = '#fff'; ac.textAlign = 'center'; ac.textBaseline = 'middle';
+    for (const i of stage.querySelectorAll('.mz-w__zh i')) { const s = getComputedStyle(i), fs = parseFloat(s.fontSize) * u, zh = i.parentNode, w = zh.parentNode;
+      ac.font = `${s.fontWeight} ${fs}px ${s.fontFamily}`;
+      ac.fillText(i.textContent, (w.offsetLeft + zh.offsetLeft + i.offsetLeft + i.offsetWidth / 2) * u, (w.offsetTop + zh.offsetTop + i.offsetTop + i.offsetHeight / 2) * u + +i.style.getPropertyValue('--y') + fs * .035); }
+    bc.globalAlpha = .2; for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) bc.drawImage(a, x, y);   // 上下左右各错一点叠起来，当作糊一下
+    const A = ac.getImageData(0, 0, W, H), B = bc.getImageData(0, 0, W, H).data, out = ac.createImageData(W, H), al = (x, y) => B[(y * W + x) * 4 + 3];
+    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = (y * W + x) * 4; if (!A.data[i + 3]) continue;
+      out.data[i] = 128 - (al(x + 1, y) - al(x - 1, y)) * .9; out.data[i + 1] = 128 - (al(x, y + 1) - al(x, y - 1)) * .9; out.data[i + 2] = 255; out.data[i + 3] = A.data[i + 3]; }
+    ac.putImageData(out, 0, 0); up(3, a);
+  }
+  // 后面那张图：清楚的一张、糊开蒙上雾的一张（缩小了再错开叠几遍，就糊了）。拖着挪图时一帧只画一次
+  const bg = mk(W * 2, H * 2), bc = bg.getContext('2d'), sm = mk(W >> 2, H >> 2), smc = sm.getContext('2d'), bl = mk(W, H), lc = bl.getContext('2d');
+  const BLUR = [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [4, 4], [-4, 4], [4, -4], [-4, -4], [3, 0], [-3, 0], [0, 3], [0, -3]]; smc.imageSmoothingQuality = lc.imageSmoothingQuality = 'high';   // 不用画布滤镜（有的浏览器没有）：缩小的图错开叠几遍
+  const pic = Object.assign(new Image(), { crossOrigin: 'anonymous' }), NONE = 'assets/mirror/stars.webp';   // 外链的图要对方允许才能拿来画，不允许就当没有图
+  let want = null, shown = '', loading = '', busy = false;
+  function paint() {
+    busy = false; if (!want || lost) return; const [, x, y, w, hh] = want;
+    bc.fillStyle = '#141a24'; bc.fillRect(0, 0, bg.width, bg.height);
+    if (pic.naturalWidth) { const k = Math.max(w / pic.naturalWidth, hh / pic.naturalHeight) * 2, iw = pic.naturalWidth * k, ih = pic.naturalHeight * k; bc.drawImage(pic, x * 2 + (w * 2 - iw) / 2, y * 2 + (hh * 2 - ih) / 2, iw, ih); }
+    smc.drawImage(bg, 0, 0, sm.width, sm.height); BLUR.forEach(([dx, dy], k) => { lc.globalAlpha = 1 / (k + 1); lc.drawImage(sm, dx - 6, dy - 6, W + 12, H + 12); }); lc.globalAlpha = 1; lc.fillStyle = 'rgba(20,26,36,.1)'; lc.fillRect(0, 0, W, H); lc.fillStyle = 'rgba(214,226,236,.2)'; lc.fillRect(0, 0, W, H);
+    up(0, bg); up(1, bl);
+  }
+  function image(src, x, y, w, hh) {
+    want = [src || NONE, x, y, w, hh]; const s = want[0];
+    if (s === shown) { if (!busy) { busy = true; requestAnimationFrame(paint); } return; }
+    if (s === loading) return;
+    loading = s; shown = '';   // 正在读的那张记着：读到一半又换人，不会把这张当成别人的
+    pic.onload = () => { loading = ''; shown = s; paint(); };
+    pic.onerror = () => { loading = ''; if (s !== NONE && want[0] === s) image('', ...want.slice(1)); };
+    pic.src = s;
+  }
+  // 手机切到后台回来，画布的东西可能被系统收走：回来了重搭一遍
+  let lost = false;
+  cv.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = true; });
+  cv.addEventListener('webglcontextrestored', () => { lost = false; setup(); paint(); if (ready) text(); });
+
+  // 只在看得见的时候画：手机收起来、被别的页面盖住、盖着毛玻璃时都停；页面关了就不再画
+  let t0 = 0, seen = false, ready = false, pre = false;
+  (function frame(t) {
+    if (cv.isConnected) seen = true; else if (seen) return;
+    const pg = page(), off = !seen || lost || !shell.visible || pg.classList.contains('is-behind') || pg.classList.contains('is-focus');
+    if (!off) {
+      if (!ready) { ready = true; document.fonts.load('500 20px "MZ Rain"', '资').then(() => document.fonts.load('300 20px "MZ Rain"', '资')).then(text, text); }
+      if (pre !== pg.classList.contains('is-pre')) { pre = !pre; if (pre) up(3, blank); else text(); }   // 预览里词藏起来了，折射的字形也收掉
+      step(Math.min(.05, (t - t0) / 1000 || 0)); up(2, map); up(4, wipe); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    t0 = t; requestAnimationFrame(frame);
+  })(0);
+  return { tags, image, name(i, t) { if (rename(i, t) && ready && !pre) requestAnimationFrame(text); } };
+}

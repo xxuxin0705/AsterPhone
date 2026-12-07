@@ -1,7 +1,7 @@
 // 资源库：主题（整部手机的一套样子，能存、导出、导入）、应用（各 App 的皮肤）、个性装扮（字体、表情包…到处都能用的）、教程。
 import { h, uid, pickFile, fileToDataURL } from '../../core/util.js';
 import { state, commit } from '../../core/store.js';
-import { page, group, item, toggleItem, segmented, input, textarea, field, btn, icon, actionSheet, dialog, sheet, toast, empty, navText, withInfo, avatar, slider, colorWheel } from '../../core/ui.js';
+import { page, group, item, toggleItem, segmented, input, textarea, field, btn, icon, actionSheet, dialog, sheet, toast, empty, navText, withInfo, avatar, slider, colorWheel, switchEl } from '../../core/ui.js';
 import { deco, addFrame, paintBubble, pack, unpack, fitFrame, tintFrame, refreshFrame, touchUp } from '../../core/deco.js';
 import * as nav from '../../core/nav.js';
 import { THEMES, SKIN_APPS, scopeName, lib, userThemes, applySkins, setTheme, tryOn, endTrial, VARS } from '../../core/skin.js';
@@ -344,6 +344,12 @@ const STYLE = {
   forum: () => h('div', lookTiles(), setTiles()),
   music: () => { const m = state.music;
     return group('样式', [field('主页文字', segmented([['zh', '中文'], ['en', 'English']], m.lang || time.clockCfg().lang || 'zh', v => { m.lang = v; commit('music'); }))]); },
+  // 映像：玻璃花，或者雨天玻璃；选了雨天玻璃才出来雨的大小、能不能擦雾（下次打开映像生效）
+  mirror: () => { const m = state.apps.mirror ||= {}, more = group('雨天玻璃', [field('雨', segmented([[0, '小'], [1, '中'], [2, '大']], m.rain ?? 1, v => { m.rain = v; commit('apps'); })), field('擦雾', switchEl(m.wipe !== false, v => { m.wipe = v; commit('apps'); }))]);
+    more.hidden = m.look !== 'rain';
+    const tiles = h('div.as-lib-chatskins', [['', '玻璃花'], ['rain', '雨天玻璃']].map(([k, n]) => h('button' + ((m.look || '') === k ? '.is-on' : ''), { dataset: { k }, 'aria-label': n, onclick: () => {
+      m.look = k; commit('apps'); tiles.querySelectorAll('button').forEach(b => b.classList.toggle('is-on', b.dataset.k === k)); more.hidden = k !== 'rain'; } }, h('span.as-lib-chatskins__mock.is-mz' + (k ? '.is-wet' : '')), h('em', n))));
+    return h('div', group('样子', [tiles]), more); },
   memory: () => { const m = state.apps.memory;
     return group('样式', [field('关系纸', segmented([['', '随机'], ['a', '引号'], ['b', '头像']], m.relLook || '', v => { m.relLook = v; commit('apps'); }))]); },
 };
