@@ -69,6 +69,11 @@ let bookApp = '';
 const draftOf = c => { const M = JSON.parse(JSON.stringify(c.mirror || {})); M.shards ||= {}; return M; };
 const isMe = c => c === state.me, idOf = c => (isMe(c) ? 'me' : c.id), faceOf = c => (isMe(c) ? myAvatar() : c.avatar);
 const shardName = (i, c) => (i === 4 && isMe(c) ? '装扮' : SH[i].n);
+// 整张图怎么摆：x y 是挪了多少，k 是放大（旧存档里 fx fy 那套不认）
+const kOf = o => ('fx' in o ? 1 : o.k || 1);
+const wholeOf = (M, c) => { const a = M.pos || {}, k = kOf(a), W = 393 * k, H = 852 * k; return [M.main || (c && faceOf(c)) || '', (393 - W) / 2 + (a.x || 0), (852 - H) / 2 + (a.y || 0), W, H]; };
+let seen = null;   // 映像里最后看的是谁：资源库预览字的颜色用 TA 的图
+export const lastSeen = () => { const c = seen && (isMe(seen) || (state.contacts.includes(seen) && !seen.noMirror)) ? seen : state.contacts.find(x => !x.noMirror) || state.me; return { pic: wholeOf(c.mirror || {}, c), name: i => shardName(i, c) }; };
 const thumb = src => h('img.mz-thumb', { src, alt: '' });
 const pickPic = async size => { const f = await pickFile('image/*'); return f && fileToDataURL(f, size); };
 function rowsOf(i, c, x) {
@@ -223,14 +228,13 @@ export function open() {
   if (!rainy) p.el.prepend(h('i.mz-meteor'), h('i.mz-meteor.is-b'));
   const rain = rainy && rainStage(stage, i => shardName(i, cur), tap);   // 雨天玻璃：整面一张图，五类是玻璃上的五个词
   if (rain) { tags.push(...rain.tags); p.el.classList.add('is-mzrain'); }
-  // 每片的图：单独换过的照这片的大小摆；没换的用整张（没设就用头像）铺满画布，各错一点。x y 是挪了多少，k 是放大（旧存档里 fx fy 那套不认）
-  const kOf = o => ('fx' in o ? 1 : o.k || 1);
+  // 每片的图：单独换过的照这片的大小摆；没换的用整张（没设就用头像）铺满画布，各错一点
   const posOf = i => { const M = draft?.M || cur?.mirror || {}, o = (M.shards || {})[i] || {}, a = M.pos || {}, sh = parts[i];
     if (o.src) { const S = sh.size * 1.15 * kOf(o); return [o.src, sh.c[0] + (o.x || 0) - S / 2, sh.c[1] + (o.y || 0) - S / 2, S, S]; }
     const k = kOf(a) * kOf(o), W = 393 * k, H = 852 * k;
     return [M.main || (cur && faceOf(cur)) || '', (393 - W) / 2 + (a.x || 0) + (o.x || 0) + JIT[i][0], (852 - H) / 2 + (a.y || 0) + (o.y || 0) + JIT[i][1], W, H]; };
   const fxOf = i => ((draft?.M || cur?.mirror || {}).shards || {})[i] || {};
-  const whole = () => { const M = draft?.M || cur?.mirror || {}, a = M.pos || {}, k = kOf(a), W = 393 * k, H = 852 * k; return [M.main || (cur && faceOf(cur)) || '', (393 - W) / 2 + (a.x || 0), (852 - H) / 2 + (a.y || 0), W, H]; };
+  const whole = () => wholeOf(draft?.M || cur?.mirror || {}, cur);
   const pics = () => rain ? rain.image(...whole()) : parts.forEach((sh, i) => { sh.place(...posOf(i)); const o = fxOf(i); sh.look(o.op ?? 1, o.br ?? 1); });
   // 换上新图前先解码好，碎片里不会空一下
   const fresh = () => Promise.all([...new Set(parts.map((_, i) => posOf(i)[0]))].filter(Boolean).map(u => { const im = new Image(); im.src = u; return im.decode().catch(() => {}); })).then(pics);
@@ -304,7 +308,7 @@ export function open() {
   // 换人：只换图、真名和头像排里亮的那个，碎片不重画
   function show(c) {
     if (draft) { draft = null; p.el.classList.remove('is-pre'); }
-    cur = c; at(-1);
+    cur = seen = c; at(-1);
     fresh(); show2(); if (rain) rain.name(4, shardName(4, c)); else tags[4].lastChild.textContent = shardName(4, c);
     roster.querySelectorAll('button[data-id]').forEach(b => b.classList.toggle('is-on', b.dataset.id === idOf(c)));
     roster.querySelector('.is-on')?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });

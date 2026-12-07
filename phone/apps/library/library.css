@@ -49,3 +49,4 @@
 .as-lib-font__more { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--as-color-text-2); }
 .as-lib-chatskins__mock.is-mz { background: #0b0a1e url("../../assets/mirror/night.webp") center / cover; }
 .as-lib-chatskins__mock.is-mz.is-wet { background: url("../../assets/mirror/glare.webp") center / cover, linear-gradient(170deg, #8fa5b6, #33475a 55%, #18222b); background-blend-mode: screen; }
+.as-lib-mzpv { position: relative; width: 180px; height: 390px; margin: 4px auto 12px; border-radius: 18px; overflow: hidden; pointer-events: none; }
