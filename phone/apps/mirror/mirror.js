@@ -324,8 +324,9 @@ export function open() {
     p.el.classList.toggle('is-focus', i >= 0);
     mark();
     tags.forEach((t, k) => t.classList.toggle('is-on', k === i));
-    parts.forEach((sh, k) => { sh.el.style.translate = k === i ? `${(104 - sh.bc[0]) / sh.W * 100}% ${(430 - sh.bc[1]) / sh.H * 100}% 2px` : ''; sh.el.style.setProperty('--fk', k === i ? Math.min(1.7, 180 / sh.bw, 370 / sh.bh) : 1); holes[k].classList.toggle('is-on', k === i); });   // 挪到左边空处正中，放大到刚好；往前提 2px（花是 3D 的，z-index 不管用），飞回去时一路在上面，落定才贴平
+    parts.forEach((sh, k) => { sh.el.style.translate = k === i ? `${(196.5 - sh.bc[0]) / sh.W * 100}% ${(426 - sh.bc[1]) / sh.H * 100}% 2px` : ''; sh.el.style.setProperty('--fk', k === i ? Math.min(2.4, 300 / sh.bw, 420 / sh.bh) : 1); holes[k].classList.toggle('is-on', k === i); });   // 挪到正中，放大到半屏左右，面板透明地盖在上面；往前提 2px（花是 3D 的，z-index 不管用），飞回去时一路在上面，落定才贴平
     if (i < 0) { side.replaceChildren(); return; }
+    if (!rain) tintOf(posOf(i)[0]);
     requestAnimationFrame(() => focus === i && fill(i));   // 先让碎片动起来，下一帧再填右边：一起做第一帧会卡一下
   }
   function fill(i) {
@@ -344,6 +345,15 @@ export function open() {
     const pic = picOf(i);
     side.replaceChildren(h('h3', h('em', i + 1), shardName(i, cur)), pic, h('div.mz-cards', cards), i === 0 && !isMe(cur) ? h('div.mz-chips.mz-drop', h('button', { onclick: delPerson }, '删除')) : '');
   }
+  // 玻璃花点开的面板底下垫这片图的主色（压得很深）；读不到图就用原来的深蓝
+  // 算过的记着，再点同一张不用再读；读的时候先留着上一个颜色，不跳回深蓝
+  const tints = new Map(); let tk = 0;
+  const tintOf = src => { const t = ++tk, set = v => { if (v) p.el.style.setProperty('--mz-tint', v); else p.el.style.removeProperty('--mz-tint'); };
+    if (!src || tints.has(src)) return set(tints.get(src));
+    const im = Object.assign(new Image(), { crossOrigin: 'anonymous', src });
+    im.onload = () => { const x = h('canvas', { width: 24, height: 24 }).getContext('2d', { willReadFrequently: true }), c = [0, 0, 0]; x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, 24, 24);
+      const d = x.getImageData(0, 0, 24, 24).data; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) c[k] += d[i + k] / 576;
+      tints.set(src, [8, 16, 30].map((b, k) => Math.round(c[k] * .3 + b * .7)).join()); if (t === tk) set(tints.get(src)); }; };
   const picOf = i => rain ? '' : h('div.mz-pic', h('small', '图片'), h('div.mz-chips', h('button', { onclick: () => pre(draftOf(cur), i) }, '调整位置'),
     h('button', { onclick: async () => { const v = await pickPic(1080); if (!v) return; const D = draftOf(cur); D.shards[i] = { src: v }; pre(D, i); } }, '换张图片')));
   const show2 = () => { real.textContent = isMe(cur) ? myName() : cur.name || nameOf(cur); };
@@ -366,7 +376,11 @@ export function open() {
   }
   p.el.prepend(stage);   // 花铺满整页（连顶上那条也算），不放在正文里，免得被裁掉一截
   p.body.append(side, dock);
-  if (rain) p.el.append(side, h('button.mz-close', { 'aria-label': '返回', onclick: () => at(-1) }, icon('back', 24, 2)));   // 玻璃盖住整页（连顶栏），左上角自己带一个返回
+  p.el.append(side, h('button.mz-close', { 'aria-label': '返回', onclick: () => at(-1) }, icon('back', 24, 2)));   // 玻璃盖住整页（连顶栏），左上角自己带一个返回
+  // 玻璃花点开时，面板前面隔一会儿划过一颗流星；每颗划完换个地方、角度、长短
+  const star = el => { const a = 15 + Math.random() * 20, L = 300 + Math.random() * 180, r = a * Math.PI / 180;
+    Object.entries({ x: 20 + Math.random() * 90 + '%', y: -5 + Math.random() * 60 + '%', w: 80 + Math.random() * 80 + 'px', a: -a + 'deg', dx: -L * Math.cos(r) + 'px', dy: L * Math.sin(r) + 'px' }).forEach(([k, v]) => el.style.setProperty('--' + k, v)); };
+  if (!rain) p.el.append(h('div.mz-fall', [0, 1.8, 3.6].map(d => { const el = h('i', { style: { '--d': d + 's', '--t': 5 + Math.random() * 4 + 's' }, onanimationiteration: () => star(el) }); star(el); return el; })));
   // 第一次打开：5 片从四周飞进来拼成花，只放这一次
   try { if (!rainy && !localStorage.getItem('as-mz-intro')) { stage.classList.add('is-intro'); localStorage.setItem('as-mz-intro', '1'); setTimeout(() => stage.classList.remove('is-intro'), 1800); } } catch {}
   PT.preload(['me', ...people().map(c => c.id)]);

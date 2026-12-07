@@ -55,7 +55,7 @@ export function rainStage(stage, names, onTap, still) {   // still：资源库�
   cv.width = W * dpr; cv.height = H * dpr;
   // 玻璃字的边：亮边、左上高光、右下一道影子，外面垫一圈很淡的暗影托住；字身留给着色器去折射
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'mz-rain__defs');
-  const glass = (id, halo, k, edge, spec) => `<filter id="${id}" x="-30%" y="-50%" width="160%" height="200%" color-interpolation-filters="sRGB">
+  const glass = (id, halo, k, edge, spec, so) => `<filter id="${id}" x="-30%" y="-50%" width="160%" height="200%" color-interpolation-filters="sRGB">
     <feGaussianBlur in="SourceAlpha" stdDeviation=".9" result="b"/>
     <feSpecularLighting in="b" surfaceScale="3.2" specularConstant="${spec}" specularExponent="26" lighting-color="#fff" result="sp"><feDistantLight azimuth="225" elevation="46"/></feSpecularLighting>
     <feComposite in="sp" in2="SourceAlpha" operator="in" result="hi"/>
@@ -64,9 +64,9 @@ export function rainStage(stage, names, onTap, still) {   // still：资源库�
     <feMorphology in="SourceAlpha" operator="erode" radius=".55" result="er"/><feComposite in="SourceAlpha" in2="er" operator="out" result="rim"/>
     <feFlood flood-color="#fff" flood-opacity="${edge}"/><feComposite in2="rim" operator="in" result="edge"/>
     <feOffset in="SourceAlpha" dx="1.6" dy="1.8"/><feGaussianBlur stdDeviation=".9" result="so"/>
-    <feFlood flood-color="#061a44" flood-opacity=".5"/><feComposite in2="so" operator="in"/><feComposite in2="SourceAlpha" operator="out" result="sh"/>
+    <feFlood flood-color="#061a44" flood-opacity="${so}"/><feComposite in2="so" operator="in"/><feComposite in2="SourceAlpha" operator="out" result="sh"/>
     <feMerge><feMergeNode in="halo"/><feMergeNode in="sh"/><feMergeNode in="body"/><feMergeNode in="edge"/><feMergeNode in="hi"/></feMerge></filter>`;
-  svg.innerHTML = glass('mz-glass', '#051230', .42, .55, 1.25) + glass('mz-glass-dk', '#fff', .6, .22, .5);   // 深色字外面垫一圈亮的，白边和高光收一点，不然字身看着还是白的
+  svg.innerHTML = glass('mz-glass', '#051230', .42, .55, 1.25, .5) + glass('mz-glass-dk', '#fff', .6, .22, .5, .12);   // 深色字外面垫一圈亮的，白边和高光收一点，不然字身看着还是白的；错开的影子也淡掉，不然像叠了个重影
   const chars = (w, text) => [...text].map((ch, k) => { const [s, y, wt] = w.c[k % w.c.length]; return h('i', { style: `--s:${s};--y:${y};--wt:${wt}` }, ch); });
   const tags = WORDS.map((w, i) => h('button.mz-w', { type: 'button', onclick: e => { e.stopPropagation(); onTap(i); },
     style: `${w.left != null ? `left:${w.left}%` : `right:${w.right}%`};top:${w.top}%;--fs:${w.fs};--ex:${w.ex}%;--dx:${w.dx}%;--d:${(i * 1.7) % 3.4}s` },
@@ -132,15 +132,15 @@ export function rainStage(stage, names, onTap, still) {   // still：资源库�
   // 字的那张图：照每个字排版时的位置、字体画一遍（量的是排版位置，不是屏幕上的：页面从图标放大出来的那一会儿是缩着的），再从糊过的字形算出「往哪边鼓」
   function text() {
     const u = W / stage.offsetWidth; if (!stage.offsetWidth) return;
-    const a = mk(W, H), ac = a.getContext('2d'), b = mk(W, H), bc = b.getContext('2d');
-    ac.fillStyle = '#fff'; ac.textAlign = 'center'; ac.textBaseline = 'middle';
+    const X = Math.round(W * dpr), Y = Math.round(H * dpr), D = Math.round(dpr) || 1, a = mk(X, Y), ac = a.getContext('2d', { willReadFrequently: true }), b = mk(X, Y), bc = b.getContext('2d', { willReadFrequently: true });   // 按屏幕的清晰度画，不然深色字会糊
+    ac.setTransform(dpr, 0, 0, dpr, 0, 0); ac.fillStyle = '#fff'; ac.textAlign = 'center'; ac.textBaseline = 'middle';
     for (const i of stage.querySelectorAll('.mz-w__zh i')) { const s = getComputedStyle(i), fs = parseFloat(s.fontSize) * u, zh = i.parentNode, w = zh.parentNode;
       ac.font = `${s.fontWeight} ${fs}px ${s.fontFamily}`; ac.fillStyle = w.classList.contains('is-dk') ? '#000' : '#fff';
       ac.fillText(i.textContent, (w.offsetLeft + zh.offsetLeft + i.offsetLeft + i.offsetWidth / 2) * u, (w.offsetTop + zh.offsetTop + i.offsetTop + i.offsetHeight / 2) * u + +i.style.getPropertyValue('--y') + fs * .035); }
-    bc.globalAlpha = .2; for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) bc.drawImage(a, x, y);   // 上下左右各错一点叠起来，当作糊一下
-    const A = ac.getImageData(0, 0, W, H), B = bc.getImageData(0, 0, W, H).data, out = ac.createImageData(W, H), al = (x, y) => B[(y * W + x) * 4 + 3];
-    for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = (y * W + x) * 4; if (!A.data[i + 3]) continue;
-      out.data[i] = 128 - (al(x + 1, y) - al(x - 1, y)) * .9; out.data[i + 1] = 128 - (al(x, y + 1) - al(x, y - 1)) * .9; out.data[i + 2] = A.data[i]; out.data[i + 3] = A.data[i + 3]; }   // 蓝记这个字是浅色还是深色
+    bc.globalAlpha = .2; for (const [x, y] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) bc.drawImage(a, x * D, y * D);   // 上下左右各错一点叠起来，当作糊一下
+    const A = ac.getImageData(0, 0, X, Y), B = bc.getImageData(0, 0, X, Y).data, out = ac.createImageData(X, Y), al = (x, y) => B[(y * X + x) * 4 + 3];
+    for (let y = D; y < Y - D; y++) for (let x = D; x < X - D; x++) { const i = (y * X + x) * 4; if (!A.data[i + 3]) continue;
+      out.data[i] = 128 - (al(x + D, y) - al(x - D, y)) * .9; out.data[i + 1] = 128 - (al(x, y + D) - al(x, y - D)) * .9; out.data[i + 2] = A.data[i]; out.data[i + 3] = A.data[i + 3]; }   // 蓝记这个字是浅色还是深色
     ac.putImageData(out, 0, 0); up(3, a); dirty = true;
   }
   // 后面那张图：清楚的一张、糊开蒙上雾的一张（缩小了再错开叠几遍，就糊了）。拖着挪图时一帧只画一次
