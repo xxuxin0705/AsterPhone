@@ -171,20 +171,24 @@
 .as-page.is-behind .mz-w * { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .mz-w__drop, .mz-w__rip { display: none; } .mz-w * { animation: none; } }
 /* 点了一个词：整页盖上一块透明的玻璃（只压暗一点，不磨砂），里面是这一类的几项，每项也是一片透明玻璃 */
-.is-mzrain .mz-side { z-index: 6; inset: 0; width: auto; gap: 14px; padding: calc(var(--as-sb-h) + 12px) 16px 28px; translate: none; background: linear-gradient(180deg, rgba(8, 16, 30, .3), rgba(8, 16, 30, .16) 30%, rgba(8, 16, 30, .22)); backdrop-filter: brightness(.86) saturate(1.08); -webkit-backdrop-filter: brightness(.86) saturate(1.08); transition: opacity .18s ease-out; text-shadow: 0 1px 3px rgba(4, 12, 30, .55); }
-.is-mzrain .mz-side h3 { min-height: 32px; align-items: center; padding-left: 36px; font-family: "MZ Rain", "Noto Serif SC", "Songti SC", serif; font-size: 22px; text-shadow: 0 1px 8px rgba(6, 20, 50, .45); }
+.is-mzrain .mz-side { z-index: 6; inset: 0; width: auto; gap: 14px; padding: calc(var(--as-sb-h) + 12px) 16px 28px; translate: none; background: linear-gradient(180deg, rgba(var(--mz-tint), .66), rgba(var(--mz-tint), .58) 55%, rgba(var(--mz-tint), .3)); transition: opacity .18s ease-out; text-shadow: 0 0 2px rgba(var(--mz-tint), .9), 0 0 8px rgba(var(--mz-tint), .75), 0 0 16px rgba(var(--mz-tint), .45); }
+.is-mzrain .mz-side h3 { min-height: 32px; align-items: center; padding-left: 36px; font-family: "MZ Rain", "Noto Serif SC", "Songti SC", serif; font-size: 22px; text-shadow: inherit; }
 .is-mzrain .mz-side h3 em { display: none; }
 .is-mzrain .mz-card, .is-mzrain .mz-cards .as-wb__book, .is-mzrain .mz-cards .as-wb__sum { background: linear-gradient(160deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .03) 42%, rgba(255, 255, 255, .07)); backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), inset 0 0 0 1px rgba(255, 255, 255, .16), 1.5px 2.5px 4px rgba(4, 14, 36, .3); }
 .is-mzrain .mz-card.is-open { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .7), 1.5px 2.5px 4px rgba(4, 14, 36, .3); }
-.is-mzrain { --mz-fog: rgba(255, 255, 255, .78); }
+.is-mzrain { --mz-fog: rgba(255, 255, 255, .78); --mz-tint: 8, 16, 30; }
+/* 盖着面板时：雨的那层挪到面板前面只画水珠（rain.js），面板后面是一张不动的图；面板底下垫一层图的主色，字外面一圈同色的柔光，图花也看得清 */
+.mz-under { position: absolute; z-index: 5; left: 50%; top: 50%; width: max(100cqw, 100cqh * 393 / 852); height: auto; aspect-ratio: 393 / 852; translate: -50% -50%; display: none; }
+.is-focus .mz-under { display: block; }
+.is-mzrain.is-focus .mz-stage { z-index: 8; pointer-events: none; }
+.is-mzrain.is-focus .mz-glare { visibility: hidden; }   /* 光斑靠和底下的画面叠出来，画布透明了它就是一整块黑 */
 .mz-close { position: absolute; z-index: 7; top: calc(var(--as-sb-h) + 8px); left: 0; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; background: none; color: var(--mz-ink); opacity: 0; pointer-events: none; cursor: pointer; transition: opacity .18s ease-out, transform .16s cubic-bezier(.23, 1, .32, 1); }
 .is-focus .mz-close { opacity: 1; pointer-events: auto; }
 .is-mzrain.is-focus .as-navbar, .is-mzrain.is-focus .mz-w { visibility: hidden; }   /* 盖着玻璃时底下的字、顶栏收起来，不然和上面的字叠在一起 */
 .mz-close:active { transform: scale(.94); }
 /* 浅色：图亮的时候，顶栏和面板换成浅色玻璃配深色字（--mz-ink 由 rain.js 按图的色调给） */
 .is-mzrain.is-lt { --mz-fog: color-mix(in srgb, var(--mz-ink) 62%, transparent); }
-.is-mzrain.is-lt .mz-head, .is-mzrain.is-lt .mz-side, .is-mzrain.is-lt .mz-side h3 { text-shadow: 0 0 10px rgba(255, 255, 255, .7); }
-.is-mzrain.is-lt .mz-side { background: linear-gradient(180deg, rgba(255, 255, 255, .36), rgba(255, 255, 255, .2) 30%, rgba(255, 255, 255, .28)); backdrop-filter: brightness(1.05); -webkit-backdrop-filter: brightness(1.05); }
+.is-mzrain.is-lt .mz-head { text-shadow: 0 0 10px rgba(255, 255, 255, .7); }
 .is-mzrain.is-lt .mz-card, .is-mzrain.is-lt .mz-cards .as-wb__book, .is-mzrain.is-lt .mz-cards .as-wb__sum { background: linear-gradient(160deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, .16) 42%, rgba(255, 255, 255, .26)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), inset 0 0 0 1px rgba(255, 255, 255, .45), 1.5px 2.5px 5px rgba(20, 40, 70, .14); }
 .is-mzrain.is-lt .mz-card.is-open { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mz-ink) 45%, transparent), 1.5px 2.5px 5px rgba(20, 40, 70, .14); }
 .is-mzrain.is-lt .mz-dock, .is-mzrain.is-lt .mz-roster button[data-id] { --mz-ink: #f1eef6; --mz-fog: #9aa0b0; color: var(--mz-ink); }   /* 底是深色的那几块字还是浅色 */
