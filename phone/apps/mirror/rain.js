@@ -155,7 +155,7 @@ export function rainStage(stage, names, onTap, still) {   // still：资源库�
     BLUR.forEach(([dx, dy], k) => { lc.globalAlpha = 1 / (k + 1); lc.drawImage(sm, dx - 6, dy - 6, W + 12, H + 12); }); lc.globalAlpha = 1; lc.fillStyle = 'rgba(20,26,36,.1)'; lc.fillRect(0, 0, W, H); lc.fillStyle = 'rgba(214,226,236,.2)'; lc.fillRect(0, 0, W, H);
     up(0, bg); up(1, bl);
   }
-  // 字的颜色（资源库里选）：深色＝深色玻璃配浅色字，浅色＝浅色玻璃配深色字；自动看图：主色定色调，每个字看自己背后亮不亮；自己挑就照挑的那个颜色
+  // 字的颜色（资源库里选）：深色＝深色字配浅色玻璃，浅色＝浅色字配深色玻璃；自动看图：主色定色调，每个字看自己背后亮不亮；自己挑就照挑的那个颜色
   // 顶栏和点开后的面板跟着整张图的亮暗走
   let dk = [];
   function tone() {
@@ -164,8 +164,8 @@ export function rainStage(stage, names, onTap, still) {   // still：资源库�
       return n ? (fog ? s / n * .72 + .18 : s / n) : .3; };   // 起雾时看到的是蒙了一层白的
     const all = lit(0, 0, sw, sm.height), q = sw / stage.offsetWidth;
     let lt = [1, 1, 1], dark = [.12, .17, .27], mx = .3, each = () => all > .55, page = all > .55;
-    if (m.ink === 'dark') each = () => false, page = false, mx = 0;   // 深色就是原来的样子
-    else if (m.ink === 'light') each = () => true, page = true;
+    if (m.ink === 'dark') each = () => true, page = true;
+    else if (m.ink === 'light') each = () => false, page = false, mx = 0;   // 浅色字就是原来的样子
     else if (m.ink === 'pick' && m.inkc) { const n = parseInt(m.inkc.slice(1, 7), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(v => v / 255); lt = dark = c; page = c[0] * .3 + c[1] * .59 + c[2] * .11 < .5; each = () => page; }
     else { let r = 0, g = 0, b = 0; for (let i = 0; i < D.length; i += 4) { r += D[i]; g += D[i + 1]; b += D[i + 2]; }   // 自动：整张的平均色当主色
       const k = 4 / D.length, [h0, sa] = hsl(r * k, g * k, b * k), hu = sa < .08 ? 215 : h0, s = sa < .08 ? .25 : Math.min(.7, .3 + sa);   // 灰图没有主色，用冷蓝
