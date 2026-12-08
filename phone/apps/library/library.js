@@ -346,19 +346,11 @@ const STYLE = {
     return group('样式', [field('主页文字', segmented([['zh', '中文'], ['en', 'English']], m.lang || time.clockCfg().lang || 'zh', v => { m.lang = v; commit('music'); }))]); },
   // 映像：玻璃花，或者雨天玻璃；选了雨天玻璃才出来雨的大小、起不起雾、能不能擦雾（下次打开映像生效）
   mirror: () => { const m = state.apps.mirror ||= {}, wipe = field('擦雾', switchEl(m.wipe !== false, v => { m.wipe = v; commit('apps'); }));
-    // 字的颜色：下面的预览用映像里最后看的那个人的图，只换字的颜色，不下雨
-    let pv; const box = h('div.as-lib-mzpv.as-mz.is-mzrain'), dot = h('span.as-lib-dot', { style: { background: m.inkc || '#a8d8ff' } });
-    const pick = item({ title: '颜色', right: dot, onClick: () => sheet({ title: '字的颜色', content: h('div.as-mu-color', colorWheel(m.inkc, v => { m.inkc = v; dot.style.background = v; commit('apps'); pv?.ink(); })) }) });
-    const more = group('雨天玻璃', [field('雨', segmented([[0, '小'], [1, '中'], [2, '大']], m.rain ?? 1, v => { m.rain = v; commit('apps'); })), field('起雾', switchEl(m.fog !== false, v => { m.fog = v; commit('apps'); wipe.hidden = !v; box.replaceChildren(); pv = null; mkPv(); })), wipe,
-      field('字的颜色', segmented([['', '自动'], ['dark', '深色'], ['light', '浅色'], ['pick', '自己挑']], m.ink || '', v => { m.ink = v; if (v === 'pick') m.inkc ||= '#a8d8ff'; commit('apps'); pick.hidden = v !== 'pick'; pv?.ink(); })), pick, box]);
-    wipe.hidden = m.fog === false; pick.hidden = m.ink !== 'pick';
-    // 选了雨天玻璃、页面开着才搭预览：藏着搭的话量不到字的位置
-    const mkPv = () => { if (more.hidden || box.firstChild) return; Promise.all([import('../mirror/mirror.js'), import('../mirror/rain.js')]).then(([M, R]) => {
-      if (!box.isConnected || box.firstChild) return; const st = h('div.mz-stage'), who = M.lastSeen(); box.append(st); pv = R.rainStage(st, who.name, () => {}, true); pv.image(...who.pic); }); };
-    requestAnimationFrame(mkPv);
+    const more = group('雨天玻璃', [field('雨', segmented([[0, '小'], [1, '中'], [2, '大']], m.rain ?? 1, v => { m.rain = v; commit('apps'); })), field('起雾', switchEl(m.fog !== false, v => { m.fog = v; commit('apps'); wipe.hidden = !v; })), wipe]);
+    wipe.hidden = m.fog === false;
     more.hidden = m.look !== 'rain';
     const tiles = h('div.as-lib-chatskins', [['', '玻璃花'], ['rain', '雨天玻璃']].map(([k, n]) => h('button' + ((m.look || '') === k ? '.is-on' : ''), { dataset: { k }, 'aria-label': n, onclick: () => {
-      m.look = k; commit('apps'); tiles.querySelectorAll('button').forEach(b => b.classList.toggle('is-on', b.dataset.k === k)); more.hidden = k !== 'rain'; mkPv(); } }, h('span.as-lib-chatskins__mock.is-mz' + (k ? '.is-wet' : '')), h('em', n))));
+      m.look = k; commit('apps'); tiles.querySelectorAll('button').forEach(b => b.classList.toggle('is-on', b.dataset.k === k)); more.hidden = k !== 'rain'; } }, h('span.as-lib-chatskins__mock.is-mz' + (k ? '.is-wet' : '')), h('em', n))));
     return h('div', group('样子', [tiles]), more); },
   memory: () => { const m = state.apps.memory;
     return group('样式', [field('关系纸', segmented([['', '随机'], ['a', '引号'], ['b', '头像']], m.relLook || '', v => { m.relLook = v; commit('apps'); }))]); },

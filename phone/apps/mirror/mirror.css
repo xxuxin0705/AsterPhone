@@ -72,8 +72,6 @@
 .mz-strip .mz-thumb { width: 52px; height: 70px; object-fit: contain; background: rgba(255,255,255,.06); }
 .mz-fine { display: flex; align-items: center; gap: 12px; }
 .mz-fine .as-nudge { --as-color-surface-2: rgba(255,255,255,.08); color: var(--mz-ink); }
-.mz-zoom { display: grid; gap: 6px; }
-.mz-zoom button { padding: 7px 10px; border: 1px solid rgba(241,238,246,.2); border-radius: 12px; background: none; color: var(--mz-ink); font: 12.5px/1 var(--font-ui); cursor: pointer; }
 .mz-fine .as-nudge { grid-template: repeat(3, 34px) / repeat(3, 34px); gap: 4px; }
 .mz-fine .as-nudge__mid { font-size: 11px; }
 .mz-fine .as-nudge__btn, .mz-fine .as-nudge__mid { color: var(--mz-ink); background: rgba(255,255,255,.1); }
@@ -83,8 +81,6 @@
 .mz-dock__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .mz-dock h3 { display: flex; align-items: baseline; gap: 6px; min-width: 76px; margin: 0; font-weight: 500; font-size: 16px; letter-spacing: 3px; }
 .mz-dock h3 em { font: italic 400 18px/1 "Noto Serif", Georgia, serif; }
-.mz-dock .as-nudge { grid-template: repeat(3, 28px) / repeat(3, 28px); gap: 3px; --as-color-surface-2: rgba(255,255,255,.08); }
-.mz-dock .as-nudge__btn, .mz-dock .as-nudge__mid { padding: 0; color: var(--mz-ink); background: rgba(255,255,255,.1); font-size: 10px; white-space: nowrap; }
 .mz-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; min-width: 150px; }
 .mz-bar button { padding: 11px 0; border: 1px solid rgba(241,238,246,.25); border-radius: 12px; background: rgba(18,19,30,.78); color: var(--mz-ink); font: 14px/1 var(--font-ui); cursor: pointer; transition: transform .16s cubic-bezier(.23,1,.32,1); }
 .mz-bar button:active, .mz-chips button:active { transform: scale(.97); }
@@ -142,7 +138,7 @@
 .mz-rain__defs { position: absolute; width: 0; height: 0; }
 .mz-w { position: absolute; z-index: 3; padding: 0; border: 0; background: none; white-space: nowrap; color: #fff; font-family: "MZ Rain", "Noto Serif SC", "Songti SC", serif; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .16s cubic-bezier(.23, 1, .32, 1), opacity .2s; }
 .mz-w:active { transform: scale(.96); }
-.is-pre .mz-w { opacity: 0; pointer-events: none; }
+.is-pre .mz-w { pointer-events: none; }
 .mz-w__en { position: absolute; left: 50%; top: 50%; transform: translate(var(--ex), -46%); font: italic 400 calc(var(--u) * var(--fs) * 1.7)/1 "Noto Serif", Georgia, serif; opacity: .1; letter-spacing: .02em; pointer-events: none; }
 .mz-w__zh, .mz-w__ref { position: relative; display: block; font-size: calc(var(--u) * var(--fs)); line-height: 1.1; }
 .mz-w__zh { filter: url(#mz-glass); }
@@ -191,11 +187,14 @@
 /* 浅色：图亮的时候，顶栏和面板换成浅色玻璃配深色字（--mz-ink 由 rain.js 按图的色调给） */
 .is-mzrain.is-lt { --mz-fog: color-mix(in srgb, var(--mz-ink) 62%, transparent); }
 .is-mzrain.is-lt .mz-head { text-shadow: 0 0 10px rgba(255, 255, 255, .7); }
-.is-mzrain.is-lt .mz-card, .is-mzrain.is-lt .mz-cards .as-wb__book, .is-mzrain.is-lt .mz-cards .as-wb__sum { background: linear-gradient(160deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, .16) 42%, rgba(255, 255, 255, .26)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), inset 0 0 0 1px rgba(255, 255, 255, .45), 1.5px 2.5px 5px rgba(20, 40, 70, .14); }
-.is-mzrain.is-lt .mz-card.is-open { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mz-ink) 45%, transparent), 1.5px 2.5px 5px rgba(20, 40, 70, .14); }
-.is-mzrain.is-lt .mz-dock, .is-mzrain.is-lt .mz-roster button[data-id] { --mz-ink: #f1eef6; --mz-fog: #9aa0b0; color: var(--mz-ink); }   /* 底是深色的那几块字还是浅色 */
-.is-mzrain.is-lt .mz-chips button { border-color: color-mix(in srgb, var(--mz-ink) 25%, transparent); }
-.is-mzrain.is-lt .mz-chips button.is-on { color: #fff; }
+.is-mzrain .mz-side { --mz-ink: var(--mz-pink, #f1eef6); --mz-fog: rgba(255, 255, 255, .78); color: var(--mz-ink); }   /* 面板的字色跟着面板自己的浅色 / 深色走，不跟顶栏 */
+.is-mzrain .mz-close { color: var(--mz-pink, #f1eef6); }
+.is-mzrain.is-plt .mz-side { --mz-fog: color-mix(in srgb, var(--mz-ink) 62%, transparent); }
+.is-mzrain.is-plt .mz-card, .is-mzrain.is-plt .mz-cards .as-wb__book, .is-mzrain.is-plt .mz-cards .as-wb__sum { background: linear-gradient(160deg, rgba(255, 255, 255, .42), rgba(255, 255, 255, .16) 42%, rgba(255, 255, 255, .26)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), inset 0 0 0 1px rgba(255, 255, 255, .45), 1.5px 2.5px 5px rgba(20, 40, 70, .14); }
+.is-mzrain.is-plt .mz-card.is-open { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mz-ink) 45%, transparent), 1.5px 2.5px 5px rgba(20, 40, 70, .14); }
+.is-mzrain .mz-dock, .is-mzrain .mz-roster button[data-id] { --mz-ink: #f1eef6; --mz-fog: #9aa0b0; color: var(--mz-ink); }   /* 底是深色的那几块，字一直是浅色，不跟着图和挑的颜色变 */
+.is-mzrain.is-plt .mz-side .mz-chips button { border-color: color-mix(in srgb, var(--mz-ink) 25%, transparent); }
+.is-mzrain.is-plt .mz-side .mz-chips button.is-on { color: #fff; }
 /* 玻璃花点开时的流星：挂在面板前面，满屏随机划过（位置、角度、长短由 mirror.js 每颗划完换一次） */
 .mz-fall { position: absolute; z-index: 8; inset: 0; overflow: hidden; pointer-events: none; display: none; }
 .is-focus .mz-fall { display: block; }
@@ -205,3 +204,8 @@
 @media (prefers-reduced-motion: reduce) { .mz-fall { display: none !important; } }
 .is-focus .mz-shard.is-on .mz-glow { opacity: .3; stroke-width: 6px; }   /* 碎片在面板后面，白光收一点，不然卡片后面一大片亮 */
 .is-focus .mz-shard:not(.is-on) { opacity: .4; }
+.mz-dock__k { flex: none; width: 66px; font-size: 13px; color: var(--mz-fog); }
+.mz-dock .as-segmented { flex: 1; min-width: 0; background: rgba(255, 255, 255, .08); border-color: rgba(241, 238, 246, .16); }
+.mz-dock .as-segmented button { padding: 7px 4px; color: rgba(241, 238, 246, .78); font-size: 12.5px; }
+.mz-dock .as-segmented button.is-active { background: #f1eef6; color: #121318; box-shadow: none; }
+.mz-swatch { flex: none; width: 26px; height: 26px; padding: 0; border: 1.5px solid rgba(241, 238, 246, .6); border-radius: 50%; cursor: pointer; }

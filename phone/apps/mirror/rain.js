@@ -48,9 +48,9 @@ void main(){
   float L=step(t.a*.5,t.b);col=mix(col,mix(mix(r*.4,uDk,.7),mix(r*1.12+.09,uLt,uM),L),t.a*(.97-L*.12));
   gl_FragColor=vec4(col,1.);}`;
 
-/** 在 stage 里搭好雨天玻璃。names(i) 给第 i 个词现在叫什么，onTap(i) 是点了它。返回 { tags, name, image, ink } */
-export function rainStage(stage, names, onTap, still) {   // still：资源库里的预览，不下雨、不擦雾，有变化才画
-  const cfg = state.apps.mirror || {}, [tiny, gapA, gapB] = RAIN[cfg.rain ?? 1], fog = cfg.fog !== false, canRub = !still && fog && cfg.wipe !== false;   // 不起雾就没有雾可擦
+/** 在 stage 里搭好雨天玻璃。names(i) 给第 i 个词现在叫什么，onTap(i) 是点了它。返回 { tags, name, image, look } */
+export function rainStage(stage, names, onTap) {
+  const cfg = state.apps.mirror || {}, [tiny, gapA, gapB] = RAIN[cfg.rain ?? 1], fog = cfg.fog !== false, canRub = fog && cfg.wipe !== false;   // 不起雾就没有雾可擦
   const cv = h('canvas.mz-rain'), dpr = Math.min(2, devicePixelRatio || 1);
   cv.width = W * dpr; cv.height = H * dpr;
   // 玻璃字的边：亮边、左上高光、右下一道影子，外面垫一圈很淡的暗影托住；字身留给着色器去折射
@@ -77,7 +77,7 @@ export function rainStage(stage, names, onTap, still) {   // still：资源库�
   // 词改名（换到「我」时第 5 个是装扮）：没有 WebGL 时也要改
   const rename = (i, t) => { const w = WORDS[i], el = tags[i], zh = el.querySelector('.mz-w__zh'); if (zh.textContent === t) return false; zh.replaceChildren(...chars(w, t)); el.querySelector('.mz-w__ref').replaceChildren(...chars(w, t)); return true; };
   const gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: false });
-  if (!gl) return { tags, name: rename, image() {}, ink() {} };   // 没有 WebGL：只剩字，照样能点
+  if (!gl) return { tags, name: rename, image() {}, look() {} };   // 没有 WebGL：只剩字，照样能点
   const blank = mk(2, 2); let pr, U = [[1, 1, 1], [.12, .17, .27], 0, 0];   // 浅色字、深色字的颜色，浅色字往那个颜色混多少，水珠是不是挂在面板前面
   const uni = () => { gl.uniform3fv(gl.getUniformLocation(pr, 'uLt'), U[0]); gl.uniform3fv(gl.getUniformLocation(pr, 'uDk'), U[1]); gl.uniform1f(gl.getUniformLocation(pr, 'uM'), U[2]); gl.uniform1f(gl.getUniformLocation(pr, 'uF'), U[3]); };
   function setup() {
@@ -141,13 +141,13 @@ export function rainStage(stage, names, onTap, still) {   // still：资源库�
     const A = ac.getImageData(0, 0, X, Y), B = bc.getImageData(0, 0, X, Y).data, out = ac.createImageData(X, Y), al = (x, y) => B[(y * X + x) * 4 + 3];
     for (let y = D; y < Y - D; y++) for (let x = D; x < X - D; x++) { const i = (y * X + x) * 4; if (!A.data[i + 3]) continue;
       out.data[i] = 128 - (al(x + D, y) - al(x - D, y)) * .9; out.data[i + 1] = 128 - (al(x, y + D) - al(x, y - D)) * .9; out.data[i + 2] = A.data[i]; out.data[i + 3] = A.data[i + 3]; }   // 蓝记这个字是浅色还是深色
-    ac.putImageData(out, 0, 0); up(3, a); dirty = true;
+    ac.putImageData(out, 0, 0); up(3, a);
   }
   // 后面那张图：清楚的一张、糊开蒙上雾的一张（缩小了再错开叠几遍，就糊了）。拖着挪图时一帧只画一次
   const bg = mk(W * 2, H * 2), bc = bg.getContext('2d'), sm = mk(W >> 2, H >> 2), smc = sm.getContext('2d'), bl = mk(W, H), lc = bl.getContext('2d');
   const BLUR = [[0, 0], [6, 0], [-6, 0], [0, 6], [0, -6], [4, 4], [-4, 4], [4, -4], [-4, -4], [3, 0], [-3, 0], [0, 3], [0, -3]]; smc.imageSmoothingQuality = lc.imageSmoothingQuality = 'high';   // 不用画布滤镜（有的浏览器没有）：缩小的图错开叠几遍
   const pic = Object.assign(new Image(), { crossOrigin: 'anonymous' }), NONE = 'assets/mirror/stars.webp';   // 外链的图要对方允许才能拿来画，不允许就当没有图
-  let want = null, shown = '', loading = '', busy = false;
+  let want = null, shown = '', loading = '', busy = false, lo, hp, tt;
   // 点开一个词时：雨的画布挪到面板前面只画水珠，面板后面换成这张不动的图
   const under = h('canvas.mz-under', { width: W * dpr, height: H * dpr }), uc = under.getContext('2d'), tmp = mk(W * dpr, H * dpr), tc = tmp.getContext('2d');
   const fill = () => { uc.drawImage(fog ? bl : bg, 0, 0, under.width, under.height); if (!canRub) return;   // 擦开的地方照样是清楚的
@@ -155,17 +155,27 @@ export function rainStage(stage, names, onTap, still) {   // still：资源库�
   function paint() {
     busy = false; if (!want || lost) return; const [, x, y, w, hh] = want;
     bc.fillStyle = '#141a24'; bc.fillRect(0, 0, bg.width, bg.height);
-    if (pic.naturalWidth) { const k = Math.max(w / pic.naturalWidth, hh / pic.naturalHeight) * 2, iw = pic.naturalWidth * k, ih = pic.naturalHeight * k; bc.drawImage(pic, x * 2 + (w * 2 - iw) / 2, y * 2 + (hh * 2 - ih) / 2, iw, ih); }
-    smc.drawImage(bg, 0, 0, sm.width, sm.height); if (tone()) text(); dirty = true;
+    if (pic.naturalWidth) { const k = Math.max(w / pic.naturalWidth, hh / pic.naturalHeight) * 2, iw = pic.naturalWidth * k, ih = pic.naturalHeight * k, at = [x * 2 + (w * 2 - iw) / 2, y * 2 + (hh * 2 - ih) / 2, iw, ih], br = L.pos?.br ?? 1;
+      bc.drawImage(pic, ...at);
+      if (br < 1) { bc.fillStyle = `rgba(0,0,0,${1 - br})`; bc.fillRect(0, 0, bg.width, bg.height); }   // 亮度：暗就盖一层黑，亮就把图再叠一遍
+      else if (br > 1) { bc.globalCompositeOperation = 'lighter'; bc.globalAlpha = br - 1; bc.drawImage(pic, ...at); bc.globalCompositeOperation = 'source-over'; bc.globalAlpha = 1; }
+      const cl = L.pos?.cl || 0;   // 清晰度：往左是叠一层糊的；往右是把「原图减糊图」剩下的细节叠回去
+      if (cl) { lo ||= mk(W >> 1, H >> 1); const lx = lo.getContext('2d'); lx.imageSmoothingQuality = 'high'; lx.drawImage(bg, 0, 0, lo.width, lo.height);
+        if (cl < 0) { bc.globalAlpha = -cl * .85; bc.drawImage(lo, 0, 0, bg.width, bg.height); }
+        else { hp ||= mk(bg.width, bg.height); const hx = hp.getContext('2d'); hx.globalAlpha = 1; hx.globalCompositeOperation = 'copy'; hx.drawImage(lo, 0, 0, hp.width, hp.height);
+          hx.globalCompositeOperation = 'difference'; hx.fillStyle = '#fff'; hx.fillRect(0, 0, hp.width, hp.height); hx.globalCompositeOperation = 'source-over'; hx.globalAlpha = .5; hx.drawImage(bg, 0, 0);
+          bc.globalCompositeOperation = 'overlay'; bc.globalAlpha = cl; bc.drawImage(hp, 0, 0); bc.drawImage(hp, 0, 0); bc.globalCompositeOperation = 'source-over'; }
+        bc.globalAlpha = 1; } }
+    smc.drawImage(bg, 0, 0, sm.width, sm.height); if (tone()) { if (page0()?.classList.contains('is-pre')) { clearTimeout(tt); tt = setTimeout(text, 150); } else text(); }   // 调位置时拖着、拉着，字的深浅翻了也等手停一下再重画字形（那一步重）
     if (!fog) { up(0, bg); up(1, bg); fill(); return; }   // 不起雾：玻璃是清楚的，只挂着雨
     BLUR.forEach(([dx, dy], k) => { lc.globalAlpha = 1 / (k + 1); lc.drawImage(sm, dx - 6, dy - 6, W + 12, H + 12); }); lc.globalAlpha = 1; lc.fillStyle = 'rgba(20,26,36,.1)'; lc.fillRect(0, 0, W, H); lc.fillStyle = 'rgba(214,226,236,.2)'; lc.fillRect(0, 0, W, H);
     up(0, bg); up(1, bl); fill();
   }
-  // 字的颜色（资源库里选）：深色＝深色字配浅色玻璃，浅色＝浅色字配深色玻璃；自动看图：主色定色调，每个字看自己背后亮不亮；自己挑就照挑的那个颜色
-  // 顶栏和点开后的面板跟着整张图的亮暗走
-  let dk = [];
+  // 字的颜色（调位置里选，每个人各一份）：深色＝深色字配浅色玻璃，浅色＝浅色字配深色玻璃；自动看图：主色定色调，每个字看自己背后亮不亮；自己挑就照挑的那个颜色
+  // 顶栏跟着整张图的亮暗走；点开后的面板也是，除非选了浅色 / 深色
+  let dk = [], L = {};
   function tone() {
-    const m = state.apps.mirror || {}, host = stage.parentNode, D = smc.getImageData(0, 0, sm.width, sm.height).data, sw = sm.width;
+    const m = { ink: L.ink ?? cfg.ink, inkc: L.inkc ?? cfg.inkc }, host = stage.parentNode, D = smc.getImageData(0, 0, sm.width, sm.height).data, sw = sm.width;
     const lit = (x0, y0, x1, y1) => { let s = 0, n = 0; for (let y = Math.max(0, y0 | 0); y < Math.min(sm.height, y1); y++) for (let x = Math.max(0, x0 | 0); x < Math.min(sw, x1); x++, n++) { const i = (y * sw + x) * 4; s += (D[i] * .3 + D[i + 1] * .59 + D[i + 2] * .11) / 255; }
       return n ? (fog ? s / n * .72 + .18 : s / n) : .3; };   // 起雾时看到的是蒙了一层白的
     const all = lit(0, 0, sw, sm.height), q = sw / stage.offsetWidth;
@@ -180,8 +190,10 @@ export function rainStage(stage, names, onTap, still) {   // still：资源库�
     const css = c => `rgb(${c.map(v => Math.round(v * 255))})`;
     let changed = false;
     tags.forEach((el, i) => { const d = each(el); if (d !== dk[i]) { dk[i] = d; changed = true; el.classList.toggle('is-dk', d); } el.style.color = css(d ? dark : lt); });
-    if (!page0()?.classList.contains('is-pre')) { host?.classList.toggle('is-lt', page); host?.style.setProperty('--mz-ink', css(page ? dark : lt));
-      host?.style.setProperty('--mz-tint', (page ? rgb(hu, s, .93) : rgb(hu, s * .8, .12)).map(v => Math.round(v * 255)).join()); }   // 面板底下垫的那层：图的主色，图亮垫浅的、图暗垫深的   // 拖着挪图时顶栏、底下那条不跟着来回变
+    host?.classList.toggle('is-lt', page); host?.style.setProperty('--mz-ink', css(page ? dark : lt));
+    const pl = L.panel ? L.panel === 'light' : all > .55;   // 面板：浅色玻璃配深字，或深色玻璃配浅字；底下垫的那层是图的主色
+    host?.classList.toggle('is-plt', pl); host?.style.setProperty('--mz-pink', css(pl ? rgb(hu, s * .8, .22) : rgb(hu, s, .93)));
+    host?.style.setProperty('--mz-tint', (pl ? rgb(hu, s, .93) : rgb(hu, s * .8, .12)).map(v => Math.round(v * 255)).join());
     U = [lt, dark, mx, U[3]]; uni();
     return changed && ready && !pre;   // 有字换了深浅，折射的字形要重画
   }
@@ -200,7 +212,7 @@ export function rainStage(stage, names, onTap, still) {   // still：资源库�
   cv.addEventListener('webglcontextrestored', () => { lost = false; setup(); paint(); if (ready) text(); });
 
   // 只在看得见的时候画：手机收起来、被别的页面盖住时都停；页面关了就不再画（点开一个词盖的是透明玻璃，底下的雨照样看得见，不停）
-  let t0 = 0, seen = false, ready = false, pre = false, dirty = true, front = false;
+  let t0 = 0, seen = false, ready = false, pre = false, front = false;
   (function frame(t) {
     if (cv.isConnected) seen = true; else if (seen) return gl.getExtension('WEBGL_lose_context')?.loseContext();   // 页面关了就把画布还回去：开多了浏览器会收走旧的
     const pg = page0(), off = !seen || lost || !shell.visible || pg.classList.contains('is-behind');
@@ -208,11 +220,10 @@ export function rainStage(stage, names, onTap, still) {   // still：资源库�
       if (!ready) { ready = true; document.fonts.load('500 20px "MZ Rain"', '资').then(() => document.fonts.load('300 20px "MZ Rain"', '资')).then(text, text); }
       const fo = pg.classList.contains('is-focus');
       if (fo !== front) { front = fo; if (fo) { fill(); if (!under.isConnected) stage.before(under); } U[3] = +fo; uni(); }
-      if (pre !== (pg.classList.contains('is-pre') || fo)) { pre = !pre; if (pre) up(3, blank); else { tone(); text(); } }   // 预览里、盖着玻璃时词藏起来了，折射的字形也收掉
-      if (!still) step(Math.min(.05, (t - t0) / 1000 || 0));
-      if (!still || dirty) { dirty = false; up(2, map); up(4, wipe); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+      if (pre !== fo) { pre = fo; if (pre) up(3, blank); else { tone(); text(); } }   // 盖着玻璃时词藏起来了，折射的字形也收掉（调位置时词留着：要看着换字的颜色）
+      step(Math.min(.05, (t - t0) / 1000 || 0)); up(2, map); up(4, wipe); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     t0 = t; requestAnimationFrame(frame);
   })(0);
-  return { tags, image, name(i, t) { if (rename(i, t) && ready && !pre) requestAnimationFrame(text); }, ink() { if (shown && !lost) { if (tone()) text(); dirty = true; } } };
+  return { tags, image, name(i, t) { if (rename(i, t) && ready && !pre) requestAnimationFrame(text); }, look(M) { L = M; } };   // 这个人的亮度、清晰度、字和面板的颜色；接着 image() 重画
 }

@@ -5,7 +5,7 @@
 // 还有一种样子「雨天玻璃」（rain.js）：整面一张图蒙着雨和雾，五类是玻璃上的五个词，点了盖一整页透明玻璃；右边那一栏的内容两种样子共用。
 import { h, pickFile, fileToDataURL } from '../../core/util.js';
 import { state, commit, contact, chatForContact, nickIn, setNick } from '../../core/store.js';
-import { page, navBtn, icon, input, textarea, segmented, btn, busy, waiting, toast, pickImage, dateField, nudger, actionSheet, dialog, fxRow, withInfo, sheet, switchEl, colorWheel } from '../../core/ui.js';
+import { page, navBtn, icon, input, textarea, segmented, btn, busy, waiting, toast, pickImage, dateField, actionSheet, dialog, fxRow, withInfo, sheet, switchEl, colorWheel } from '../../core/ui.js';
 import { worldNames } from '../../core/bridge.js';
 import { wbOf, tavernBooks, storyText, ownEntryOn } from '../../core/context.js';
 import { bookPanel as wbPanel } from '../../core/bookpanel.js';
@@ -39,7 +39,8 @@ function shard(s, i, onTap) {
   const rad = (id, r, o) => { const g = svg('radialGradient', { id: id + u, gradientUnits: 'userSpaceOnUse', cx: lx, cy: ly, r }); o.forEach(([off, col, op = 1]) => g.append(svg('stop', { offset: off, 'stop-color': col, 'stop-opacity': op }))); return g; };
   const blur = (id, d) => { const f = svg('filter', { id: id + u, x: '-30%', y: '-30%', width: '160%', height: '160%' }); f.append(svg('feGaussianBlur', { stdDeviation: d })); return f; };
   const clip = svg('clipPath', { id: 'c' + u }); clip.append(svg('polygon', { points: P }));
-  const defs = svg('defs'); defs.append(clip, blur('b', 3), blur('d', 8),
+  const sharp = svg('filter', { id: 's' + u }), mix = svg('feComposite', { in: 'SourceGraphic', in2: 'b', operator: 'arithmetic', k1: 0, k2: 1, k3: 0, k4: 0 }); sharp.append(svg('feGaussianBlur', { stdDeviation: 1.2, result: 'b' }), mix);
+  const defs = svg('defs'); defs.append(clip, sharp, blur('b', 3), blur('d', 8),
     rad('m', 260, [[.12, '#fff'], [.45, '#cfc8ec'], [1, '#4a4278']]), rad('g', 150, [[0, '#fff0ff', .75], [.5, '#c8b4ff', .25], [1, '#c8b4ff', 0]]), rad('e', 240, [[.17, '#fffaff', .9], [1, '#fff', .08]]));
   const img = svg('image', { preserveAspectRatio: 'xMidYMid slice' });
   const place = (src, x, y, w, hh) => { body.style.display = src ? '' : 'none'; if (src) img.setAttribute('href', src); else img.removeAttribute('href'); Object.entries({ x, y, width: w, height: hh }).forEach(([k, v]) => img.setAttribute(k, v)); };
@@ -57,7 +58,9 @@ function shard(s, i, onTap) {
     Object.assign(svg('polygon', { points: P, fill: 'transparent' }), { onclick: e => { e.stopPropagation(); onTap(i); } }));
   const d = Math.hypot(c[0] - lx, c[1] - ly) || 1;   // 第一次打开时从哪个方向飞进来
   el.style.cssText = `--i:${i};--ix:${(c[0] - lx) / d * 70}px;--iy:${(c[1] - ly) / d * 70}px;left:${x0 / 3.93}%;top:${y0 / 8.52}%;width:${W / 3.93}%;height:${H / 8.52}%`;
-  const look = (op, br) => { body.style.opacity = op; img.style.filter = br === 1 ? '' : `brightness(${br})`; };   // 透明度连暗底一起淡，露出底图的玻璃
+  // 透明度连暗底一起淡，露出底图的玻璃；清晰度往右是锐化、往左是柔一点
+  const look = (op, br, cl) => { body.style.opacity = op; const a = cl > 0 ? cl * 1.5 : cl; mix.setAttribute('k2', 1 + a); mix.setAttribute('k3', -a);   // 原图和糊一点的图按比例加减
+    img.style.filter = [br === 1 ? '' : `brightness(${br})`, cl ? `url(#s${u})` : ''].join(' ').trim(); };
   return { el, c, bw, bh, W, H, bc: [x0 + W / 2, y0 + H / 2], size: Math.max(bw, bh), place, look };
 }
 
@@ -72,8 +75,6 @@ const shardName = (i, c) => (i === 4 && isMe(c) ? '装扮' : SH[i].n);
 // 整张图怎么摆：x y 是挪了多少，k 是放大（旧存档里 fx fy 那套不认）
 const kOf = o => ('fx' in o ? 1 : o.k || 1);
 const wholeOf = (M, c) => { const a = M.pos || {}, k = kOf(a), W = 393 * k, H = 852 * k; return [M.main || (c && faceOf(c)) || '', (393 - W) / 2 + (a.x || 0), (852 - H) / 2 + (a.y || 0), W, H]; };
-let seen = null;   // 映像里最后看的是谁：资源库预览字的颜色用 TA 的图
-export const lastSeen = () => { const c = seen && (isMe(seen) || (state.contacts.includes(seen) && !seen.noMirror)) ? seen : state.contacts.find(x => !x.noMirror) || state.me; return { pic: wholeOf(c.mirror || {}, c), name: i => shardName(i, c) }; };
 const thumb = src => h('img.mz-thumb', { src, alt: '' });
 const pickPic = async size => { const f = await pickFile('image/*'); return f && fileToDataURL(f, size); };
 function rowsOf(i, c, x) {
@@ -235,7 +236,9 @@ export function open() {
     return [M.main || (cur && faceOf(cur)) || '', (393 - W) / 2 + (a.x || 0) + (o.x || 0) + JIT[i][0], (852 - H) / 2 + (a.y || 0) + (o.y || 0) + JIT[i][1], W, H]; };
   const fxOf = i => ((draft?.M || cur?.mirror || {}).shards || {})[i] || {};
   const whole = () => wholeOf(draft?.M || cur?.mirror || {}, cur);
-  const pics = () => rain ? rain.image(...whole()) : parts.forEach((sh, i) => { sh.place(...posOf(i)); const o = fxOf(i); sh.look(o.op ?? 1, o.br ?? 1); });
+  // 整张的亮度、清晰度管所有用整张的片；单独换过图的片看自己的
+  const pics = () => { const M = draft?.M || cur?.mirror || {}, a = M.pos || {}; if (rain) { rain.look(M); rain.image(...whole()); return; }
+    parts.forEach((sh, i) => { sh.place(...posOf(i)); const o = fxOf(i); sh.look(o.op ?? 1, o.br ?? (o.src ? 1 : a.br ?? 1), o.cl ?? (o.src ? 0 : a.cl || 0)); }); };
   // 换上新图前先解码好，碎片里不会空一下
   const fresh = () => Promise.all([...new Set(parts.map((_, i) => posOf(i)[0]))].filter(Boolean).map(u => { const im = new Image(); im.src = u; return im.decode().catch(() => {}); })).then(pics);
   const mark = () => parts.forEach((sh, k) => sh.el.classList.toggle('is-on', k === (draft ? draft.sel : focus)));
@@ -257,7 +260,8 @@ export function open() {
     moved = true;
     if (!draft) { const c = v => Math.max(-9, Math.min(9, v / 16)); tilt.style.transform = `rotateY(${c(dx)}deg) rotateX(${c(-dy)}deg)`; return; }
     const t = target(), u = 393 / stage.getBoundingClientRect().width;
-    if (now.length > 1 && grab.at.length > 1) { const d = q => Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]) || 1; t.k = Math.max(.3, Math.min(6, grab.k * d(now) / d(grab.at))); delete t.fx; }
+    if (now.length > 1 && grab.at.length > 1) { const d = q => Math.hypot(q[0][0] - q[1][0], q[0][1] - q[1][1]) || 1, m = (q, j) => (q[0][j] + q[1][j]) / 2;   // 两指：捏是放大缩小，一起挪是拖
+      t.k = Math.max(.3, Math.min(6, grab.k * d(now) / d(grab.at))); t.x = grab.x + (m(now, 0) - m(grab.at, 0)) * u; t.y = grab.y + (m(now, 1) - m(grab.at, 1)) * u; delete t.fx; }
     else { t.x = grab.x + dx * u; t.y = grab.y + dy * u; }
     pics();
   });
@@ -276,21 +280,28 @@ export function open() {
   // 预览：图先换在这里看，挪好、缩放好，点确定才存；取消就当没换过
   function pre(M, sel = -1, pool = null) {   // pool：「每片一张」选的那几张，点一片再点下面的图就换上
     const back = focus; at(-1); draft = { M, sel, swap: -1, back, pool };
-    p.el.classList.add('is-pre');
+    p.el.classList.add('is-pre'); stage.dataset.noSwipe = '';   // 在图上拖、捏时别被当成右滑返回
     fresh(); mark(); preSide();
   }
   function preSide() {
-    const step = (dx, dy, dk) => { const t = target(); if (dk) { t.k = Math.max(.3, Math.min(6, kOf(t) * dk)); delete t.fx; } else { t.x = (t.x || 0) + dx * 2; t.y = (t.y || 0) + dy * 2; } pics(); };
-    const reset = () => { const t = target(); delete t.x; delete t.y; delete t.k; delete t.fx; delete t.fy; pics(); };
-    const end = ok => { const back = draft.back; if (ok) { cur.mirror = draft.M; commit(isMe(cur) ? 'me' : 'contacts'); } draft = null; p.el.classList.remove('is-pre'); dock.replaceChildren(); pics(); mark(); if (back >= 0) at(back); };
-    const sel = draft.sel, mine = sel >= 0 && draft.M.shards[sel]?.src;
-    const pool = sel >= 0 && draft.pool ? h('div.mz-pool', draft.pool.map(u => h('button' + (draft.M.shards[sel]?.src === u ? '.is-on' : ''), { onclick: () => { const t = draft.M.shards[sel] || {}; draft.M.shards[sel] = { src: u, op: t.op, br: t.br }; fresh(); preSide(); } }, h('img', { src: u, alt: '' })))) : '';
-    const fx = sel >= 0 ? h('div.mz-dock__fx', ...[['透明度', 'op', .1, 1], ['亮度', 'br', .3, 1.6]].map(([l, k, min, max]) => fxRow(l, draft.M.shards[sel]?.[k] ?? 1, 1, { min, max, step: .05, fmt: v => Math.round(v * 100) + '%' },
-        v => { const t = target(); if (v === 1) delete t[k]; else t[k] = v; parts[sel].look(t.op ?? 1, t.br ?? 1); }))) : '';
+    const reset = () => { const t = target(); ['x', 'y', 'k', 'fx', 'fy', 'br', 'cl', 'op'].forEach(k => delete t[k]); pics(); paintFx(); };
+    const end = ok => { const back = draft.back; if (ok) { cur.mirror = draft.M; commit(isMe(cur) ? 'me' : 'contacts'); } draft = null; p.el.classList.remove('is-pre'); delete stage.dataset.noSwipe; dock.replaceChildren(); pics(); mark(); if (back >= 0) at(back); };
+    const sel = draft.sel, M = draft.M, mine = sel >= 0 && M.shards[sel]?.src, G = state.apps.mirror || {}, inkc = () => M.inkc || G.inkc || '#a8d8ff';
+    const pool = sel >= 0 && draft.pool ? h('div.mz-pool', draft.pool.map(u => h('button' + (M.shards[sel]?.src === u ? '.is-on' : ''), { onclick: () => { const o = M.shards[sel] || {}; M.shards[sel] = { src: u, op: o.op, br: o.br, cl: o.cl }; fresh(); preSide(); } }, h('img', { src: u, alt: '' })))) : '';
+    // 拖、捏在图上做，这里只留拉条：亮度、清晰度（选了一片还有透明度）
+    // 没单独换图的片，亮度、清晰度不调就是跟整张的：拉条从那个值起，拉回那个值就是「跟整张」
+    const fx = h('div.mz-dock__fx'), paintFx = () => fx.replaceChildren(...[...(sel >= 0 ? [['透明度', 'op', 1, .1, 1]] : []), ['亮度', 'br', 1, .3, 1.6], ['清晰度', 'cl', 0, -1, 1]].map(([l, k, def, min, max]) => {
+      const base = sel >= 0 && !mine && k !== 'op' ? M.pos?.[k] ?? def : def;
+      return fxRow(l, target()[k] ?? base, base, { min, max, step: .05, fmt: v => k === 'cl' ? (v > 0 ? '+' : '') + Math.round(v * 100) : Math.round(v * 100) + '%' }, v => { const o = target(); if (v === base) delete o[k]; else o[k] = v; pics(); }); }));
+    paintFx();
+    // 雨天玻璃：字和点开后面板的颜色也在这里换，每个人各一份
+    const sw = h('button.mz-swatch', { type: 'button', 'aria-label': '挑颜色', hidden: (M.ink ?? G.ink) !== 'pick', style: { background: inkc() },
+      onclick: () => sheet({ title: '字的颜色', content: h('div.as-mu-color', colorWheel(inkc(), v => { M.inkc = v; sw.style.background = v; pics(); })) }) });
+    const inks = rain ? [h('div.mz-dock__row', h('span.mz-dock__k', '字的颜色'), segmented([['', '自动'], ['dark', '深色'], ['light', '浅色'], ['pick', '自己挑']], M.ink ?? G.ink ?? '', v => { M.ink = v; if (v === 'pick') M.inkc = inkc(); sw.hidden = v !== 'pick'; pics(); }), sw),
+      h('div.mz-dock__row', h('span.mz-dock__k', '点开的面板'), segmented([['', '自动'], ['light', '浅色'], ['dark', '深色']], M.panel || '', v => { M.panel = v; pics(); }))] : [];
     dock.classList.toggle('is-top', sel === 2 || sel === 3);   // 选的是下面两片：调整栏挪到上面，别挡住它
-    dock.replaceChildren(h('div.mz-dock__row', h('h3', sel >= 0 ? [h('em', sel + 1), shardName(sel, cur)] : '整张'), nudger(step, reset),
-        h('div.mz-zoom', ...[['放大', 1.04], ['缩小', 1 / 1.04]].map(([l, k]) => h('button', { type: 'button', onclick: () => step(0, 0, k) }, l)))),
-      pool, fx, h('div.mz-dock__row', h('div.mz-chips', h('button', { onclick: reset }, '重置'), mine ? h('button', { onclick: () => { delete draft.M.shards[sel]; pics(); preSide(); } }, '用回整张') : '', mine ? h('button' + (draft.swap === sel ? '.is-on' : ''), { onclick: () => { draft.swap = draft.swap === sel ? -1 : sel; preSide(); } }, draft.swap === sel ? '点另一片' : '互换') : ''),
+    dock.replaceChildren(rain ? '' : h('div.mz-dock__row', h('h3', sel >= 0 ? [h('em', sel + 1), shardName(sel, cur)] : '整张')),   // 雨天玻璃只有一整张，不用写是哪片
+      pool, fx, ...inks, h('div.mz-dock__row', h('div.mz-chips', h('button', { onclick: reset }, '重置'), mine ? h('button', { onclick: () => { delete M.shards[sel]; pics(); preSide(); } }, '用回整张') : '', mine ? h('button' + (draft.swap === sel ? '.is-on' : ''), { onclick: () => { draft.swap = draft.swap === sel ? -1 : sel; preSide(); } }, draft.swap === sel ? '点另一片' : '互换') : ''),
         h('div.mz-bar', h('button', { onclick: () => end(false) }, '取消'), h('button.is-main', { onclick: () => end(true) }, '确定'))));
   }
   // 右上角换图：一张拆开（5 片都映着它）/ 每片一张（按选的顺序放进 1～5 片，没选到的保持原样）/ 用立绘 / 用头像 / 调位置
@@ -307,8 +318,8 @@ export function open() {
   }
   // 换人：只换图、真名和头像排里亮的那个，碎片不重画
   function show(c) {
-    if (draft) { draft = null; p.el.classList.remove('is-pre'); }
-    cur = seen = c; at(-1);
+    if (draft) { draft = null; p.el.classList.remove('is-pre'); delete stage.dataset.noSwipe; }
+    cur = c; at(-1);
     fresh(); show2(); if (rain) rain.name(4, shardName(4, c)); else tags[4].lastChild.textContent = shardName(4, c);
     roster.querySelectorAll('button[data-id]').forEach(b => b.classList.toggle('is-on', b.dataset.id === idOf(c)));
     roster.querySelector('.is-on')?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
