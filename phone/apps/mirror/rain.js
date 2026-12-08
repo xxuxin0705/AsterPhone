@@ -45,7 +45,9 @@ void main(){
   d+=smoothstep(.55,.95,n.y)*(1.-rim)*.18;
   col=mix(col,d,a);
   vec4 t=texture2D(uText,v);vec2 tn=t.rg*2.-1.;vec3 r=texture2D(uBg,v+vec2(tn.x,-tn.y)*.03).rgb;
-  vec3 ik=texture2D(uInk,v).rgb;float L=step(t.a*.5,t.b);col=mix(col,mix(mix(r*.4,ik,max(.7,uM)),mix(r*1.12+.09,ik,uM),L),t.a*(.97-L*.12*step(uM,.9)));   // 自己挑的颜色字身不透，后面的图不透上来   // ik：每个字自己的颜色
+  vec3 ik=texture2D(uInk,v).rgb;float L=step(t.a*.5,t.b);
+  vec3 bd=uM>.5?mix(r*ik*1.3+ik*.08,ik,.35):mix(mix(r*.4,ik,.7),mix(r*1.12+.09,ik,uM),L);   // 自己挑的颜色：像有色玻璃，后面的图透过来被染成这个色
+  col=mix(col,bd,t.a*(uM>.5?.9:.97-L*.12));   // ik：每个字自己的颜色
   gl_FragColor=vec4(col,1.);}`;
 
 /** 在 stage 里搭好雨天玻璃。names(i) 给第 i 个词现在叫什么，onTap(i) 是点了它。返回 { tags, name, image, look } */
@@ -67,7 +69,7 @@ export function rainStage(stage, names, onTap) {
     <feFlood flood-color="#061a44" flood-opacity="${so}"/><feComposite in2="so" operator="in"/><feComposite in2="SourceAlpha" operator="out" result="sh"/>
     <feMerge><feMergeNode in="halo"/><feMergeNode in="sh"/><feMergeNode in="body"/><feMergeNode in="edge"/><feMergeNode in="hi"/></feMerge></filter>`;
   svg.innerHTML = glass('mz-glass', '#051230', .42, .55, 1.25, .5) + glass('mz-glass-dk', '#fff', .6, .22, .5, .12)
-    + glass('mz-glass-ink', '#051230', 0, .28, .55, .2) + glass('mz-glass-ink-dk', '#fff', 0, .14, .3, .06);   // 自己挑的颜色：不要外面那圈光晕，白边高光也收淡，不然字看着糊、像在发光   // 深色字外面垫一圈亮的，白边和高光收一点，不然字身看着还是白的；错开的影子也淡掉，不然像叠了个重影
+    + glass('mz-glass-ink', '#051230', 0, .5, .8, .25) + glass('mz-glass-ink-dk', '#fff', 0, .45, .7, .15);   // 自己挑的颜色：不要外面那圈光晕（像在发光）；靠一圈清楚的玻璃亮边把字勾出来   // 深色字外面垫一圈亮的，白边和高光收一点，不然字身看着还是白的；错开的影子也淡掉，不然像叠了个重影
   const chars = (w, text) => [...text].map((ch, k) => { const [s, y, wt] = w.c[k % w.c.length]; return h('i', { style: `--s:${s};--y:${y};--wt:${wt}` }, ch); });
   const tags = WORDS.map((w, i) => h('button.mz-w', { type: 'button', onclick: e => { e.stopPropagation(); onTap(i); },
     style: `${w.left != null ? `left:${w.left}%` : `right:${w.right}%`};top:${w.top}%;--fs:${w.fs};--ex:${w.ex}%;--dx:${w.dx}%;--d:${(i * 1.7) % 3.4}s` },
@@ -200,7 +202,7 @@ export function rainStage(stage, names, onTap) {
     const pl = L.panel ? L.panel === 'light' : all > .55;   // 面板：浅色玻璃配深字，或深色玻璃配浅字；底下垫的那层是图的主色
     host?.classList.toggle('is-plt', pl); host?.style.setProperty('--mz-pink', css(pl ? dark : lt));
     host?.style.setProperty('--mz-tint', (pl ? lt : rgb(hu, s * .8, .12)).map(v => Math.round(v * 255)).join());
-    U[0] = m.ink === 'light' ? 0 : m.ink === 'pick' ? .92 : .3; uni();   // 浅色字就是原来的样子；自己挑的颜色差不多是实心的，不透出后面的图，才清楚
+    U[0] = m.ink === 'light' ? 0 : m.ink === 'pick' ? 1 : .3; uni();   // 浅色字就是原来的样子；1 表示自己挑的颜色，走有色玻璃那套
     return changed && ready && !pre;   // 有字换了深浅，折射的字形要重画
   }
   function image(src, x, y, w, hh) {
