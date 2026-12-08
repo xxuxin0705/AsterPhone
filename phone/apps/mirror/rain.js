@@ -138,6 +138,13 @@ export function rainStage(stage, names, onTap) {
     const X = Math.round(W * dpr), Y = Math.round(H * dpr), D = Math.round(dpr) || 1, a = mk(X, Y), ac = a.getContext('2d', { willReadFrequently: true }), b = mk(X, Y), bc = b.getContext('2d', { willReadFrequently: true });   // 按屏幕的清晰度画，不然深色字会糊
     const k = mk(X, Y), kc = k.getContext('2d');   // 另一张：每个字涂上自己的颜色（描粗一圈，边上不混进黑）
     for (const c of [ac, kc]) { c.setTransform(dpr, 0, 0, dpr, 0, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineWidth = 3; }
+    // 后面的英文也是一样的玻璃，只是淡一半；先画它，前面的中文盖在上面
+    for (const e of stage.querySelectorAll('.mz-w__en')) { const s = getComputedStyle(e), w = e.parentNode, fs = parseFloat(s.fontSize) * u, tx = parseFloat(w.style.getPropertyValue('--ex')) / 100, ty = parseFloat(w.style.getPropertyValue('--ey')) / 100;
+      const x = (w.offsetLeft + e.offsetLeft + e.offsetWidth * (tx + .5)) * u, y = (w.offsetTop + e.offsetTop + e.offsetHeight * (ty + .5)) * u + fs * .04;
+      ac.font = kc.font = `${s.fontStyle} ${s.fontWeight} ${fs}px ${s.fontFamily}`; ac.letterSpacing = kc.letterSpacing = (parseFloat(s.letterSpacing) || 0) * u + 'px';
+      ac.globalAlpha = .35; ac.fillStyle = w.classList.contains('is-dk') ? '#000' : '#fff'; ac.fillText(e.textContent, x, y); ac.globalAlpha = 1;
+      kc.fillStyle = kc.strokeStyle = w.style.color || '#fff'; kc.strokeText(e.textContent, x, y); kc.fillText(e.textContent, x, y); }
+    ac.letterSpacing = kc.letterSpacing = '0px';
     for (const i of stage.querySelectorAll('.mz-w__zh i')) { const s = getComputedStyle(i), fs = parseFloat(s.fontSize) * u, zh = i.parentNode, w = zh.parentNode;
       const x = (w.offsetLeft + zh.offsetLeft + i.offsetLeft + i.offsetWidth / 2) * u, y = (w.offsetTop + zh.offsetTop + i.offsetTop + i.offsetHeight / 2) * u + +i.style.getPropertyValue('--y') + fs * .035;
       ac.font = kc.font = `${s.fontWeight} ${fs}px ${s.fontFamily}`; ac.fillStyle = w.classList.contains('is-dk') ? '#000' : '#fff'; ac.fillText(i.textContent, x, y);
