@@ -9,7 +9,7 @@ const W = 393, H = 852, NS = 'http://www.w3.org/2000/svg';
 // 五个词摆在哪（占画布的百分比，靠左或靠右）、多大、落水点在词的哪里；c 是每个字 [放大, 上下挪, 粗细]，照顺序轮着用
 const WORDS = [
   { en: 'Profile', right: 7.6, top: 13.2, fs: 28, ex: -68, dx: 34, c: [[1.18, -5, 500], [.86, 7, 300]] },
-  { en: 'Voice', left: 5.6, top: 37.6, fs: 21, ex: -52, dx: 22, c: [[1.3, -3, 500], [1.02, 6, 300], [.66, -9, 500], [1.12, 4, 300], [.9, -4, 500]] },
+  { en: 'Voice', left: 5.6, top: 37.6, fs: 21, ex: -6, ey: -98, dx: 22, c: [[1.3, -3, 500], [1.02, 6, 300], [.66, -9, 500], [1.12, 4, 300], [.9, -4, 500]] },
   { en: 'Image', right: 6.6, top: 53.5, fs: 27, ex: -70, dx: 66, c: [[.9, -6, 300], [1.18, 4, 500]] },
   { en: 'Figure', left: 10.2, top: 70.8, fs: 27, ex: -36, dx: 30, c: [[1.18, 3, 500], [.92, -7, 300]] },
   { en: 'World', right: 8.6, top: 84.8, fs: 24, ex: -60, dx: 58, c: [[.9, -5, 300], [1.18, 3, 500], [.96, -3, 300]] },
@@ -72,7 +72,7 @@ export function rainStage(stage, names, onTap) {
     + glass('mz-glass-ink', '#051230', 0, .5, .8, .25) + glass('mz-glass-ink-dk', '#fff', 0, .45, .7, .15);   // 自己挑的颜色：不要外面那圈光晕（像在发光）；靠一圈清楚的玻璃亮边把字勾出来   // 深色字外面垫一圈亮的，白边和高光收一点，不然字身看着还是白的；错开的影子也淡掉，不然像叠了个重影
   const chars = (w, text) => [...text].map((ch, k) => { const [s, y, wt] = w.c[k % w.c.length]; return h('i', { style: `--s:${s};--y:${y};--wt:${wt}` }, ch); });
   const tags = WORDS.map((w, i) => h('button.mz-w', { type: 'button', onclick: e => { e.stopPropagation(); onTap(i); },
-    style: `${w.left != null ? `left:${w.left}%` : `right:${w.right}%`};top:${w.top}%;--fs:${w.fs};--ex:${w.ex}%;--dx:${w.dx}%;--d:${(i * 1.7) % 3.4}s` },
+    style: `${w.left != null ? `left:${w.left}%` : `right:${w.right}%`};top:${w.top}%;--fs:${w.fs};--ex:${w.ex}%;--ey:${w.ey ?? -46}%;--dx:${w.dx}%;--d:${(i * 1.7) % 3.4}s` },
     h('span.mz-w__en', w.en), h('span.mz-w__zh', chars(w, names(i))), h('span.mz-w__line'), h('span.mz-w__drop'), h('span.mz-w__rip', h('b'), h('b'), h('b')),
     h('span.mz-w__ref', chars(w, names(i))), h('span.mz-w__dot'), h('span.mz-w__star'), h('span.mz-w__star.is-b')));
   stage.append(cv, h('img.mz-glare', { src: 'assets/mirror/glare.webp', alt: '', draggable: false }), svg, ...tags);

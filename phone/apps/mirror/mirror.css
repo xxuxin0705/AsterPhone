@@ -139,7 +139,8 @@
 .mz-w { position: absolute; z-index: 3; padding: 0; border: 0; background: none; white-space: nowrap; color: #fff; font-family: "MZ Rain", "Noto Serif SC", "Songti SC", serif; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .16s cubic-bezier(.23, 1, .32, 1), opacity .2s; }
 .mz-w:active { transform: scale(.96); }
 .is-pre .mz-w { pointer-events: none; }
-.mz-w__en { position: absolute; left: 50%; top: 50%; transform: translate(var(--ex), -46%); font: italic 400 calc(var(--u) * var(--fs) * 1.7)/1 "Noto Serif", Georgia, serif; -webkit-text-fill-color: transparent; -webkit-text-stroke: .8px currentColor; opacity: .32; letter-spacing: .02em; pointer-events: none; }   /* 后面的英文只描空心的边：看得出来，又不糊住前面的中文 */
+.mz-w__en { position: absolute; left: 50%; top: 50%; transform: translate(var(--ex), var(--ey)); font: italic 400 calc(var(--u) * var(--fs) * 1.7)/1 "Noto Serif", Georgia, serif; color: #fff; -webkit-text-fill-color: transparent; -webkit-text-stroke: .8px currentColor; opacity: .42; letter-spacing: .02em; pointer-events: none; }   /* 后面的英文只描空心的边：看得出来，又不糊住前面的中文；不跟字挑的颜色，只分黑白，在哪张图上都看得出 */
+.mz-w.is-dk .mz-w__en { color: #0d1626; }
 .mz-w__zh, .mz-w__ref { position: relative; display: block; font-size: calc(var(--u) * var(--fs)); line-height: 1.1; }
 .mz-w__zh { filter: url(#mz-glass); }
 .mz-w.is-dk .mz-w__zh { filter: url(#mz-glass-dk); }
