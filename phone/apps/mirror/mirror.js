@@ -55,7 +55,7 @@ function shard(s, i, onTap) {
     svg('polygon', { points: P, class: 'mz-glow', fill: 'none', stroke: '#e8e2ff', 'stroke-width': 5, filter: `url(#b${u})` }),
     Object.assign(svg('image', { href: BG, x: 0, y: OY, width: 393, height: 1869 * K, 'clip-path': `url(#c${u})`, preserveAspectRatio: 'none' })), body,
     svg('polygon', { points: P, class: 'mz-rim', fill: 'none', stroke: '#fff', 'stroke-opacity': .85, 'stroke-width': 1, 'stroke-linejoin': 'round' }),
-    Object.assign(svg('polygon', { points: P, fill: 'transparent' }), { onclick: e => { e.stopPropagation(); onTap(i); } }));
+    Object.assign(svg('polygon', { points: P, fill: 'transparent' }), { onclick: e => { e.stopPropagation(); onTap(i); }, get _pick() { return body.style.display === 'none' ? el.children[3] : img; } }));   // 吸管吸这片里的图
   const d = Math.hypot(c[0] - lx, c[1] - ly) || 1;   // 第一次打开时从哪个方向飞进来
   el.style.cssText = `--i:${i};--ix:${(c[0] - lx) / d * 70}px;--iy:${(c[1] - ly) / d * 70}px;left:${x0 / 3.93}%;top:${y0 / 8.52}%;width:${W / 3.93}%;height:${H / 8.52}%`;
   // 透明度连暗底一起淡，露出底图的玻璃；清晰度往右是锐化、往左是柔一点
@@ -238,7 +238,8 @@ export function open() {
   const whole = () => wholeOf(draft?.M || cur?.mirror || {}, cur);
   // 整张的亮度、清晰度管所有用整张的片；单独换过图的片看自己的
   const pics = () => { const M = draft?.M || cur?.mirror || {}, a = M.pos || {}; if (rain) { rain.look(M); rain.image(...whole()); return; }
-    parts.forEach((sh, i) => { sh.place(...posOf(i)); const o = fxOf(i); sh.look(o.op ?? 1, o.br ?? (o.src ? 1 : a.br ?? 1), o.cl ?? (o.src ? 0 : a.cl || 0)); }); };
+    parts.forEach((sh, i) => { sh.place(...posOf(i)); const o = fxOf(i); sh.look(o.op ?? 1, o.br ?? (o.src ? 1 : a.br ?? 1), o.cl ?? (o.src ? 0 : a.cl || 0)); });
+    tags.forEach((t, i) => { t.style.color = M.tagInk === 'pick' ? M.tagInks?.[i] || '' : ''; }); };
   // 换上新图前先解码好，碎片里不会空一下
   const fresh = () => Promise.all([...new Set(parts.map((_, i) => posOf(i)[0]))].filter(Boolean).map(u => { const im = new Image(); im.src = u; return im.decode().catch(() => {}); })).then(pics);
   const mark = () => parts.forEach((sh, k) => sh.el.classList.toggle('is-on', k === (draft ? draft.sel : focus)));
@@ -286,7 +287,7 @@ export function open() {
   function preSide() {
     const reset = () => { const t = target(); ['x', 'y', 'k', 'fx', 'fy', 'br', 'cl', 'op'].forEach(k => delete t[k]); pics(); paintFx(); };
     const end = ok => { const back = draft.back; if (ok) { cur.mirror = draft.M; commit(isMe(cur) ? 'me' : 'contacts'); } draft = null; p.el.classList.remove('is-pre'); delete stage.dataset.noSwipe; dock.replaceChildren(); pics(); mark(); if (back >= 0) at(back); };
-    const sel = draft.sel, M = draft.M, mine = sel >= 0 && M.shards[sel]?.src, G = state.apps.mirror || {}, inkc = () => M.inkc || G.inkc || '#a8d8ff';
+    const sel = draft.sel, M = draft.M, mine = sel >= 0 && M.shards[sel]?.src, G = state.apps.mirror || {}, [IK, IS] = rain ? ['ink', 'inks'] : ['tagInk', 'tagInks'], inkOf = i => M[IS]?.[i] || (rain ? M.inkc || G.inkc || '#a8d8ff' : '#ffffff');   // 两种样子各存一份；没挑的：雨天玻璃是以前挑的那个，玻璃花是原来的白
     const pool = sel >= 0 && draft.pool ? h('div.mz-pool', draft.pool.map(u => h('button' + (M.shards[sel]?.src === u ? '.is-on' : ''), { onclick: () => { const o = M.shards[sel] || {}; M.shards[sel] = { src: u, op: o.op, br: o.br, cl: o.cl }; fresh(); preSide(); } }, h('img', { src: u, alt: '' })))) : '';
     // 拖、捏在图上做，这里只留拉条：亮度、清晰度（选了一片还有透明度）
     // 没单独换图的片，亮度、清晰度不调就是跟整张的：拉条从那个值起，拉回那个值就是「跟整张」
@@ -294,11 +295,12 @@ export function open() {
       const base = sel >= 0 && !mine && k !== 'op' ? M.pos?.[k] ?? def : def;
       return fxRow(l, target()[k] ?? base, base, { min, max, step: .05, fmt: v => k === 'cl' ? (v > 0 ? '+' : '') + Math.round(v * 100) : Math.round(v * 100) + '%' }, v => { const o = target(); if (v === base) delete o[k]; else o[k] = v; pics(); }); }));
     paintFx();
-    // 雨天玻璃：字和点开后面板的颜色也在这里换，每个人各一份
-    const sw = h('button.mz-swatch', { type: 'button', 'aria-label': '挑颜色', hidden: (M.ink ?? G.ink) !== 'pick', style: { background: inkc() },
-      onclick: () => sheet({ title: '字的颜色', content: h('div.as-mu-color', colorWheel(inkc(), v => { M.inkc = v; sw.style.background = v; pics(); })) }) });
-    const inks = rain ? [h('div.mz-dock__row', h('span.mz-dock__k', '字的颜色'), segmented([['', '自动'], ['dark', '深色'], ['light', '浅色'], ['pick', '自己挑']], M.ink ?? G.ink ?? '', v => { M.ink = v; if (v === 'pick') M.inkc = inkc(); sw.hidden = v !== 'pick'; pics(); }), sw),
-      h('div.mz-dock__row', h('span.mz-dock__k', '点开的面板'), segmented([['', '自动'], ['light', '浅色'], ['dark', '深色']], M.panel || '', v => { M.panel = v; pics(); }))] : [];
+    // 字的颜色、（雨天玻璃）点开后面板的颜色也在这里换，每个人各一份；自己挑是五个字各挑各的
+    const dots = h('div.mz-inks', { hidden: M[IK] !== 'pick' && !(rain && M.ink == null && G.ink === 'pick') }, [0, 1, 2, 3, 4].map(i => { const b = h('button', { type: 'button', onclick: () => sheet({ title: shardName(i, cur),
+      content: h('div.as-mu-color', colorWheel(inkOf(i), v => { (M[IS] ||= [])[i] = v; b.firstChild.style.background = v; pics(); })) }) }, h('i', { style: { background: inkOf(i) } }), shardName(i, cur)); return b; }));
+    const inks = [h('div.mz-dock__row', h('span.mz-dock__k', '字的颜色'), segmented(rain ? [['', '自动'], ['dark', '深色'], ['light', '浅色'], ['pick', '自己挑']] : [['', '默认'], ['pick', '自己挑']],
+      rain ? M.ink ?? G.ink ?? '' : M.tagInk || '', v => { M[IK] = v; dots.hidden = v !== 'pick'; pics(); })), dots,
+      rain ? h('div.mz-dock__row', h('span.mz-dock__k', '点开的面板'), segmented([['', '自动'], ['light', '浅色'], ['dark', '深色']], M.panel || '', v => { M.panel = v; pics(); })) : ''];
     dock.classList.toggle('is-top', sel === 2 || sel === 3);   // 选的是下面两片：调整栏挪到上面，别挡住它
     dock.replaceChildren(rain ? '' : h('div.mz-dock__row', h('h3', sel >= 0 ? [h('em', sel + 1), shardName(sel, cur)] : '整张')),   // 雨天玻璃只有一整张，不用写是哪片
       pool, fx, ...inks, h('div.mz-dock__row', h('div.mz-chips', h('button', { onclick: reset }, '重置'), mine ? h('button', { onclick: () => { delete M.shards[sel]; pics(); preSide(); } }, '用回整张') : '', mine ? h('button' + (draft.swap === sel ? '.is-on' : ''), { onclick: () => { draft.swap = draft.swap === sel ? -1 : sel; preSide(); } }, draft.swap === sel ? '点另一片' : '互换') : ''),

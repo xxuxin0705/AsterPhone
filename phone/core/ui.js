@@ -181,7 +181,7 @@ const hex = c => { const m = c.match(/[\d.]+/g), k = /^color\(/.test(c) ? 255 : 
 const seen = el => !el.closest('.as-drop') && (el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true);   // 藏着的（透明的锁屏那些）不算
 const shots = new WeakMap();
 async function pixel(el, cs, x, y) {
-  const src = el.currentSrc || (cs.backgroundImage.match(/url\("?(.+?)"?\)/) || [])[1], r = el.getBoundingClientRect(), key = src + cs.filter + r.width + r.height;
+  const src = el.currentSrc || el.href?.baseVal || (cs.backgroundImage.match(/url\("?(.+?)"?\)/) || [])[1], r = el.getBoundingClientRect(), key = src + cs.filter + r.width + r.height;
   let c = shots.get(el);
   if (el.tagName === 'CANVAS') c = { x: el.getContext('2d'), w: el.width / r.width, hh: el.height / r.height };
   else if (!c || c.key !== key) {
@@ -209,9 +209,10 @@ function ink(el, cs, x, y) {
 async function colorAt(doc, x, y) {
   const css = el => el.ownerDocument.defaultView.getComputedStyle(el), top = doc === document ? root : doc.body;
   for (const [dx, dy] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]])
-    for (const el of doc.elementsFromPoint(x + dx, y + dy)) if (el instanceof el.ownerDocument.defaultView.SVGGeometryElement && seen(el)) { const cs = css(el), c = hex(cs.stroke !== 'none' ? cs.stroke : cs.fill); if (c) return c; }
+    for (const el of doc.elementsFromPoint(x + dx, y + dy)) { if (el._pick) break; if (el instanceof el.ownerDocument.defaultView.SVGGeometryElement && seen(el)) { const cs = css(el), c = hex(cs.stroke !== 'none' ? cs.stroke : cs.fill); if (c) return c; } }   // 碰到自己会说读哪儿的图（_pick）就不往下看图形了
   for (const el of doc.elementsFromPoint(x, y)) {
     if (!top.contains(el) || !seen(el)) continue;
+    if (el._pick) { const c = typeof el._pick === 'function' ? el._pick(x, y) : await pixel(el._pick, css(el._pick), x, y).catch(() => ''); if (c) return c; }   // 画在 WebGL 里、或者在 SVG 里的图：自己告诉吸管该读哪儿
     const cs = css(el);
     const c = ink(el, cs, x, y) || ((/^(CANVAS|IMG)$/.test(el.tagName) || /url\(/.test(cs.backgroundImage)) && await pixel(el, cs, x, y).catch(() => '')) || hex(cs.backgroundColor);
     if (c) return c;
