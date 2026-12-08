@@ -334,7 +334,7 @@ export function open() {
   function at(i) {
     if (i === focus) return;
     focus = i;
-    p.el.classList.toggle('is-focus', i >= 0);
+    p.el.classList.toggle('is-focus', i >= 0); del.hidden = !(i === 0 && !isMe(cur));
     mark();
     tags.forEach((t, k) => t.classList.toggle('is-on', k === i));
     parts.forEach((sh, k) => { sh.el.style.translate = k === i ? `${(196.5 - sh.bc[0]) / sh.W * 100}% ${(426 - sh.bc[1]) / sh.H * 100}% 2px` : ''; sh.el.style.setProperty('--fk', k === i ? Math.min(2.4, 300 / sh.bw, 420 / sh.bh) : 1); holes[k].classList.toggle('is-on', k === i); });   // 挪到正中，放大到半屏左右，面板透明地盖在上面；往前提 2px（花是 3D 的，z-index 不管用），飞回去时一路在上面，落定才贴平
@@ -356,7 +356,7 @@ export function open() {
       return card;
     });
     const pic = picOf(i);
-    side.replaceChildren(h('h3', h('em', i + 1), shardName(i, cur)), pic, h('div.mz-cards', cards), i === 0 && !isMe(cur) ? h('div.mz-chips.mz-drop', h('button', { onclick: delPerson }, '删除')) : '');
+    side.replaceChildren(h('h3', h('em', i + 1), shardName(i, cur)), pic, h('div.mz-cards', cards));
   }
   // 玻璃花点开的面板底下垫这片图的主色（压得很深）；读不到图就用原来的深蓝
   // 算过的记着，再点同一张不用再读；读的时候先留着上一个颜色，不跳回深蓝
@@ -389,7 +389,8 @@ export function open() {
   }
   p.el.prepend(stage);   // 花铺满整页（连顶上那条也算），不放在正文里，免得被裁掉一截
   p.body.append(side, dock);
-  p.el.append(side, h('button.mz-close', { 'aria-label': '返回', onclick: () => at(-1) }, icon('back', 24, 2)));   // 玻璃盖住整页（连顶栏），左上角自己带一个返回
+  const del = h('button.mz-del', { hidden: true, onclick: () => delPerson() }, '删除');   // 资料页的删除固定在右上角，不用滑到最底下
+  p.el.append(side, h('button.mz-close', { 'aria-label': '返回', onclick: () => at(-1) }, icon('back', 24, 2)), del);   // 玻璃盖住整页（连顶栏），左上角自己带一个返回
   // 玻璃花点开时，面板前面隔一会儿划过一颗流星；每颗划完换个地方、角度、长短
   const star = el => { const a = 15 + Math.random() * 20, L = 300 + Math.random() * 180, r = a * Math.PI / 180;
     Object.entries({ x: 20 + Math.random() * 90 + '%', y: -5 + Math.random() * 60 + '%', w: 80 + Math.random() * 80 + 'px', a: -a + 'deg', dx: -L * Math.cos(r) + 'px', dy: L * Math.sin(r) + 'px' }).forEach(([k, v]) => el.style.setProperty('--' + k, v)); };
