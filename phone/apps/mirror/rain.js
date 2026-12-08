@@ -45,7 +45,7 @@ void main(){
   d+=smoothstep(.55,.95,n.y)*(1.-rim)*.18;
   col=mix(col,d,a);
   vec4 t=texture2D(uText,v);vec2 tn=t.rg*2.-1.;vec3 r=texture2D(uBg,v+vec2(tn.x,-tn.y)*.03).rgb;
-  vec3 ik=texture2D(uInk,v).rgb;float L=step(t.a*.5,t.b);col=mix(col,mix(mix(r*.4,ik,.7),mix(r*1.12+.09,ik,uM),L),t.a*(.97-L*.12));   // ik：每个字自己的颜色
+  vec3 ik=texture2D(uInk,v).rgb;float L=step(t.a*.5,t.b);col=mix(col,mix(mix(r*.4,ik,max(.7,uM)),mix(r*1.12+.09,ik,uM),L),t.a*(.97-L*.12));   // ik：每个字自己的颜色
   gl_FragColor=vec4(col,1.);}`;
 
 /** 在 stage 里搭好雨天玻璃。names(i) 给第 i 个词现在叫什么，onTap(i) 是点了它。返回 { tags, name, image, look } */
@@ -55,18 +55,19 @@ export function rainStage(stage, names, onTap) {
   cv.width = W * dpr; cv.height = H * dpr;
   // 玻璃字的边：亮边、左上高光、右下一道影子，外面垫一圈很淡的暗影托住；字身留给着色器去折射
   const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'mz-rain__defs');
-  const glass = (id, halo, k, edge, spec, so) => `<filter id="${id}" x="-30%" y="-50%" width="160%" height="200%" color-interpolation-filters="sRGB">
+  const glass = (id, halo, k, edge, spec, so, hb = 5) => `<filter id="${id}" x="-30%" y="-50%" width="160%" height="200%" color-interpolation-filters="sRGB">
     <feGaussianBlur in="SourceAlpha" stdDeviation=".9" result="b"/>
     <feSpecularLighting in="b" surfaceScale="3.2" specularConstant="${spec}" specularExponent="26" lighting-color="#fff" result="sp"><feDistantLight azimuth="225" elevation="46"/></feSpecularLighting>
     <feComposite in="sp" in2="SourceAlpha" operator="in" result="hi"/>
     <feFlood flood-color="#fff" flood-opacity=".05"/><feComposite in2="SourceAlpha" operator="in" result="body"/>
-    <feGaussianBlur in="SourceAlpha" stdDeviation="5"/><feComponentTransfer><feFuncA type="linear" slope="${k}"/></feComponentTransfer><feComposite in2="SourceAlpha" operator="out" result="h0"/><feFlood flood-color="${halo}"/><feComposite in2="h0" operator="in" result="halo"/>
+    <feGaussianBlur in="SourceAlpha" stdDeviation="${hb}"/><feComponentTransfer><feFuncA type="linear" slope="${k}"/></feComponentTransfer><feComposite in2="SourceAlpha" operator="out" result="h0"/><feFlood flood-color="${halo}"/><feComposite in2="h0" operator="in" result="halo"/>
     <feMorphology in="SourceAlpha" operator="erode" radius=".55" result="er"/><feComposite in="SourceAlpha" in2="er" operator="out" result="rim"/>
     <feFlood flood-color="#fff" flood-opacity="${edge}"/><feComposite in2="rim" operator="in" result="edge"/>
     <feOffset in="SourceAlpha" dx="1.6" dy="1.8"/><feGaussianBlur stdDeviation=".9" result="so"/>
     <feFlood flood-color="#061a44" flood-opacity="${so}"/><feComposite in2="so" operator="in"/><feComposite in2="SourceAlpha" operator="out" result="sh"/>
     <feMerge><feMergeNode in="halo"/><feMergeNode in="sh"/><feMergeNode in="body"/><feMergeNode in="edge"/><feMergeNode in="hi"/></feMerge></filter>`;
-  svg.innerHTML = glass('mz-glass', '#051230', .42, .55, 1.25, .5) + glass('mz-glass-dk', '#fff', .6, .22, .5, .12);   // 深色字外面垫一圈亮的，白边和高光收一点，不然字身看着还是白的；错开的影子也淡掉，不然像叠了个重影
+  svg.innerHTML = glass('mz-glass', '#051230', .42, .55, 1.25, .5) + glass('mz-glass-dk', '#fff', .6, .22, .5, .12)
+    + glass('mz-glass-ink', '#051230', .3, .28, .55, .2, 1.6) + glass('mz-glass-ink-dk', '#fff', .45, .14, .3, .06, 1.6);   // 自己挑的颜色：外面那圈收窄、白边高光收淡，不然字看着糊、像在发光   // 深色字外面垫一圈亮的，白边和高光收一点，不然字身看着还是白的；错开的影子也淡掉，不然像叠了个重影
   const chars = (w, text) => [...text].map((ch, k) => { const [s, y, wt] = w.c[k % w.c.length]; return h('i', { style: `--s:${s};--y:${y};--wt:${wt}` }, ch); });
   const tags = WORDS.map((w, i) => h('button.mz-w', { type: 'button', onclick: e => { e.stopPropagation(); onTap(i); },
     style: `${w.left != null ? `left:${w.left}%` : `right:${w.right}%`};top:${w.top}%;--fs:${w.fs};--ex:${w.ex}%;--dx:${w.dx}%;--d:${(i * 1.7) % 3.4}s` },
@@ -194,12 +195,12 @@ export function rainStage(stage, names, onTap) {
       const d = !isFinite(q) ? page : lit((el.offsetLeft - 10) * q, (el.offsetTop - 6) * q, (el.offsetLeft + el.offsetWidth + 10) * q, (el.offsetTop + el.offsetHeight + 6) * q) > .6; return [d, d ? dark : lt]; };
     const css = c => `rgb(${c.map(v => Math.round(v * 255))})`;
     let changed = false;
-    tags.forEach((el, i) => { const [d, c] = of(el, i), col = css(c); if (d !== dk[i] || col !== el.style.color.replace(/ /g, '')) { dk[i] = d; changed = true; el.classList.toggle('is-dk', d); el.style.color = col; } });
+    tags.forEach((el, i) => { const [d, c] = of(el, i), col = css(c); if (d !== dk[i] || col !== el.style.color.replace(/ /g, '')) { dk[i] = d; changed = true; el.classList.toggle('is-dk', d); el.style.color = col; } el.classList.toggle('is-ink', m.ink === 'pick'); });
     host?.classList.toggle('is-lt', page); host?.style.setProperty('--mz-ink', css(page ? dark : lt));
     const pl = L.panel ? L.panel === 'light' : all > .55;   // 面板：浅色玻璃配深字，或深色玻璃配浅字；底下垫的那层是图的主色
     host?.classList.toggle('is-plt', pl); host?.style.setProperty('--mz-pink', css(pl ? dark : lt));
     host?.style.setProperty('--mz-tint', (pl ? lt : rgb(hu, s * .8, .12)).map(v => Math.round(v * 255)).join());
-    U[0] = m.ink === 'light' ? 0 : m.ink === 'pick' ? .7 : .3; uni();   // 浅色字就是原来的样子；自己挑的颜色要看得出来
+    U[0] = m.ink === 'light' ? 0 : m.ink === 'pick' ? .92 : .3; uni();   // 浅色字就是原来的样子；自己挑的颜色差不多是实心的，不透出后面的图，才清楚
     return changed && ready && !pre;   // 有字换了深浅，折射的字形要重画
   }
   function image(src, x, y, w, hh) {

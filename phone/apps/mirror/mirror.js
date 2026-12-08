@@ -308,7 +308,7 @@ export function open() {
   }
   // 右上角换图：一张拆开（5 片都映着它）/ 每片一张（按选的顺序放进 1～5 片，没选到的保持原样）/ 用立绘 / 用头像 / 调位置
   async function picMenu() {
-    const v = await actionSheet('换图', (rain ? [['one', '换一张'], ['pt', '用立绘'], ['avatar', '用头像'], ['adj', '调位置']] : [['one', '一张拆开'], ['many', '每片一张'], ['pt', '用立绘'], ['avatar', '用头像'], ['adj', '调位置']]).map(([value, label]) => ({ value, label })));
+    const v = await actionSheet('换图', (rain ? [['one', '换一张'], ['pt', '用立绘'], ['avatar', '用头像'], ['adj', '编辑']] : [['one', '一张拆开'], ['many', '每片一张'], ['pt', '用立绘'], ['avatar', '用头像'], ['adj', '编辑']]).map(([value, label]) => ({ value, label })));
     if (!v) return;
     const D = draftOf(cur); let pool = null;
     if (v === 'one') { const s = await pickPic(1280); if (!s) return; D.main = s; delete D.pos; if (!rain) D.shards = {}; }   // 雨天玻璃只换整张：玻璃花里每片单独换的图留着
@@ -367,7 +367,7 @@ export function open() {
     im.onload = () => { const x = h('canvas', { width: 24, height: 24 }).getContext('2d', { willReadFrequently: true }), c = [0, 0, 0]; x.imageSmoothingQuality = 'high'; x.drawImage(im, 0, 0, 24, 24);
       const d = x.getImageData(0, 0, 24, 24).data; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) c[k] += d[i + k] / 576;
       tints.set(src, [8, 16, 30].map((b, k) => Math.round(c[k] * .3 + b * .7)).join()); if (t === tk) set(tints.get(src)); }; };
-  const picOf = i => rain ? '' : h('div.mz-pic', h('small', '图片'), h('div.mz-chips', h('button', { onclick: () => pre(draftOf(cur), i) }, '调整位置'),
+  const picOf = i => rain ? '' : h('div.mz-pic', h('small', '图片'), h('div.mz-chips', h('button', { onclick: () => pre(draftOf(cur), i) }, '编辑'),
     h('button', { onclick: async () => { const v = await pickPic(1080); if (!v) return; const D = draftOf(cur); D.shards[i] = { src: v }; pre(D, i); } }, '换张图片')));
   const show2 = () => { real.textContent = isMe(cur) ? myName() : cur.name || nameOf(cur); };
   // 添加：新建一个只在映像里的人（加不加进聊天以后在联系人里选）；或者把在映像里删掉过的联系人找回来
