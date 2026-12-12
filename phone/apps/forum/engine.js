@@ -47,8 +47,8 @@ export const knownNames = () => D ? [...new Set([...F().accounts.map(accName), .
 export const rpPost = (p, f) => { const { op, ...by } = f.by.op ? p.by : f.by; return { id: uid('fp'), board: p.board === 'anon' ? 'global' : p.board, by, title: '', text: f.text, tr: f.tr || '', img: '', pic: '', rp: p.id, dev: '', likes: f.likes || 0, cmts: 0, reposts: 0, floors: null, at: f.at, ...(f.st && { st: f.st }), quiet: 1 }; };
 const rpOut = p => { const r = (p.rps || []).map(f => rpPost(p, f)); delete p.rps; p.reposts = Math.max(p.reposts || 0, r.length); return r; };
 export const repostsOf = id => D ? D.posts.filter(p => p.rp === id) : [];
-// 查手机借着的时候：删的、TA 新发的都改到真的那份里（读不到就别写，免得把你的论坛盖成空的）
-// 一次只改一处（生成完放帖和你删帖同时来，先后读写会互相盖掉）
+// 查手机借着的时候：TA 新发的帖、新评论、私信都改到真的那份里（读不到就别写，免得把你的论坛盖成空的）
+// 一次只改一处（几样同时写回来，先后读写会互相盖掉）
 let q = Promise.resolve();
 function toReal(fn) { const r = q.then(() => real(fn)); q = r.catch(() => {}); return r; }
 async function real(fn) {
@@ -58,12 +58,8 @@ async function real(fn) {
   }
   const d = (await kvGet('forum:' + Dkey)) || { posts: [], dms: {} }; fn(d); await kvSet('forum:' + Dkey, d); commit('forum');
 }
-/** 删帖：在 TA 手机里删的，你的论坛里也删掉（同一条）；只在 TA 手机里有的（树洞、推荐、收藏这些）记下以后不再显示 */
-export async function removePost(id) {
-  D.posts = D.posts.filter(p => p.id !== id); orphan(D);
-  if (!lent) return save();
-  await D.drop?.(id).catch(e => log('warn', '论坛', '没记下删掉的那条：' + e.message)); await toReal(d => { d.posts = d.posts.filter(p => p.id !== id); orphan(d); }); await save();
-}
+/** 删帖（TA 的手机里不能删） */
+export async function removePost(id) { D.posts = D.posts.filter(p => p.id !== id); orphan(D); return save(); }
 /** 查手机里 TA 新发的帖：放进你的论坛（一样的正文不再放）；返回放了几条 */
 export async function addPosts(ps) {
   let add = []; await toReal(d => { const had = new Set(d.posts.map(p => p.text)); add = ps.filter(p => !p.quiet && !had.has(p.text));

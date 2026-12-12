@@ -115,7 +115,7 @@ export async function forumAs(c) {
         for (const [v, n, l] of say) { await E.addDm(v[0] + '>' + v[2], v[3], l); v[1] = n; }
         }));
       },
-      drop: async id => { if (/^pk\d+$/.test(id)) await (await import('./gen.js')).edit(c.id, d => { if (d.apps?.论坛?.at === L.at) (d.apps.论坛.hide ||= []).push(+id.slice(2)); }); }, regen };   // 进来以后又生成过：下标对不上新的那份，不记
+      regen };
     E.lend(lent);
     return lent;
   }

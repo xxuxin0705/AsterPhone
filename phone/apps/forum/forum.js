@@ -150,14 +150,15 @@ function followBtn(by) {
   const b = h('button.as-fo-follow', { dataset: { key: keyOf(by) }, onclick: e => { e.stopPropagation(); doFollow(b.dataset.key, E.who(by).name); } });
   paintFollow(b); return b;
 }
-/** 帖子右上角的小箭头（微博那样）：关注 / 取消关注、编辑、删除（谁的帖子都能改） */
+/** 帖子右上角的小箭头（微博那样）：关注 / 取消关注、编辑、删除（谁的帖子都能改；TA 的手机里不能删） */
 function postMenu(p) {
   const by = p.by, k = keyOf(by), other = !by.anon && by.k !== 'me';
+  if (E.isLent() && !other && E.isReal(p.id)) return null;   // 什么都不能做的帖不出小箭头
   return h('button.as-fo-post__menu', { 'aria-label': '更多', onclick: async e => {
     e.stopPropagation();
     const list = e.currentTarget.closest('.as-fo-list'), home = list && R?.el.contains(list) && !R.el.classList.contains('is-picking');   // 首页的帖能多选
     const v = await actionSheet(E.who(by).name, [...(other ? [{ value: 'f', label: following(k) ? '取消关注' : '关注', icon: 'user' }] : []), ...(by.k === 'me' && !by.anon && !E.isReal(p.id) ? [{ value: 'top', label: p.top ? '取消置顶' : '置顶', icon: 'star' }] : []),
-      ...E.isReal(p.id) ? [] : [{ value: 'edit', label: '编辑', icon: 'edit' }], ...home ? [{ value: 'pick', label: '多选', icon: 'list' }] : [], { value: 'del', label: '删除', icon: 'trash', danger: true }]);   // 查手机里：你论坛本来就有的帖不在这里改
+      ...E.isReal(p.id) ? [] : [{ value: 'edit', label: '编辑', icon: 'edit' }], ...E.isLent() ? [] : [...home ? [{ value: 'pick', label: '多选', icon: 'list' }] : [], { value: 'del', label: '删除', icon: 'trash', danger: true }]]);   // 查手机里：你论坛本来就有的帖不在这里改
     if (v === 'pick') pickPosts(list, p.id);
     if (v === 'f') doFollow(k, E.who(by).name);
     if (v === 'top') pin(p);
@@ -357,6 +358,12 @@ const BLOCK = {
     };
     hots.add({ el: box, draw }); draw();
     return box;
+  },
+  hotlist: () => {   // 整张热搜榜（微博的发现页、点「更多热搜」进的那页）
+    const list = h('div.as-fo-hotlist');
+    const draw = () => list.replaceChildren(...(state.forum.hot || []).map(hotItem), (state.forum.hot || []).length ? null : empty('还没有热榜，刷新一下'));
+    hots.add({ el: list, draw }); draw();
+    return list;
   },
   boards: () => {
     const box = h('div.as-fo-boards');
@@ -922,10 +929,7 @@ function openBoard(id) {
 /* ---------- 热搜（热榜）整页 ---------- */
 function openHot() {
   const pg = page({ app: 'forum', id: 'forum-hot', title: word('forum.hot.title'), back: true, right: [jobBtn('feed:global', () => [icon('repeat', 20, 1.9)], () => feedTo('global'))] });
-  const list = h('div.as-fo-hotlist');
-  const draw = () => list.replaceChildren(...(state.forum.hot || []).map(hotItem), (state.forum.hot || []).length ? null : empty('还没有热榜，刷新一下'));
-  hots.add({ el: list, draw }); draw();
-  pg.body.append(list);
+  pg.body.append(BLOCK.hotlist());
   nav.push(pg.el); applyTexts();
 }
 /* ---------- 搜索：先在存着的帖子里找；「全网搜」按这个词刷一批（一次调用） ---------- */

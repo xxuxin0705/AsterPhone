@@ -8,7 +8,7 @@ import { log } from '../../core/log.js';
 import { page, group, item, input, textarea, field, btn, toast, actionSheet, dialog, icon, withInfo } from '../../core/ui.js';
 import * as nav from '../../core/nav.js';
 
-export const PAGES = ['home', 'feed', 'discover', 'groups', 'inbox', 'me'], FEEDS = ['global', 'follow', 'local', 'all'], BLOCKS = ['search', 'hot', 'boards', 'chips'], INBOX = ['activity', 'notice', 'dm'];
+export const PAGES = ['home', 'feed', 'discover', 'groups', 'inbox', 'me'], FEEDS = ['global', 'follow', 'local', 'all'], BLOCKS = ['search', 'hot', 'hotlist', 'boards', 'chips'], INBOX = ['activity', 'notice', 'dm'];
 // 没写的叫法都用这些
 const WORDS = {
   'forum.tab.follow': '关注', 'forum.tab.local': '本地', 'forum.tab.global': '全球', 'forum.tab.anon': '匿名区', 'forum.group': '小组',
@@ -23,7 +23,7 @@ const WORDS = {
 export const BUILTIN = {
   weibo: { name: '微博', swatch: ['#f2f2f2', '#ff8200'],
     layout: { tabs: [{ page: 'home', text: '首页', icon: 'home' }, { page: 'discover', text: '发现', icon: 'search' }, { page: 'inbox', text: '消息', icon: 'mail' }, { page: 'me', text: '我', icon: 'user' }],
-      home: [{ feed: 'global', text: '推荐' }, { feed: 'follow', text: '关注' }], discover: ['search', 'hot', 'chips'], groups: ['boards', 'chips'],
+      home: [{ feed: 'global', text: '推荐' }, { feed: 'follow', text: '关注' }], discover: ['search', 'hotlist'], groups: ['boards', 'chips'],
       inbox: ['activity', 'notice'], icons: { repost: 'share', comment: 'comment', like: 'thumb' }, nest: true },
     texts: { 'forum.tab.local': '同城', 'forum.tab.global': '热门', 'forum.tab.anon': '树洞', 'forum.group': '超话', 'forum.hot': '微博热搜', 'forum.hot.title': '微博热搜', 'forum.hot.more': '更多热搜',
       'forum.boards': '超话社区', 'forum.search.ph': '大家都在搜', 'forum.reply.ph': '写评论…', 'forum.post.new': '发微博', 'forum.floor': '第{n}楼', 'forum.op': '博主', 'forum.inbox.notice': '消息', 'forum.chips.all': '热点', 'forum.dyn.post': '发微博了', 'forum.cmt.post': '评论了你的微博', 'forum.like.post': '赞了你的微博', 'forum.at.post': '在微博中@了你', 'forum.at.cmt': '在评论中@了你',
@@ -129,7 +129,7 @@ function editLook(L, done) {
     const f = await pickFile('image/*'); if (f) { imgs[k] = await fileToDataURL(f, 1600, 'image/png'); drawImgs(); }
   } })]));
   drawImgs();
-  p.body.append(group('', [field('名字', name)]), group('CSS', [css]), group(withInfo('布局', 'tabs：底部标签（page 从 home / feed / discover / groups / inbox / me 里挑，选 feed 要再写 feed）；home：首页顶上的几个信息流（feed 从 global / follow / local / all 里挑）；discover、groups：这一页放哪些积木（search / hot / boards / chips）；inbox：消息页分几栏（activity / notice / dm）；icons：转发、评论、赞用哪个图标。'), [lay]),
+  p.body.append(group('', [field('名字', name)]), group('CSS', [css]), group(withInfo('布局', 'tabs：底部标签（page 从 home / feed / discover / groups / inbox / me 里挑，选 feed 要再写 feed）；home：首页顶上的几个信息流（feed 从 global / follow / local / all 里挑）；discover、groups：这一页放哪些积木（search / hot / hotlist 整张热搜 / boards / chips）；inbox：消息页分几栏（activity / notice / dm）；icons：转发、评论、赞用哪个图标。'), [lay]),
     group(withInfo('叫法', '每个地方叫什么，编号都以 forum. 开头；forum.platform 会告诉 AI 像哪个平台说话。'), [tx]), imgBox,
     h('div.as-lib-actions.is-two', btn('取消', 'secondary', () => nav.pop()), btn('保存', 'primary', () => {
       let layout, texts; try { layout = JSON.parse(lay.value); texts = JSON.parse(tx.value); } catch (e) { toast('布局或叫法写错了：' + e.message); return; }
