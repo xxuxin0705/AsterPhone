@@ -65,7 +65,8 @@ export async function forumAs(c) {
     const fx = p => ({ ...fix(p), floors: (p.floors || []).map(fix), liked: liked.has(p.id), likes: (p.likes || 0) + (liked.has(p.id) ? 1 : 0), ...(swap(p.by).k === 'me' && { hid: 1 }) });
     // 推荐的帖：生成时写在它底下的评论、转发挂上去（你的号不能被替写）
     // 「推2」是生成时第 2 条推荐（删掉、空着的那几条占着位置，编号不错开）
-    const recs = same ? [] : of('推荐').map(net), byId = new Map(recs.map(p => [p.id, p])), order = (L.rows || []).map((r, i) => r[0] === '推荐' ? byId.get('pk' + i) || null : undefined).filter(x => x !== undefined);
+    const recs = same ? [] : of('推荐').map(net).filter(p => !(p.by.k === 'n' && Object.values(mine).includes(p.by.name))).map(p => ({ ...p, dev: E.devFor(p.by, p.dev) })),   // AI 替你的号写的帖不要（你发的帖 TA 这边看的是你论坛里真的）；「来自」和这个人别处的一样
+       byId = new Map(recs.map(p => [p.id, p])), order = (L.rows || []).map((r, i) => r[0] === '推荐' ? byId.get('pk' + i) || null : undefined).filter(x => x !== undefined);
     if (!same) (await import('./gen.js')).hang(rows.map(x => x[0]), '推', order, E, new Set([myName(), ...Object.values(mine)]), taMe);
     for (const n of of('点赞').flatMap(([r]) => String(r[1] || '').match(/\d+/g) || [])) { const p = order[n - 1]; if (p && !p.liked) Object.assign(p, { liked: true, lg: 1, likes: p.likes + 1 }); }   // 生成时写的 TA 赞过哪几条
     const rp2 = recs.flatMap(p => { const r = (p.rps || []).map(f => E.rpPost(p, f)); delete p.rps; return r; });

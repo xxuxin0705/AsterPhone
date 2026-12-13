@@ -127,7 +127,7 @@
 [data-as-app="forum"] .as-fo-cmt__text { margin-top: 10px; font-size: 17px; line-height: 1.45; }
 [data-as-app="forum"] .as-fo-cmt__quote { margin-top: 8px; font-size: 15px; box-shadow: inset 2px 0 0 #dcdcdc; }
 [data-as-app="forum"] .as-fo-cmt__btns { margin-top: 12px; }
-[data-as-app="forum"] .as-fo-cmt__btn, [data-as-app="forum"] .as-fo-cmt__btns .as-fo-act { height: 34px; padding: 0 14px; gap: 3px; font-size: 14px; color: #333; }
+[data-as-app="forum"] .as-fo-cmt__btn, [data-as-app="forum"] .as-fo-cmt__btns .as-fo-act { height: 34px; padding: 0 14px; gap: 3px; font-size: 14px; color: var(--fo-ink); }
 [data-as-app="forum"] .as-fo-cmt__btns .as-fo-act svg { width: 15px; height: 15px; }
 [data-as-app="forum"] .as-fo-cmt__btns .as-fo-act.is-on { color: var(--fo-like); }
 [data-as-app="forum"] .as-fo-cmt__pic { width: 72px; height: 72px; }

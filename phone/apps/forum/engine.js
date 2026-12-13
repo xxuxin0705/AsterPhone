@@ -87,6 +87,8 @@ export const meBy = anon => ({ k: 'me', id: curAcc().id, ...(anon ? { anon: true
 /** 帖子、楼层上的 by → 显示用的 { name, avatar, v } */
 // 会员：自己选过的照选的；没选过的有认证的号多半是 VIP / SVIP（同一个号每次一样），没认证的没有
 const club = (x, id, v) => x?.vip ?? (v ? ['vip', 'svip', 'vip'][[...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0) % 3] : '');
+/** 「来自」哪个设备：手机里的人、认出来的剧情里的人，第一次写了就记在 TA 身上，以后每条都一样（路人各写各的） */
+export const devFor = (by, dev = '') => { const r = by.k === 'c' ? F().people[by.id] ||= {} : by.k === 'n' && F().npc?.[by.name]?.who ? F().npc[by.name] : null; return r ? r.dev ||= dev : dev; };
 export const keyOf = by => by.k === 'me' ? 'me:' + by.id : by.k === 'n' ? 'n:' + by.name : (by.k === 'bot' ? 'b:' : 'c:') + by.id;
 /** 我在主页上给别人改过的资料（名字、头像、V、会员、简介、认证、小字、数字、IP 属地、头像框）；没改过是空的 */
 export const over = by => (F().over ||= {})[keyOf(by)] || {};
@@ -226,7 +228,7 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
       lang: langRule(board, '正文先写中文意思，下面另起一行写 [原文：原文]，两样都要有'), setup: setup(board, !pick && !only) }) });
   if (D !== d0) throw new Error('刷的时候进出了查手机，这次没放进去');   // 等 AI 的时候换了一份论坛（借出去 / 换回来），别放错地方
   const f = F(), got = [], hotA = [], hot2 = [], pm = new Map(), mine = new Set([...myNames(), ...yours()]); let cur = null, inFloors = false, inRp = false;
-  const end = () => { inFloors = inRp = false; if (cur) { cur.text = noNpc(cur.text); cur.tr = noNpc(cur.tr); } if (cur && cur.text.trim() && (cur.by.k !== 'me' || A().mePost)) { const [t, tr] = cur.tr ? [cur.text, cur.tr] : takeTr(cur.text.trim()); cur.text = t.trim(); cur.tr = tr === cur.text ? '' : tr; got.push(cur); } cur = null; };
+  const end = () => { inFloors = inRp = false; if (cur) { cur.text = noNpc(cur.text); cur.tr = noNpc(cur.tr); } if (cur && cur.text.trim() && (cur.by.k !== 'me' || A().mePost)) { const [t, tr] = cur.tr ? [cur.text, cur.tr] : takeTr(cur.text.trim()); cur.text = t.trim(); cur.tr = tr === cur.text ? '' : tr; if (cur.by.k !== 'me') cur.dev = devFor(cur.by, cur.dev); got.push(cur); } cur = null; };
   for (const l of clean(raw).split('\n').map(x => x.trim())) {
     let m;
     if (/^={3,}$/.test(l)) { end(); continue; }
