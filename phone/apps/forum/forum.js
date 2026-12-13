@@ -90,7 +90,7 @@ function ava(by, size, framed) {
 const AT = /@([^\s@#：:，,。！？!?、（）()]{1,20})/g;
 function byAt(n) { const a = E.F().accounts.find(x => E.accName(x) === n); return a ? { k: 'me', id: a.id } : E.byName(n, 'global'); }
 function rich(text) {
-  return String(text).split(/(#[^#\n]{1,30}#|@[^\s@#：:，,。！？!?、（）()]{1,20})/).map(s => /^#.+#$/.test(s) ? h('span.as-fo-topic', { onclick: e => { e.stopPropagation(); openSearch(s.slice(1, -1)); } }, s)
+  return String(text).split(/(#[^#\n]{1,30}#|@[^\s@#：:，,。！？!?、（）()]{1,20})/).map(s => /^#.+#$/.test(s) ? h('span.as-fo-topic', { onclick: e => { e.stopPropagation(); openTopic(s.slice(1, -1)); } }, s)
     : /^@/.test(s) ? h('span.as-fo-topic', { onclick: e => { e.stopPropagation(); openUser(byAt(s.slice(1))); } }, s) : s);
 }
 /** 「@」按钮：从熟人、营销号、关注的人里点一个，插到光标那里 */
@@ -346,7 +346,7 @@ function compose(b0) {
 /* ---------- 积木 ---------- */
 const head = (k, more) => h('div.as-fo-blockhead', W(k, 'b'), more);
 const hotTag = i => (i === 0 ? '沸' : i < 3 ? '热' : i % 4 === 1 ? '新' : '');   // 以前刷的热榜没写标：按名次给
-const hotItem = (x, i) => h('button.as-fo-hot__item', { onclick: () => openSearch(x.topic) }, h('b.as-fo-hot__no', String(i + 1)), h('span.as-fo-hot__topic', x.topic), h('small.as-fo-hot__heat', E.fmt(x.heat)),
+const hotItem = (x, i) => h('button.as-fo-hot__item', { onclick: () => openTopic(x.topic) }, h('b.as-fo-hot__no', String(i + 1)), h('span.as-fo-hot__topic', x.topic), h('small.as-fo-hot__heat', E.fmt(x.heat)),
   [x.tag ?? hotTag(i)].filter(Boolean).map(t => h('i.as-fo-hot__tag', { dataset: { t } }, t)));
 const BLOCK = {
   search: () => h('button.as-fo-search', { onclick: () => openSearch('') }, icon('search', 16, 2), W('forum.search.ph')),
@@ -930,6 +930,16 @@ function openHot() {
   pg.body.append(BLOCK.hotlist());
   nav.push(pg.el); applyTexts();
 }
+/* ---------- 话题页：点热搜、点正文里的 #话题# 进来。只列带这个话题的帖；想看更多点下面那个键（一次调用），刷出来的只留在这一页，不进推荐 ---------- */
+function openTopic(t) {
+  const has = p => !p.quiet && (p.tp === t || [p.title, p.text, p.tr].some(x => x && x.includes(t)));   // tp：在这个话题页里刷出来的（AI 漏写话题也算）
+  const pg = page({ app: 'forum', id: 'forum-topic', title: '话题', back: true, right: [trTog()] });
+  const hot = [...state.forum.hot || [], ...state.forum.hotMine || []].find(x => x.topic === t), n = hot ? hot.heat : 2e4 + hash(t) % 8e4;
+  pg.body.append(h('div.as-fo-topichead', h('b', '#' + t + '#'), h('span', `阅读 ${E.fmt(n * 38)}　讨论 ${E.fmt(Math.round(n / 70))}`)));
+  E.load().then(d => { pg.body.append(liveList(has, d.posts.filter(has)), E.isLent() ? null : jobBtn('feed:global', () => ['看看大家怎么说'],
+    () => feedTo('global', { topic: t, pick: `都围绕「#${t}#」这个话题，每条正文里都带上「#${t}#」（一字不差）；发的人有媒体、官方号、营销号、博主、路人，各说各的，看法不一样` }), 'button.as-btn.as-btn--secondary.as-fo-morebtn')); applyTexts(); });
+  nav.push(pg.el);
+}
 /* ---------- 搜索：先在存着的帖子里找；「全网搜」按这个词刷一批（一次调用） ---------- */
 function openSearch(q0) {
   const pg = page({ app: 'forum', id: 'forum-search', title: '搜索', back: true, right: [trTog()] });
@@ -958,7 +968,7 @@ function openSettings() {
   } });
   pg.body.append(h('div.as-fo-set', group('', [item({ icon: 'user', title: '我的号', chevron: true, onClick: openAccounts }), item({ icon: 'star', color: 'orange', title: '营销号', chevron: true, onClick: openBots }),
     item({ icon: 'users', color: 'green', title: '熟人', chevron: true, onClick: openPeople })]),
-    group('', [region]),
+    group('', [region, toggleItem({ title: '翻译网名' }, A.nameTr !== false, v => { A.nameTr = v; commit('apps'); })]),
     group('刷新', [field('一次刷几条', segmented([4, 6, 8, 10].map(n => [n, String(n)]), A.count || 6, v => { A.count = v; commit('apps'); })), toggleItem({ title: '随剧情帮我' + word('forum.post.new') }, !!A.mePost, v => { A.mePost = v; commit('apps'); })])));
   nav.push(pg.el);
 }
