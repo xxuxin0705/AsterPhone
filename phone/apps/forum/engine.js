@@ -176,7 +176,7 @@ function setup(board) {
   if (bare.length) out.push(`网名｜真名｜网名（给 ${bare.map(c => c.name || nameOf(c)).join('、')} 各起一个论坛网名，一行一个，照下面论坛体里起网名的规矩；起了以后帖子、评论里 TA 就用这个网名）`);
   if (board === 'global') out.push(`圈内榜｜话题｜热度数字｜标（最多 8 行：${meN()} 自己那个圈子里（照世界观和 TA 的身份：同行、同好、内部的人）正在议论的事，可以用圈内才懂的词，外人看不懂也没关系；不和上面的热榜重复；「标」同上）`);
   if (board === 'global' && !lent) { const mineP = D.posts.filter(p => p.by.k === 'me' && p.by.id === curAcc().id && !p.by.anon && !p.quiet && p.vis !== 'self' && !VISN[p.vis] && p.text.trim()).slice(0, 2).map(p => (p.tr || p.text).replace(/\n/g, ' ').slice(0, 40));
-    out.push(`私信｜对方的网名｜内容（0～2 行，一行一个人：不认识的人主动发给 ${meN()} 的第一句私信，发广告推销的、骗子、问号卖不卖的、路过想搭讪的…${mineP.length ? `，也可以是看了 ${meN()} 发的帖找上门的（TA 最近发过：${mineP.join('；')}）` : ''}；熟人、剧情里的人不发私信；不是每次都有，没有就不写）`); }
+    out.push(`私信｜对方的网名｜内容（0～3 行，一行一个人：不认识的人主动发给 ${meN()} 的第一句私信，发广告推销的、骗子、问号卖不卖的、路过想搭讪的…${mineP.length ? `，也可以是看了 ${meN()} 发的帖找上门的（TA 最近发过：${mineP.join('；')}）` : ''}；熟人、剧情里的人不发私信；不是每次都有，没有就不写）`); }
   const need = hasGroups() ? ['local', 'global'].filter(id => !f.groups.some(g => g.id === id)) : [], more = hasGroups() && f.groups.filter(g => !BASE[g.id]).length < 3;
   if (need.length || more) out.push(`小组｜${need.map(id => BASE[id]).concat(more ? ['新'] : []).join('/')}｜名字｜一句简介｜人数（${need.length ? `给${need.map(id => BASE[id] + '版').join('、')}各起一个这个世界里的名字` : ''}${need.length && more ? '；' : ''}${more ? '再按这个世界起 3～5 个大家会去的兴趣小组，写「小组｜新｜…」' : ''}）`);
   return out.length ? `\n\n先写下面这些行，写完单独一行 === 再写帖子：\n${out.join('\n')}${rules.join('')}` : '';
@@ -240,7 +240,7 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
     }
     if (!cur && !lent && (m = /^私信\s*[|｜]\s*([^|｜]+)[|｜]\s*(.+)$/.exec(l))) {
       const by = byName(noNpc(nameZh(m[1])), board), [text, tr] = takeTr(m[2].trim());
-      if (by.k === 'n' && !by.anon && text && pm.size < 2 && !mine.has(by.name) && !f.npc?.[by.name]) pm.set(by.name, { by, text, tr: tr === text ? '' : tr });
+      if (by.k === 'n' && !by.anon && text && pm.size < 3 && !mine.has(by.name) && !f.npc?.[by.name]) pm.set(by.name, { by, text, tr: tr === text ? '' : tr });
       continue;
     }
     if (/^(私信|网名)\s*[|｜]/.test(l)) continue;   // 写到帖子里面去了：不要，别混进正文、评论
