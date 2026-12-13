@@ -94,6 +94,8 @@ export function hideTagsIn(mesId, tagName) {
     if (re.test(el.innerHTML)) el.innerHTML = el.innerHTML.replace(re, '');
   } catch (e) { /* 忽略 */ }
 }
+/** 正文现在到第几楼（不在酒馆里、还没有正文是 0） */
+export const floorNo = () => { const c = ctx(); return (c && c.chat && c.chat.length) || 0; };
 export function chatMessage(mesId) { const c = ctx(); return c && c.chat ? c.chat[mesId] : null; }
 export function postToParent(msg) { try { P && P.postMessage(Object.assign({ aster: true }, msg), '*'); } catch (e) { /* 忽略 */ } }
 

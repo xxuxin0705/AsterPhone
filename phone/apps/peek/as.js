@@ -48,7 +48,7 @@ export async function forumAs(c) {
     // TA 大号发的、和你有关的（评论、私信）每次打开都直接读你论坛里的（D.posts / D.dms），两边一样。TA 在这里刷出来的、点的赞、关注存在查手机里（fo）；重新生成过（at 不一样）推荐那些换新
     const P0 = await (await import('./gen.js')).load(c), L = P0.apps.论坛 || {}, fo = P0.fo, same = !!fo && fo.at === L.at, hide = new Set(L.hide || []), rows = (L.rows || []).map((r, i) => [r, i]).filter(([r, i]) => r.slice(1).some(Boolean) && !hide.has(i));
     const of = k => rows.filter(([r]) => r[0] === k);
-    const nt = word('forum.title.need') === 'no', post = ([, i], j, by, title, body, likes, dev, cmts, reposts) => { const [text, tr] = takeTr(body || ''); return { id: 'pk' + i, board: 'global', by, title: nt ? '' : takeTr(title || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: String(dev || '').trim().slice(0, 16), likes: parseInt(likes) || 3 + (text.length * 7) % 90, cmts: parseInt(cmts) || 0, reposts: parseInt(reposts) || 0, floors: [], at: Date.now() - (j + 1) * 9e6 }; };
+    const nt = word('forum.title.need') === 'no', post = ([, i], j, by, title, body, likes, dev, cmts, reposts) => { const [text, tr] = takeTr(body || ''); return { id: 'pk' + i, board: 'global', by, title: nt ? '' : takeTr(title || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: String(dev || '').trim().slice(0, 16), likes: parseInt(likes) || 3 + (text.length * 7) % 90, cmts: parseInt(cmts) || 0, reposts: parseInt(reposts) || 0, floors: [], at: Date.now() - (j + 1) * 9e6, ...(L.fl && { fl: L.fl }) }; };   // fl：正文第几楼时写的
     const taMe = b => b.k === 'c' && b.id === c.id ? { k: 'me', id: 'ta' } : b;
     const net = (x, j) => post(x, j, taMe(E.nameBy(x[0][1] = E.nameZh(x[0][1] || '网友'), 'global') || { k: 'n', name: E.noNpc(x[0][1]).trim() || '网友' }), x[0][2], x[0][3], x[0][4], ...x[0].length < 8 ? [x[0][5]] : [x[0][7], x[0][5], x[0][6]]);   // 以前生成的少两格：第 6 格是来自   // 网名对得上手机里的人就是那个人
     const tree = of('树洞').map((x, j) => post(x, j, { k: 'me', id: 'ta', anon: true, no: 0 }, '', x[0][1]));
@@ -79,15 +79,16 @@ export async function forumAs(c) {
     const liked = new Set(fo?.liked || []), at = [...ta.names, w.name].map(n => '@' + n), me = f => f.by.k === 'c' && f.by.id === c.id;
     const rps = new Set([...fo?.posts || [], ...D.posts.filter(p => p.quiet && p.by.k === 'c' && p.by.id === c.id)].map(p => p.rp).filter(Boolean));   // TA 转发过的原帖
     const rel = p => p.by.k === 'c' || (p.by.k === 'me' && p.vis !== 'self') || (p.floors || []).some(me) || at.some(n => p.text.includes(n)) || rps.has(p.id) || (!!alt && p.by.k === 'n' && p.by.name === alt);
-    const fx = p => ({ ...fix(p), floors: (p.floors || []).map(fix), liked: liked.has(p.id), likes: (p.likes || 0) + (liked.has(p.id) ? 1 : 0) });
-    const keep = p => !(p.rp && /^pk\d/.test(p.rp)) && (p.liked || (p.by.k === 'me' && !p.by.anon) || (p.floors || []).some(f => f.by.k === 'me' && !f.g));   // 重新生成过：TA 自己发的、赞过的、评论过的留着（树洞是生成的，换新）
+    const fx = p => ({ ...fix(p), floors: (p.floors || []).map(fix), liked: liked.has(p.id), likes: (p.likes || 0) + (liked.has(p.id) ? 1 : 0), ...(swap(p.by).k === 'me' && { hid: 1 }) });
     // 推荐的帖：生成时写在它底下的评论、转发挂上去（你的号不能被替写）
     // 「推2」是生成时第 2 条推荐（删掉、空着的那几条占着位置，编号不错开）
     const recs = same ? [] : of('推荐').map(net), byId = new Map(recs.map(p => [p.id, p])), order = (L.rows || []).map((r, i) => r[0] === '推荐' ? byId.get('pk' + i) || null : undefined).filter(x => x !== undefined);
     if (!same) (await import('./gen.js')).hang(rows.map(x => x[0]), '推', order, E, new Set([myName(), ...Object.values(mine)]), taMe);
     const rp2 = recs.flatMap(p => { const r = (p.rps || []).map(f => E.rpPost(p, f)); delete p.rps; return r; });
-    const alts = alt ? of('小号').map((x, j) => ({ ...post(x, j, { k: 'me', id: 'ta2' }, '', x[0][1], x[0][3]), at: x[0][2], ...(x[0][4] && { st: x[0][4] }) })) : [];
-    const mineP = same ? fo.posts : [...tree, ...alts, ...recs, ...rp2, ...(fo?.posts || []).filter(keep).map(p => /^pk\d/.test(p.id) ? { ...p, id: 'kp' + p.id.slice(2) + '-' + fo.at } : p)];   // 旧的推荐帖换个 id，别和新生成的撞
+    const alts = alt ? of('小号').map((x, j) => ({ ...post(x, j, { k: 'me', id: 'ta2' }, '', x[0][1], x[0][3]), at: x[0][2], ...(x[0][4] && { st: x[0][4] }), hid: 1 })) : [];   // hid：TA 自己发的不进推荐，在「我」里看
+    // 重新生成过：正文还在同一楼，上一批换掉（赞过、TA 评论过的留着）；楼变了旧的都留着。留下的换个 id，别和新生成的撞（转发跟着原帖走）
+    const reid = id => /^pk\d/.test(id) ? 'kp' + id.slice(2) + '-' + fo.at : id, olds = same ? [] : (fo?.posts || []).filter(p => G.stays(p, L.fl)), oid = new Set(olds.map(p => p.id));
+    const mineP = same ? fo.posts : [...tree, ...alts, ...recs, ...rp2, ...olds.filter(p => !/^pk\d/.test(p.rp || '') || oid.has(p.rp)).map(p => ({ ...p, id: reid(p.id), ...(p.rp && { rp: reid(p.rp) }) }))].slice(0, 200);   // 最多留 200 条，旧的先掉
     // 转发这些帖的也带上
     const s0 = D.posts.filter(rel), sid = new Set(s0.map(p => p.id)), shared = D.posts.filter(p => sid.has(p.id) || (p.quiet && sid.has(p.rp))), realIds = new Set(shared.map(p => p.id));
     // 在这里编辑了 TA 的主页：改了的写回你论坛里 TA 那个号（名字、简介、头像、认证、装扮…），两边是同一份
@@ -97,7 +98,7 @@ export async function forumAs(c) {
         for (const k of Object.keys(a)) if (k !== 'id' && k !== 'as' && J(a[k]) !== J(was[i][k])) { was[i][k] = a[k];
           if (k === 'name') { if (!i) (real.people[c.id] ||= {}).name = a[k]; } else ((real.over ||= {})[key] ||= {})[k] = a[k]; }   // 小号改名不跟（帖子上的名字对不上）
         const d = F.decos['me:' + a.id]; if (J(d) !== deco0[i]) { deco0[i] = J(d); real.decos[key] = d; } }); };
-    const lent = { posts: [...mineP, ...shared.map(fx)], dms, fix: fx, real: realIds, meName: c.name || nameOf(c), meId: c.id, yours: Object.values(mine),
+    const lent = { posts: [...mineP, ...shared.map(fx)], dms, real: realIds, meName: c.name || nameOf(c), meId: c.id, yours: Object.values(mine),
       // 存 TA 这份：先把要存的都拿好（退出时 state.forum 马上换回去），再写
       persist: () => {
         syncMe();

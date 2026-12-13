@@ -72,7 +72,7 @@ function landed(got) {
   for (const f of hots) if (f.el.isConnected) f.draw(); else hots.delete(f);
   applyTexts();
 }
-const feedTo = (b, opts = {}) => go('feed:' + b, '正在刷新…', s => E.feed(b, opts, s)).then(got => {
+const feedTo = (b, opts = {}) => go('feed:' + b, '正在刷新…', s => E.feed(b, { ...opts, hold: id => !!views.get(id)?.el.isConnected || !!jobs['thread:' + id] }, s)).then(got => {
   if (got) { document.querySelectorAll('article.as-fo-post[data-id]').forEach(a => { if (!E.postOf(a.dataset.id) && !a.dataset.id.startsWith('pk')) a.remove(); }); landed(got); toast(`刷到 ${got.length} 条`); }   // 换掉的旧帖从页面上拿掉
   return got; });
 
@@ -343,9 +343,9 @@ function compose(b0) {
 
 /* ---------- 积木 ---------- */
 const head = (k, more) => h('div.as-fo-blockhead', W(k, 'b'), more);
-const hotTag = i => (i === 0 ? '沸' : i < 3 ? '热' : i % 4 === 1 ? '新' : '');
+const hotTag = i => (i === 0 ? '沸' : i < 3 ? '热' : i % 4 === 1 ? '新' : '');   // 以前刷的热榜没写标：按名次给
 const hotItem = (x, i) => h('button.as-fo-hot__item', { onclick: () => openSearch(x.topic) }, h('b.as-fo-hot__no', String(i + 1)), h('span.as-fo-hot__topic', x.topic), h('small.as-fo-hot__heat', E.fmt(x.heat)),
-  hotTag(i) ? h('i.as-fo-hot__tag', { dataset: { t: hotTag(i) } }, hotTag(i)) : null);
+  [x.tag ?? hotTag(i)].filter(Boolean).map(t => h('i.as-fo-hot__tag', { dataset: { t } }, t)));
 const BLOCK = {
   search: () => h('button.as-fo-search', { onclick: () => openSearch('') }, icon('search', 16, 2), W('forum.search.ph')),
   hot: () => {

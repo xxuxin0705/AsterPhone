@@ -7,6 +7,8 @@ import { langFor, langName, translate, zhOf } from '../../core/translate.js';
 import { generate, resolveConn, withModel, enKind, flat } from '../../core/api.js';
 import { compose, myName, myPersona, myAvatar } from '../../core/promptstore.js';
 import { storyText, worldText } from '../../core/context.js';
+import { floorNo } from '../../core/bridge.js';
+import { FORUM_STYLE } from '../../core/prompts.js';
 import * as time from '../../core/time.js';
 import { log } from '../../core/log.js';
 import { nameOf, personaOf, parenTr, takeTr, memoAdd, noteOf, historyText, sharedWith, fixInk, inkText, newInks, inkImages, sawInks, oneLineSvg, drawTip } from '../chat/engine.js';
@@ -49,9 +51,10 @@ export const FORMS = {
 ＃私信｜对方的网名｜这句谁说的（自己 / 对方）｜※内容
 （只写 {{char}} 自己在论坛上干了什么。写多少照 TA 的人设和最近的事来：爱上网的多写，不爱上网的少写，最近没什么可写的那一种就不写，不用凑。
 - 小号：真有想躲着人说的才写，最多 1 条。草稿：写了没发出去的，最多 2 条。
-- {{char}} 去评论、转发别人的帖，最多 5 条：写一行 TA 刷到的「推荐」，紧跟着写 TA 的「评论」或「转发」，评论人、转发人写 TA 的网名；也可以再带一两条别人的评论。刷到什么照 TA 跟谁熟、最近关心什么来。
+- 推荐：写 6～10 条，是 {{char}} 打开论坛首页刷到的别人的帖，不是 TA 自己发的。一半左右是剧情里的人发的：下面列的熟人，加上设定和最近的事里出现过的人（网名〔真名〕），身上有事的说事，没事的发日常、吐槽、晒东西，照各自的性格来；其余是路人网友、各种博主，话题照 {{char}} 平时会关心的来；营销号最多一两条。正文只写外面的人看得到、听得到的，别人不可能知道的私事不出现；长短、语气每条不一样。
+- 每条推荐底下写 2～5 条「评论」，热门的多写几条，要有来有回。{{char}} 只在其中两三条底下评论或转发（评论人、转发人写 TA 的网名），其余的 TA 刷过没留言。
 - 私信：最多 3 个网友，每人 3～8 句，同一个人的挨着写、按先后，不要写和 {{user}} 的。
-帖子、评论、私信像真微博那样：短、带 emoji、现代背景就用真的网络用语，评论区有人抢沙发、复读、@ 朋友来看、阴阳怪气，博主回得随便；网友网名像真网友起的，剧情里认识的人写成「网名〔真名〕」，手机里的人只用列出来的网名）`,
+帖子、评论、私信照下面的论坛体写）`,
   音乐: '＃资料｜粉丝数（只写数字）｜等级（1～10）｜一共听了多少小时（只写数字）\n＃最近｜歌名 - 歌手（最近在听的歌，一行一首，5～10 行，只从下面 {{char}} 的歌单里挑，照最近的剧情和心情挑，最近听的写在前面）\n＃搜索｜最近搜过的词（5～8 个，用顿号隔开，最近搜的在前面：歌名、歌手、记不全的一句歌词、跟最近的事有关的词）\n＃关注｜关注的歌手（用顿号隔开）\n（资料、搜索、关注各写一行）',
   屏幕使用时间: '应用名｜今天用了多少分钟（只写数字）\n（写 6～8 个，从多到少）',
   相册: `＃图库｜这张照片拍的是什么（一句话写清画面；拍到人就写名字，TA 自己也写名字或「自拍」，别用「少年」「他」代替；横着拍的在最后加「〔横〕」）｜几天前几点拍的（写「天数 时:分」，天数今天是 0）｜地点｜从哪来（相机拍的写「相机」，截屏写「截屏」，别的 App 里存下来的写那个 App 的名字）
@@ -141,14 +144,19 @@ export function hang(rows, which, posts, E, me, fix = b => b) {
     if (rp) p.reposts = Math.max(p.reposts || 0, L.length); else p.cmts = Math.max(p.cmts || 0, L.length);
   }
 }
-// TA 在论坛的网名、小号、认识的人（给 AI 看，私信、评论里的名字对得上）
+/** TA 手机里的帖，再生成时留不留：正文还在同一楼就换掉（赞过、TA 评论过的留着），楼变了都留着 */
+export const stays = (p, fl) => !(fl && p.fl === fl) || !!p.liked || (p.floors || []).some(f => f.by.k === 'me' && !f.g);
+// TA 在论坛的网名、小号、认识的人、已经刷到过的帖（给 AI 看：名字对得上，别写重复）
 const foList = async c => {
   const who = c.name || nameOf(c), me = myName(), E = await import('../forum/engine.js'), W = (await import('../forum/looks.js')).word, A = FO().accounts, alt = FO().people[c.id]?.alt;
   const kn = E.onForum().filter(x => x.id !== c.id).map(x => `${E.netName(x)}（${nameOf(x)}）`);
-  const bots = (FO().bots || []).map(b => b.name), must = E.cast(c.id);
+  const bots = (FO().bots || []).map(b => b.name), must = E.cast(c.id), fixed = E.fixedNpc(), fl = floorNo();
+  const had = (((await kvGet('peek:' + c.id).catch(() => null)) || {}).fo?.posts || []).filter(p => !p.quiet && p.by.k !== 'me' && stays(p, fl)).slice(0, 8).map(p => '- ' + (p.tr || p.text).replace(/\n/g, ' ').slice(0, 30));
   return `\n${who} 在论坛的网名是「${E.netName(c)}」${alt ? `，另有一个小号「${alt}」（别人不知道是 TA，只有「小号」那几行用它）` : ''}。\n论坛上的熟人（网名（真名））：${[`${E.accName(A.find(a => a.id === 'main'))}（${me}）`, ...kn].join('、')}` + (W('forum.title.need') === 'no' ? `\n这个论坛像「${W('forum.platform')}」，不用标题：所有「标题」格一律空着。` : '')
-    + (must.length ? `\n这次 ${must.join('、')} 一定要出现：私信 ${who}，或者在 ${who} 刷到的推荐帖底下评论（照他们跟 ${who} 熟不熟来；名字写成「网名〔真名〕」）` : '')
-    + (bots.length ? `\n论坛上的营销号：${bots.join('、')}（「推荐」的发帖人是营销号的，就用这几个名字）` : '');
+    + (fixed.length ? `\n这些人在论坛上的号是固定的，写到 TA 就用这个网名：${fixed.join('、')}` : '')
+    + (must.length ? `\n这次 ${must.join('、')} 一定要出现：发一条被 ${who} 刷到的帖、在推荐帖底下评论，或者私信 ${who}（照他们跟 ${who} 熟不熟来；名字写成「网名〔真名〕」）` : '')
+    + (bots.length ? `\n论坛上的营销号：${bots.join('、')}（「推荐」里要写营销号就从这几个里挑）` : '')
+    + (had.length ? `\n${who} 已经刷到过这些帖，别写差不多的：\n${had.join('\n')}` : '') + '\n' + FORUM_STYLE;
 };
 const calList = async c => {
   if (!state.apps.memory.on) return '';
@@ -330,9 +338,9 @@ export async function make(c, names, done) {
       const add = got.相册.filter(r => r[0] !== '补');
       got.相册 = add.length ? await keepPics(c, d, add) : d.apps.相册?.rows || [];   // 这次只补了英文、没拍新的：原来的（连最近删除）照旧
     }
-    // 论坛：上次写的小号帖还没打开看过（没存进 TA 那份 fo），留着，别被这次换掉
-    const oldAlt = n => d.fo?.at === d.apps[n]?.at ? [] : (d.apps[n]?.rows || []).filter(r => r[0] === '小号');
-    ok.forEach(n => { d.apps[n] = { at: Date.now(), rows: n === '备忘录' ? keepOld(d.apps[n]?.rows || [], got[n]) : n === '论坛' ? [...oldAlt(n), ...got[n]] : got[n] }; });
+    // 论坛：上次写的小号帖还没打开看过（没存进 TA 那份 fo），正文又往下走了，就留着，别被这次换掉；fl：这批是正文第几楼时写的
+    const fl = floorNo(), oldAlt = n => d.fo?.at === d.apps[n]?.at || (fl && d.apps[n]?.fl === fl) ? [] : (d.apps[n]?.rows || []).filter(r => r[0] === '小号');
+    ok.forEach(n => { d.apps[n] = { at: Date.now(), rows: n === '备忘录' ? keepOld(d.apps[n]?.rows || [], got[n]) : n === '论坛' ? [...oldAlt(n), ...got[n]] : got[n], ...(n === '论坛' && fl && { fl }) }; });
     const l = /^zh/.test(speakIn(c)) ? guess(d.apps) : speakIn(c); const relang = d.lang !== l; if (relang) { d.lang = l; delete d.mt; }   // 原文是什么语言；变了旧的机翻作废
     // 只换这次生成的那几个应用和语言：等 AI 的时候别处存的（TA 手机里论坛那份、勾的备忘录、已读这些）照旧
     await edit(c.id, x => { ok.forEach(n => { (x.apps ||= {})[n] = d.apps[n]; }); x.lang = d.lang; if (relang) delete x.mt; });

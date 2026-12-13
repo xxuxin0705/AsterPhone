@@ -6,6 +6,7 @@ import { generate, resolveConn, splitEn, imgEnRule } from '../../core/api.js';
 import { photoBook, urlOf } from '../../core/photos.js';
 import { compose, myName, myNick, myAvatar } from '../../core/promptstore.js';
 import { storyText, C } from '../../core/context.js';
+import { floorNo } from '../../core/bridge.js';
 import { langName, langFor, fillZh } from '../../core/translate.js';
 import { word } from './looks.js';
 import { log } from '../../core/log.js';
@@ -109,7 +110,7 @@ function who0(by) {
 // 网友：同一个名字每次一样，三成左右有认证（黄 V 多，蓝 V、橙 V 少），有认证的多半是会员，没认证的也有两成多是会员
 const netV = n => { const s = [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), v = ['y', 'y', 'y', 'b', 'r'][s % 16] || ''; return { v, vip: v ? club(null, n, v) : ['vip', 'svip'][(s >>> 4) % 8] || '' }; };
 const strip = n => String(n || '').replace(/[（(][^）)]*[）)]/g, '').trim();
-// 剧情里的人在论坛的号：AI 写成「网名〔真名〕」，记下这个号是谁（你或 TA 关注了，这个人以后就固定用这个号，见 atMe）
+// 剧情里的人在论坛的号：AI 写成「网名〔真名〕」，记下这个号是谁（第一次出现就定下来，以后你的论坛、TA 手机里都用这个号，见 atMe）
 export const noNpc = s => String(s || '').replace(/〔[^〕]{1,12}〕/g, '');   // 正文里混进来的〔真名〕不显示
 // 名字带〔真名〕：真名是手机里的人 → 就是 TA 那个号（不另开号）；是你 → 不要（不替你写）；别的剧情里的人 → 记下这个网名是谁
 export function nameBy(raw, board) {
@@ -119,11 +120,15 @@ export function nameBy(raw, board) {
     if (board === 'anon' || /^匿名/.test(strip(s))) return byName(s, board);   // 匿名就是匿名，不认出是谁
     const c = onForum().find(x => [x.name, x.nick, x.remark, nameOf(x)].filter(Boolean).includes(real));
     if (c) { const a = F().accounts.find(x => x.as === 'c:' + c.id); return a ? { k: 'me', id: a.id } : { k: 'c', id: c.id }; }   // 查手机里 TA 就是「我」
+    const had = Object.entries(F().npc || {}).find(([k, x]) => x.who === real && okNick(k, real));   // 以前出现过：还用第一次的网名
+    if (had) return byName(had[0], board);
     const n = strip(s); if (n && board !== 'anon') ((F().npc ||= {})[n] ||= {}).who = real;
   }
   return byName(s, board);
 }
-const fixedNpc = () => { const fol = new Set([...F().follows || [], ...shadow.forum?.follows || []]); return Object.entries(F().npc || {}).filter(([n, x]) => x.who && fol.has('n:' + n)).map(([n, x]) => `${x.who} → ${n}`); };
+// 拿真名里的字、「网友」「路人」这种当网名的不算数，等起了像样的再定
+const okNick = (n, real) => !real.includes(n) && !/^(网友|路人|匿名|用户)/.test(n);
+export const fixedNpc = () => { const m = new Map(); for (const [n, x] of Object.entries(F().npc || {})) if (x.who && okNick(n, x.who) && !m.has(x.who)) m.set(x.who, n); return [...m].slice(-40).map(([w, n]) => `${w} → ${n}`); };
 export function byName(raw, board) {
   const n = strip(raw);
   if (board === 'anon' || /^匿名/.test(n)) return { k: 'n', anon: true, no: +((/(\d+)/.exec(n) || [])[1]) || 0 };
@@ -166,7 +171,7 @@ function setup(board) {
   const f = F(), out = [], rules = [];
   if (!f.region) out.push('地区：地名（按正文判断故事发生在哪）');
   if (f.bots.length < 6 && board !== 'anon') { out.push(`号｜名字｜主题｜一句简介（带上「XX博主」，XX 是它的主题）（再起 ${6 - f.bots.length} 个营销号，一行一个）`); rules.push(BOT_RULES); }
-  if (board === 'global') out.push('热榜｜话题｜热度数字（最多 10 行，这个世界里现在大家在议论的事）');
+  if (board === 'global') out.push('热榜｜话题｜热度数字｜标（最多 10 行，从热到冷。六七条是最近的事里外面的人真能知道的那部分引出来的话题：公共场合发生的、传开了的、官方通报的，路人怎么叫就怎么写；夹三四条不相干的日常话题：吃的、天气、流行的梗、广告。「标」只给其中四五条写，一个字：爆 / 热 / 新 / 荐，别的空着）');
   const need = ['local', 'global'].filter(id => !f.groups.some(g => g.id === id)), more = f.groups.filter(g => !BASE[g.id]).length < 3;
   if (need.length || more) out.push(`小组｜${need.map(id => BASE[id]).concat(more ? ['新'] : []).join('/')}｜名字｜一句简介｜人数（${need.length ? `给${need.map(id => BASE[id] + '版').join('、')}各起一个这个世界里的名字` : ''}${need.length && more ? '；' : ''}${more ? '再按这个世界起 3～5 个大家会去的兴趣小组，写「小组｜新｜…」' : ''}）`);
   return out.length ? `\n\n先写下面这些行，写完单独一行 === 再写帖子：\n${out.join('\n')}${rules.join('')}` : '';
@@ -198,11 +203,13 @@ const myAcc = n => { const a = F().accounts.find(x => accName(x) === strip(n)); 
 /** 告诉 AI 我的网名、可以 @ 我（匿名区不 @） */
 const atMe = board => (fixedNpc().length ? `【固定的号】这些人在论坛上的号是固定的，写到 TA 就用这个网名：${fixedNpc().join('、')}\n` : '') + (yours().length ? `【别人】${yours().join('、')} 是 ${myName()} 的号：不要替 TA 发帖、写评论，TA 是楼主的帖也别写「楼主」那层。\n` : '') + (board === 'anon' ? '' : `【${meN()} 在论坛的网名】${myNames().join('、')}（别人只认得网名）\n- ${A().mePost ? `${meN()} 也可以发帖，但只能用上面这几个网名，不另编号` : `${meN()} 本人不发帖，别替 TA 编号发帖`}。\n- 帖子、评论里可以 @ 人，写成「@网名」；剧情里和 ${meN()} 有关的人偶尔会 @ TA 的网名，一次最多一两处。\n`);
 
-/** 刷一批帖。opts.pick：额外要求（话题、只让谁发）；opts.only：只能由这些号发（'b:id' / 'c:id'） */
-export async function feed(board, { pick = '', only = null, count = A().count || 6 } = {}, stop) {
+/** 刷一批帖。opts.pick：额外要求（话题、只让谁发）；opts.only：只能由这些号发（'b:id' / 'c:id'）；opts.hold(id)：这条帖正开着、正在出评论，别换掉 */
+export async function feed(board, { pick = '', only = null, count = A().count || 6, hold = () => false } = {}, stop) {
   const d0 = await load(); if (board === 'anon') board = 'global';   // 匿名区没了：以前存的样子里还留着那一栏的，当全球刷
   const st = story(), book = board === 'anon' ? null : await photoBook(onForum()), must = pick || only || board === 'follow' ? [] : cast(lent ? D.meId : '');
-  const old = d0.posts.filter(p => !p.quiet && (board === 'all' || board === 'follow' || p.board === board)).slice(0, 8).map(p => '- ' + (p.tr || p.text).replace(/\n/g, ' ').slice(0, 30));   // 旧帖都留着：最近几条给 AI 看，别写重复
+  // 普通刷新记下正文在第几楼：还在同一楼又刷，这一楼上次刷的换掉（我发的、赞过、评论过、转发过的、正开着的留着）；楼变了旧帖都留着。TA 的手机里不换（里面混着你论坛的真帖）
+  const fl = !lent && !pick && !only && floorNo() ? board + ':' + floorNo() : '', stay = p => p.fl !== fl || p.by.k === 'me' || p.sub || p.liked || hold(p.id) || (p.floors || []).some(f => f.by.k === 'me') || D.posts.some(x => x.rp === p.id && x.by.k === 'me');
+  const old = d0.posts.filter(p => (!fl || stay(p)) && !p.quiet && (board === 'all' || board === 'follow' || p.board === board)).slice(0, 8).map(p => '- ' + (p.tr || p.text).replace(/\n/g, ' ').slice(0, 30));   // 旧帖都留着：最近几条给 AI 看，别写重复
   const raw = await generate({ conn: resolveConn('text', 'forum'), system: '', app: '论坛', stop,
     prompt: compose('forumFeed', { imgen: imgEnRule('forum'), board: boardText(board), platform: platform(), count, story: st, time: time.forPrompt(),
       world: (await worldBlock(st, board === 'anon' ? [] : crowd(), '', '', false, 'forum')).world, posters: posters(board, only, book), pick: (pick ? `\n【这次】${pick}` : '') + (old.length ? `\n【论坛上已经有这些帖，别写差不多的】\n${old.join('\n')}` : '') + (must.length ? `\n【这次一定要有】${must.join('、')} 各发一条（照各自的性格和最近的事；名字写成「网名〔真名〕」）` : ''), atme: atMe(board),
@@ -229,7 +236,7 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
         f.groups.push({ id: id || uid('fg'), name: name.slice(0, 16), intro: intro.slice(0, 40), members: num(n) || 500 + rnd(200000) });
       continue;
     }
-    if ((m = /^热榜\s*[|｜]\s*(.+?)(?:\s*[|｜]\s*(.+))?$/.exec(l))) { if (hot.length < 10) hot.push({ topic: m[1].slice(0, 30), heat: num(m[2]) || 1e4 + rnd(9e5) }); continue; }
+    if ((m = /^热榜\s*[|｜](.+)$/.exec(l))) { const [topic, heat, tag = ''] = m[1].split(/[|｜]/).map(x => x.trim()); if (topic && hot.length < 10) hot.push({ topic: topic.replace(/^#|#$/g, '').slice(0, 30), heat: num(heat) || 1e4 + rnd(9e5), tag: (/[爆沸热新荐]/.exec(tag) || [''])[0] }); continue; }
     if ((m = /^作者[:：]\s*(.+)$/.exec(l))) {
       end(); m[1] = nameZh(m[1]); const nm = noNpc(m[1]), by = myAcc(nm) || nameBy(m[1], board);
       if (!by || yours().includes(strip(nm))) { cur = null; continue; }   // 查手机里：AI 替你的号发的帖不要
@@ -261,8 +268,9 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
   if (mayForeign(board)) await fillZh(got.flatMap(x => [x, ...(x.floors || []), ...(x.rps || [])]));
   got.forEach(p => { if (!p.likes) p.likes = rnd(300); p.cmts = Math.max(p.cmts || rnd(60), (p.floors || []).length); if (p.floors && !p.floors.length) p.floors = null; });
   if (hot.length) f.hot = hot;
-  // 点刷新：新帖加在最上面，旧帖不删（满了 prune 只删没碰过的路人帖）
-  const fresh = got.slice(0, count + 2); D.posts.unshift(...fresh, ...fresh.flatMap(rpOut));
+  // 点刷新：新帖加在最上面（满了 prune 只删没碰过的路人帖）
+  const fresh = got.slice(0, count + 2); if (fl) { D.posts = D.posts.filter(stay); fresh.forEach(p => { p.fl = fl; }); }
+  D.posts.unshift(...fresh, ...fresh.flatMap(rpOut));
   prune();   // 里面顺手把原帖换掉了的转发清掉
   await save();
   return got.slice(0, count + 2);
