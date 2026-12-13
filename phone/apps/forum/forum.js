@@ -218,7 +218,7 @@ function repost(p) {
   } });
 }
 const rpEl = p => { const o = E.postOf(p.rp);
-  return h('div.as-fo-post__rp', { onclick: e => { e.stopPropagation(); if (o) openPost(o); } }, o ? [h('b', '@' + E.who(o.by).name), '：', o.title && !noTitle() ? o.title + ' ' : '', o.text, picEl(o)] : '原微博已删除'); };
+  return h('div.as-fo-post__rp', { onclick: e => { e.stopPropagation(); if (o) openPost(o); } }, o ? [h('b', { onclick: e => { e.stopPropagation(); if (!o.by.anon) openUser(o.by); } }, '@' + E.who(o.by).name), '：', o.title && !noTitle() ? o.title + ' ' : '', trEl(o, h('span'), rich), picEl(o)] : '原微博已删除'); };
 function card(p, full) {
   const w = E.who(p.by), g = E.groupOf(p.board), toUser = e => { if (p.by.anon) return; e.stopPropagation(); openUser(p.by); };
   const top = !full && (p.floors || []).filter(f => f.by.k !== 'me').sort((a, b) => b.likes - a.likes)[0];
