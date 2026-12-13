@@ -816,7 +816,9 @@ function userView(by, host) {
   // 上面这块（头像、名字、V、认证、简介、橙色小字、数字）：改了资料只把这一块换掉
   let editing = false;
   // 改过（哪怕改成空的）就照改的来，空就是没有；我的号没填就是没有
-  const certOf = () => 'cert' in O() ? O().cert : acc ? '' : (b ? b.topic.replace(/博主$/, '') + '博主' : E.who(by).cert || '');   // 认证：营销号照它的主题；别人的是 AI 照这个人写的，没写就不显示
+  // 以前程序随手挑的「某某博主」被「编辑资料」一起存了下来的：当没填（和那时挑的一字不差才算）
+  const old = () => !b && (!acc || acc.as) && O().cert === ['生活', '美食', '情感', '摄影', '旅行', '游戏', '穿搭', '读书'][seed % 8] + '博主';
+  const certOf = () => 'cert' in O() && !old() ? O().cert : acc ? '' : (b ? b.topic.replace(/博主$/, '') + '博主' : E.who(by).cert || '');   // 认证：营销号照它的主题；别人的是 AI 照这个人写的，没写就不显示
   const mainOf = () => { const w = E.who(by), o = O(); return h('div.as-fo-user__main', avaBox, h('div.as-fo-user__name', { style: { fontSize: nameSize(w.name) } }, trEl({ text: w.name, tr: w.zh }, h('span')), vipEl(w), w.v ? vMark() : null),
     certOf() || editing ? h('div.as-fo-user__cert', icon('shield', 16, 1.7), certOf() || ph('认证')) : null,
     w.ip || editing ? h('div.as-fo-user__cert.is-ip', w.ip ? 'IP属地：' + w.ip : ph('IP 属地')) : null,
@@ -1013,7 +1015,10 @@ function editUser(by, v) {
       if (r && [E.meName(), ...state.contacts.flatMap(x => [x.name, nameOf(x)])].includes(r)) { toast('这是你自己或手机里的人，TA 已经有自己的号了'); return false; }
       if (r) Object.assign(N[by.name] ||= {}, { who: r, man: 1 }); else if (N[by.name]) { delete N[by.name].who; delete N[by.name].man; } }
     f.read(); const { frame, ...rest } = d;
-    if (c) { if (frame !== (frameOf(c, 'forum') || '')) { (c.appFrame ||= {}).forum = frame; commit('contacts'); } } else rest.frame = frame;   // 换过才记在论坛自己那格，不动映像里的默认
+    if (c) { if (frame !== (frameOf(c, 'forum') || '')) { (c.appFrame ||= {}).forum = frame; commit('contacts'); }
+      if (!E.isLent()) { const P = E.F().people[c.id] ||= {}, was = { name: w.name, v: w.v || '', vip: w.vip || '' };   // 改了的才记，没动的不定死
+        for (const k of ['name', 'v', 'vip']) { if (rest[k] !== was[k]) { P[k] = rest[k]; if (k === 'name') P.nm = 1; } delete rest[k]; } } }   // 手机里的人：网名、V、会员和设置里「熟人」是同一份
+    else rest.frame = frame;   // 换过才记在论坛自己那格，不动映像里的默认
     (E.F().over ||= {})[keyOf(by)] = rest; commit('forum');
     v.refresh(); repaintBy(keyOf(by)); toast('已保存');
   });
@@ -1105,12 +1110,13 @@ function editBot(b, done) {
 function openPeople() {
   const pg = page({ app: 'forum', id: 'forum-people', title: '熟人', back: true });
   const F = E.F(), P = id => (F.people[id] = F.people[id] || {});
-  const VS = [['', '不加'], ['y', '黄 V'], ['b', '蓝 V'], ['r', '橙 V']], label = c => P(c.id).off ? '不上论坛' : (VS.find(x => x[0] === E.isV(c)) || VS[0])[1].replace('不加', '');
+  const VS = [['', '不加'], ['y', '黄 V'], ['b', '蓝 V'], ['r', '橙 V']], label = c => P(c.id).off ? '不上论坛' : (VS.find(x => x[0] === E.who({ k: 'c', id: c.id }).v) || VS[0])[1].replace('不加', '');
   pg.body.append(h('div.as-fo-set', friends().length ? group('', friends().map(c => {
     const row = item({ icon: avatar(c.avatar, nameOf(c), 28), color: 'transparent', title: c.name || nameOf(c), value: label(c), chevron: true, onClick: () => {
-      const d = { ...P(c.id) }, nick = input({ value: d.name || '', placeholder: '网名' });
-      editSheet(c.name || nameOf(c), [toggleItem({ title: '上论坛' }, !d.off, v => { d.off = !v; }), field('加 V', segmented(VS, E.isV(c), v => { d.v = v; })), field('会员', segmented(VIPS, E.who({ k: 'c', id: c.id }).vip, v => { d.vip = v; })), field('网名', nick)], () => {
-        d.name = nick.value.trim().slice(0, 20); Object.assign(P(c.id), d); commit('forum'); row.querySelector('.as-list-item__value').textContent = label(c);
+      const by = { k: 'c', id: c.id }, o = E.over(by), d = { ...P(c.id), ...('v' in o && { v: o.v }), ...('vip' in o && { vip: o.vip }) }, nick = input({ value: o.name || d.name || '', placeholder: '网名' });   // 照现在论坛上显示的填（主页「编辑资料」改过的也算）
+      editSheet(c.name || nameOf(c), [toggleItem({ title: '上论坛' }, !d.off, v => { d.off = !v; }), field('加 V', segmented(VS, E.who(by).v || '', v => { d.v = v; })), field('会员', segmented(VIPS, E.who({ k: 'c', id: c.id }).vip, v => { d.vip = v; })), field('网名', nick)], () => {
+        const nm = nick.value.trim().slice(0, 20); if (nm !== (P(c.id).name || '')) Object.assign(d, { name: nm, nm: nm ? 1 : 0 }); Object.assign(P(c.id), d); if (!E.isLent()) { delete o.name; delete o.v; delete o.vip; }   // 网名、V、会员只存一份（在这里，主页上改的也搬过来）；名字和存着的不一样就算你亲手起的
+        commit('forum'); repaintBy(keyOf(by)); row.querySelector('.as-list-item__value').textContent = label(c);
       });
     } });
     return row;

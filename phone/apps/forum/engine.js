@@ -98,7 +98,7 @@ export function nameZh(s) {
 }
 export function who(by) {
   const w = who0(by), o = !by.anon && by.k !== 'me' ? over(by) : {};
-  const zc = by.k === 'c' && contact(by.id)?.nickCn?.forum, zh = by.anon || o.name || A().nameTr === false ? '' : zc && zc !== w.name ? zc : F().nzh?.[w.name] || '';
+  const zc = by.k === 'c' && contact(by.id)?.nickCn?.forum, zh = by.anon || o.name || A().nameTr === false || (by.k === 'c' && P(by.id).nm) ? '' : zc && zc !== w.name ? zc : F().nzh?.[w.name] || '';
   return { ...w, zh, name: o.name || w.name, avatar: o.avatar || w.avatar, v: by.k === 'bot' ? o.v || w.v : o.v ?? w.v, vip: o.vip ?? w.vip, ip: o.ip ?? w.ip };
 }
 function who0(by) {
@@ -206,12 +206,12 @@ const clean = raw => String(raw).replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)
 const story = () => storyText(Math.min(4, C().count)) || '（暂无）';
 const crowd = () => onForum().slice(0, 15);
 // 还没有像样的论坛网名：没单独起过（聊天里的昵称不算），或者现在的名字就是真名里的字
-const noNick = c => { const n = P(c.id).name || c.appNick?.forum; return !n || !okNick(n, c.name || nameOf(c)); };
+const noNick = c => { const n = P(c.id).name || c.appNick?.forum; return !P(c.id).nm && (!n || !okNick(n, c.name || nameOf(c))); };   // nm：你亲手起的网名，AI 不改
 export const myNames = () => F().accounts.map(accName);
 const myAcc = n => { const a = F().accounts.find(x => accName(x) === strip(n)); return a && { k: 'me', id: a.id }; };
 /** 告诉 AI 我的网名、可以 @ 我（匿名区不 @） */
 const badNpc = () => Object.entries(F().npc || {}).filter(([n, x]) => x.who && !x.off && !x.man && !okNick(n, x.who) && !Object.entries(F().npc).some(([k, y]) => y.who === x.who && (y.man || okNick(k, x.who)))).map(([n, x]) => `${x.who}（现在叫「${n}」）`).slice(0, 12);
-const atMe = board => (badNpc().length ? `【要换网名】这些人现在的网名只是真名里的字，这次给 TA 换一个像样的（写成「新网名〔真名〕」，不能再用原来的）：${badNpc().join('、')}\n` : '') + (fixedNpc().length ? `【固定的号】这些人在论坛上的号是固定的，写到 TA 就用这个网名：${fixedNpc().join('、')}\n` : '') + (yours().length ? `【别人】${yours().join('、')} 是 ${myName()} 的号：不要替 TA 发帖、写评论，TA 是楼主的帖也别写「楼主」那层。\n` : '') + (board === 'anon' ? '' : `【${meN()} 在论坛的号】大号「${myNames()[0]}」：剧情里认识 ${meN()} 的人都知道这个号就是 TA，对它就像对 TA 本人；路人只认得网名。${myNames().length > 1 ? `小号「${myNames().slice(1).join('、')}」：没有人知道是 TA，熟人也把它当陌生网友；要是它说话的口气、提到的事让熟人起了疑，熟人会在评论里试探。` : ''}\n- ${A().mePost ? `${meN()} 也可以发帖（一批最多一两条），只发剧情里 TA 会公开发的东西，只能用上面这几个网名，不另编号` : `${meN()} 本人不发帖，别替 TA 编号发帖`}。\n- 帖子、评论里可以 @ 人，写成「@网名」；剧情里和 ${meN()} 有关的人偶尔会 @ TA 的网名，一次最多一两处。\n`);
+const atMe = (board, post = false) => (badNpc().length ? `【要换网名】这些人现在的网名只是真名里的字，这次给 TA 换一个像样的（写成「新网名〔真名〕」，不能再用原来的）：${badNpc().join('、')}\n` : '') + (fixedNpc().length ? `【固定的号】这些人在论坛上的号是固定的，写到 TA 就用这个网名：${fixedNpc().join('、')}\n` : '') + (yours().length ? `【别人】${yours().join('、')} 是 ${myName()} 的号：不要替 TA 发帖、写评论，TA 是楼主的帖也别写「楼主」那层。\n` : '') + (board === 'anon' ? '' : `【${meN()} 在论坛的号】大号「${myNames()[0]}」：剧情里认识 ${meN()} 的人都知道这个号就是 TA，对它就像对 TA 本人；路人只认得网名。${myNames().length > 1 ? `小号「${myNames().slice(1).join('、')}」：没有人知道是 TA，熟人也把它当陌生网友；要是它说话的口气、提到的事让熟人起了疑，熟人会在评论里试探。` : ''}\n- ${A().mePost ? post ? `这一批里一定要有 1 条是 ${meN()} 自己发的（作者写 TA 的大号网名）：照最近剧情里 TA 会公开发的东西写，口气照 TA 平时说话；只能用上面这几个网名，不另编号` : `${meN()} 本人这次不发帖` : `${meN()} 本人不发帖，别替 TA 编号发帖`}。\n- 帖子、评论里可以 @ 人，写成「@网名」；剧情里和 ${meN()} 有关的人偶尔会 @ TA 的网名，一次最多一两处。\n`);
 
 /** 刷一批帖。opts.pick：额外要求（话题、只让谁发）；opts.only：只能由这些号发（'b:id' / 'c:id'）；opts.hold(id)：这条帖正开着、正在出评论，别换掉；opts.topic：这批是在这个话题页里刷的（记在帖子的 tp 上），只在话题页、搜索、发帖人主页里看得到，不进推荐 */
 export async function feed(board, { pick = '', only = null, count = A().count || 6, hold = () => false, topic = '' } = {}, stop) {
@@ -222,7 +222,7 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
   const old = d0.posts.filter(p => (!fl || stay(p)) && !p.quiet && !p.hid && (board === 'all' || board === 'follow' || p.board === board)).slice(0, 8).map(p => '- ' + (p.tr || p.text).replace(/\n/g, ' ').slice(0, 30));   // 旧帖都留着：最近几条给 AI 看，别写重复
   const raw = await generate({ conn: resolveConn('text', 'forum'), system: '', app: '论坛', stop,
     prompt: compose('forumFeed', { imgen: imgEnRule('forum'), board: boardText(board), platform: platform(), count, story: st, time: time.forPrompt(),
-      world: (await worldBlock(st, board === 'anon' ? [] : crowd(), '', '', false, 'forum')).world, posters: posters(board, only, book), pick: (pick ? `\n【这次】${pick}` : '') + (old.length ? `\n【论坛上已经有这些帖，别写差不多的】\n${old.join('\n')}` : '') + (must.length ? `\n【这次一定要有】${must.join('、')} 各发一条（照各自的性格和最近的事；名字写成「网名〔真名〕」）` : ''), atme: atMe(board),
+      world: (await worldBlock(st, board === 'anon' ? [] : crowd(), '', '', false, 'forum')).world, posters: posters(board, only, book), pick: (pick ? `\n【这次】${pick}` : '') + (old.length ? `\n【论坛上已经有这些帖，别写差不多的】\n${old.join('\n')}` : '') + (must.length ? `\n【这次一定要有】${must.join('、')} 各发一条（照各自的性格和最近的事；名字写成「网名〔真名〕」）` : ''), atme: atMe(board, A().mePost && !pick && !only && !lent),
       lang: langRule(board, '正文先写中文意思，下面另起一行写 [原文：原文]，两样都要有'), setup: setup(board, !pick && !only) }) });
   if (D !== d0) throw new Error('刷的时候进出了查手机，这次没放进去');   // 等 AI 的时候换了一份论坛（借出去 / 换回来），别放错地方
   const f = F(), got = [], hotA = [], hot2 = [], pm = new Map(), mine = new Set([...myNames(), ...yours()]); let cur = null, inFloors = false, inRp = false;
