@@ -72,7 +72,6 @@ function landed(got) {
   for (const f of hots) if (f.el.isConnected) f.draw(); else hots.delete(f);
   applyTexts();
 }
-E.onLand(landed);
 const feedTo = (b, opts = {}) => go('feed:' + b, '正在刷新…', s => E.feed(b, opts, s)).then(got => {
   if (got) { document.querySelectorAll('article.as-fo-post[data-id]').forEach(a => { if (!E.postOf(a.dataset.id) && !a.dataset.id.startsWith('pk')) a.remove(); }); landed(got); toast(`刷到 ${got.length} 条`); }   // 换掉的旧帖从页面上拿掉
   return got; });
@@ -234,7 +233,7 @@ function card(p, full) {
     picEl(p), p.rp ? rpEl(p) : null,
     top ? h('div.as-fo-post__hotcmt', h('b', E.floorWho(p, top) + '：'), trEl(top, h('span'))) : null,
     h('span.as-fo-post__count', E.fmt(p.cmts)),
-    h('div.as-fo-post__acts', act('repost', p.reposts, e => { e.stopPropagation(); repost(p); }), act('comment', p.cmts, full ? null : e => { e.stopPropagation(); openPost(p); }), likeBtn(p)));
+    h('div.as-fo-post__acts', !E.isLent() && act('repost', p.reposts, e => { e.stopPropagation(); repost(p); }), act('comment', p.cmts, full ? null : e => { e.stopPropagation(); openPost(p); }), likeBtn(p)));
 }
 /* 配图：有图就整张显示（不裁）；只有描述时是一张卡片，点了生图（再点取消） */
 function picEl(p) {
@@ -442,7 +441,7 @@ function noteRow(p, o, by, k, body, right = snip(p, p)) {
     h('span.as-fo-cmt__ava', { onclick: e => { e.stopPropagation(); if (!by.anon) openUser(by); } }, ava(by, 48, true)),
     h('div.as-fo-cmt__main', h('div.as-fo-cmt__name', E.who(by).name), h('div.as-fo-cmt__sub', W(k), ' ', when(o.at)), ...body), right);
 }
-const replyBtns = (p, f) => h('div.as-fo-cmt__btns', h('button.as-fo-cmt__btn', { onclick: e => { e.stopPropagation(); replySheet(p, f.id, h('div')); } }, icon('comment', 14, 1.8), '回复'), likeBtn(f));
+const replyBtns = (p, f) => h('div.as-fo-cmt__btns', !E.isLent() && h('button.as-fo-cmt__btn', { onclick: e => { e.stopPropagation(); replySheet(p, f.id, h('div')); } }, icon('comment', 14, 1.8), '回复'), likeBtn(f));
 /** 消息里三栏的东西（新的在前）：{ at 时间, el() 画这一条 }；还没点开看过的算未读 */
 const NOTES = {
   at: d => {   // 别人的帖子、评论里 @ 了我的网名
@@ -543,8 +542,8 @@ async function openDm(by) {
     sendB.hidden = !typed; ask.hidden = typed;
   }
   pg.el.dataset.dm = k; pg.el._add = add; pg.el.classList.add('as-fo-dm');
-  pg.body.append(fbar || '', note, list);
-  pg.el.append(h('div.as-fo-dm__tr', tr.box), h('div.as-fo-dm__bar', plus, t, sendB, ask));
+  pg.body.append(fbar || '', E.isLent() ? '' : note, list);
+  if (!E.isLent()) pg.el.append(h('div.as-fo-dm__tr', tr.box), h('div.as-fo-dm__bar', plus, t, sendB, ask));   // TA 的手机里只能看
   paint(); nav.push(pg.el); applyTexts(); pg.body.scrollTop = pg.body.scrollHeight;
 }
 /** 我：就是我自己的主页（照真微博），右上搜索、设置；我的号、营销号、熟人在设置里 */
@@ -650,6 +649,7 @@ const runThread = (p, opts) => jobs['thread:' + p.id] ? null : go('thread:' + p.
 });
 /** 回帖：点底下那条、或者点某一层弹出来；to = 回哪一楼（'' 回帖子） */
 function replySheet(p, to, floors) {
+  if (E.isLent()) return;   // TA 的手机里只能看
   writePage({ half: true, head: word('forum.act.comment'), ph: to ? '回复 ' + E.floorWho(p, p.floors.find(x => x.id === to)) : word('forum.reply.ph'), done: async ({ text, tr }) => {
     const f = await E.reply(p, text, to, tr);
     putFloor(floors, p, f, p.floors.length - 1, true);
@@ -657,12 +657,12 @@ function replySheet(p, to, floors) {
   } });
 }
 function openPost(p) {
-  const pg = page({ app: 'forum', id: 'forum-post', title: E.groupName(p.board) || word('forum.act.comment'), back: true, right: [trTog(), jobBtn('thread:' + p.id, () => [icon('sparkles', 22, 1.7)], () => ask())] });   // 出评论只在右上角这一个键
+  const pg = page({ app: 'forum', id: 'forum-post', title: E.groupName(p.board) || word('forum.act.comment'), back: true, right: [trTog(), !E.isReal(p.id) && jobBtn('thread:' + p.id, () => [icon('sparkles', 22, 1.7)], () => ask())] });   // 出评论只在右上角这一个键；TA 手机里你论坛的帖不出（那边才是真的）
   pg.el.dataset.post = p.id;
   const floors = h('div.as-fo-floors');
   (p.floors || []).forEach((f, i) => putFloor(floors, p, f, i));
   // 还没有评论：放个沙发，点了就写
-  if (!(p.floors || []).length) floors.append(h('div.as-fo-nocmt', h('span', '🛋️'), h('div', '还没有人评论，快来抢沙发'), h('button.as-btn.as-btn--primary', { onclick: () => replySheet(p, null, floors) }, '我来抢首评')));
+  if (!(p.floors || []).length) floors.append(h('div.as-fo-nocmt', h('span', '🛋️'), h('div', '还没有人评论，快来抢沙发'), !E.isLent() && h('button.as-btn.as-btn--primary', { onclick: () => replySheet(p, null, floors) }, '我来抢首评')));
   // 出评论只在点了才出（右上角那个键）：自己发的帖、投的稿也一样
   // 楼里我说过、还没人接的那几层：直接从楼层里找，不另外记
   const ask = () => {
@@ -681,7 +681,7 @@ function openPost(p) {
   floors.addEventListener('click', e => { const el = e.target.closest('.as-fo-floor'); if (!el || e.target.closest('button, .as-fo-floor__ava')) return; replySheet(p, el.dataset.id, floors); });
   pg.body.append(card(p, true), h('div.as-fo-stat', stat('forum.act.repost', p.reposts, false, () => showRp(true)), stat('forum.act.comment', p.cmts, true, () => showRp(false)), stat('forum.act.like', p.likes)),
     sort, floors, rps);
-  pg.el.append(h('div.as-fo-dock', accChip(), h('button.as-fo-dock__pill', { onclick: () => replySheet(p, '', floors) }, W('forum.reply.ph')),
+  if (!E.isLent()) pg.el.append(h('div.as-fo-dock', accChip(), h('button.as-fo-dock__pill', { onclick: () => replySheet(p, '', floors) }, W('forum.reply.ph')),
     act('repost', p.reposts, () => repost(p)), act('comment', p.cmts, () => replySheet(p, '', floors)), likeBtn(p)));
   views.set(p.id, { el: pg.el, add: list => { const n = p.floors.length - list.length; list.forEach((f, i) => putFloor(floors, p, f, n + i, true)); } });
   nav.push(pg.el); applyTexts();
@@ -918,7 +918,7 @@ function userView(by, host) {
 /* ---------- 小组页（豆瓣的小组 / 微博的超话、同城、树洞 / 推特的社群） ---------- */
 function openBoard(id) {
   const g = E.groupOf(id); if (!g) return;
-  const pg = page({ app: 'forum', id: 'forum-board', title: g.name, back: true, right: [trTog(), jobBtn('feed:' + id, () => [icon('repeat', 20, 1.9)], () => feedTo(id)), navBtn('edit', word('forum.post.new'), () => compose(id))] });
+  const pg = page({ app: 'forum', id: 'forum-board', title: g.name, back: true, right: [trTog(), jobBtn('feed:' + id, () => [icon('repeat', 20, 1.9)], () => feedTo(id)), !E.isLent() && navBtn('edit', word('forum.post.new'), () => compose(id))] });
   const join = !g.base && h('button.as-fo-join' + (g.joined ? '.is-on' : ''), { onclick: () => { g.joined = !g.joined; commit('forum'); join.classList.toggle('is-on', g.joined); join.replaceChildren(W(g.joined ? 'forum.joined' : 'forum.join')); applyTexts(); } }, W(g.joined ? 'forum.joined' : 'forum.join'));
   const list = h('div');
   pg.body.append(h('div.as-fo-boardhead', h('span.as-fo-board__icon', g.name.slice(0, 1)), h('div.as-fo-boardhead__main', h('b.as-fo-boardhead__name', g.name),

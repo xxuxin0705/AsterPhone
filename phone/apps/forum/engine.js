@@ -47,35 +47,8 @@ export const knownNames = () => D ? [...new Set([...F().accounts.map(accName), .
 export const rpPost = (p, f) => { const { op, ...by } = f.by.op ? p.by : f.by; return { id: uid('fp'), board: p.board === 'anon' ? 'global' : p.board, by, title: '', text: f.text, tr: f.tr || '', img: '', pic: '', rp: p.id, dev: '', likes: f.likes || 0, cmts: 0, reposts: 0, floors: null, at: f.at, ...(f.st && { st: f.st }), quiet: 1 }; };
 const rpOut = p => { const r = (p.rps || []).map(f => rpPost(p, f)); delete p.rps; p.reposts = Math.max(p.reposts || 0, r.length); return r; };
 export const repostsOf = id => D ? D.posts.filter(p => p.rp === id) : [];
-// 查手机借着的时候：TA 新发的帖、新评论、私信都改到真的那份里（读不到就别写，免得把你的论坛盖成空的）
-// 一次只改一处（几样同时写回来，先后读写会互相盖掉）
-let q = Promise.resolve();
-function toReal(fn) { const r = q.then(() => real(fn)); q = r.catch(() => {}); return r; }
-async function real(fn) {
-  if (!lent) {   // 还没读过：先试读一次，读不到就报错（load 读不到会当成空的）；读的时候刚好借出去了，就照借着的改真的那份
-    if (!D || Dkey !== win.key) await kvGet('forum:' + win.key);
-    const d = await load(); if (!lent) { fn(d); prune(); return save(); }
-  }
-  const d = (await kvGet('forum:' + Dkey)) || { posts: [], dms: {} }; fn(d); await kvSet('forum:' + Dkey, d); commit('forum');
-}
 /** 删帖（TA 的手机里不能删） */
 export async function removePost(id) { D.posts = D.posts.filter(p => p.id !== id); orphan(D); return save(); }
-/** 查手机里 TA 新发的帖：放进你的论坛（一样的正文不再放）；返回放了几条 */
-export async function addPosts(ps) {
-  let add = []; await toReal(d => { const had = new Set(d.posts.map(p => p.text)); add = ps.filter(p => !p.quiet && !had.has(p.text));
-    const ids = new Set([...d.posts, ...add].map(p => p.id)); add.push(...ps.filter(p => p.quiet && ids.has(p.rp) && !d.posts.some(x => x.rp === p.rp && x.text === p.text))); d.posts.unshift(...add); });   // 转发的跟着原帖：原帖在（这次放进去的、本来就有的）才放
-  if (lent && D.fix) { add = add.map(D.fix); D.posts.unshift(...add); add.forEach(p => D.real.add(p.id)); }   // 正借着看 TA 的论坛：换成 TA 的身份，马上插进开着的列表
-  if (add.length) land?.(add);
-  return add.filter(p => !p.quiet).length;
-}
-/** 查手机里 TA 回了你的帖：{ 帖子 id: [楼层] } 接到你论坛那条帖底下 */
-export async function addFloors(by) {
-  await toReal(d => { for (const p of d.posts) if (by[p.id]) { const had = new Set((p.floors || []).map(f => f.id)); p.floors = [...p.floors || [], ...by[p.id].filter(f => !had.has(f.id))]; p.cmts = Math.max(p.cmts || 0, p.floors.length); } });
-}
-/** 查手机里你和 TA 的私信，TA 那边新说的话写回你的论坛（key：你的号>c:TA） */
-export async function addDm(key, by, list) { await toReal(d => { ((d.dms ||= {})[key] ||= { by, list: [] }).list.push(...list); }); }
-let land = null;
-export const onLand = f => { land = f; };
 // 最多留 300 条：超了删最旧的。我发的、投的稿、赞过的、评论过的、转发过的、关注的人发的，手机里的人评论、转发过的不删（这些加起来超了也都留着）
 function prune() {
   const fol = new Set(F().follows || []), rp = new Set(D.posts.filter(p => p.by.k === 'me' || (p.quiet && p.by.k === 'c')).map(p => p.rp).filter(Boolean));   // 我转发的、手机里的人转发的
