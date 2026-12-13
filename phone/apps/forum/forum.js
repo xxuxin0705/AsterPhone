@@ -936,11 +936,13 @@ function openHot() {
 /* ---------- 话题页：点热搜、点正文里的 #话题# 进来。只列带这个话题的帖；想看更多点下面那个键（一次调用），刷出来的只留在这一页，不进推荐 ---------- */
 function openTopic(t) {
   const has = p => !p.quiet && (p.tp === t || [p.title, p.text, p.tr].some(x => x && x.includes(t)));   // tp：在这个话题页里刷出来的（AI 漏写话题也算）
-  const pg = page({ app: 'forum', id: 'forum-topic', title: '话题', back: true, right: [trTog()] });
+  // 右上角的刷新：看看大家怎么说（和主页、小组页的刷新一样）
+  const more = !E.isLent() && jobBtn('feed:global', () => [icon('repeat', 20, 1.9)], () => feedTo('global', { topic: t, pick: `都围绕「#${t}#」这个话题，每条正文里都带上「#${t}#」（一字不差）；发的人有媒体、官方号、营销号、博主、路人，各说各的，看法不一样` }));
+  if (more) more.setAttribute('aria-label', '看看大家怎么说');
+  const pg = page({ app: 'forum', id: 'forum-topic', title: '话题', back: true, right: [trTog(), more] });
   const hot = [...state.forum.hot || [], ...state.forum.hotMine || []].find(x => x.topic === t), n = hot ? hot.heat : 2e4 + hash(t) % 8e4;
   pg.body.append(h('div.as-fo-topichead', h('b', '#' + t + '#'), h('span', `阅读 ${E.fmt(n * 38)}　讨论 ${E.fmt(Math.round(n / 70))}`)));
-  E.load().then(d => { pg.body.append(liveList(has, d.posts.filter(has)), E.isLent() ? null : jobBtn('feed:global', () => ['看看大家怎么说'],
-    () => feedTo('global', { topic: t, pick: `都围绕「#${t}#」这个话题，每条正文里都带上「#${t}#」（一字不差）；发的人有媒体、官方号、营销号、博主、路人，各说各的，看法不一样` }), 'button.as-btn.as-btn--secondary.as-fo-morebtn')); applyTexts(); });
+  E.load().then(d => { pg.body.append(liveList(has, d.posts.filter(has))); applyTexts(); });
   nav.push(pg.el);
 }
 /* ---------- 搜索：先在存着的帖子里找；「全网搜」按这个词刷一批（一次调用） ---------- */
