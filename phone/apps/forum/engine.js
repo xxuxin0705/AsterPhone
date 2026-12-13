@@ -173,7 +173,7 @@ function setup(board) {
   const f = F(), out = [], rules = [];
   if (!f.region) out.push('地区：地名（按正文判断故事发生在哪）');
   if (f.bots.length < 6 && board !== 'anon') { out.push(`号｜名字｜主题｜一句简介（带上「XX博主」，XX 是它的主题）（再起 ${6 - f.bots.length} 个营销号，一行一个）`); rules.push(BOT_RULES); }
-  if (board === 'global') out.push('热榜｜话题｜热度数字｜标（最多 10 行，从热到冷。六七条是最近的事里外面的人真能知道的那部分引出来的话题：公共场合发生的、传开了的、官方通报的，路人怎么叫就怎么写；夹三四条不相干的日常话题：吃的、天气、流行的梗、广告。「标」只给其中四五条写，一个字：爆 / 热 / 新 / 荐，别的空着）');
+  if (board === 'global') out.push('热榜｜话题｜热度数字｜标（最多 10 行，从热到冷。六七条是最近的事里外面的人真能知道的那部分引出来的话题：公共场合发生的、传开了的、官方通报的，路人怎么叫就怎么写；夹三四条不相干的日常话题：吃的、天气、流行的梗、广告。「标」只给其中四五条写，一个字：爆 / 热 / 新 / 荐，别的空着。下面写的帖子里，热搜前三条各至少有一条正文带上「#话题#」，话题一字不差照抄）');
   const need = ['local', 'global'].filter(id => !f.groups.some(g => g.id === id)), more = f.groups.filter(g => !BASE[g.id]).length < 3;
   if (need.length || more) out.push(`小组｜${need.map(id => BASE[id]).concat(more ? ['新'] : []).join('/')}｜名字｜一句简介｜人数（${need.length ? `给${need.map(id => BASE[id] + '版').join('、')}各起一个这个世界里的名字` : ''}${need.length && more ? '；' : ''}${more ? '再按这个世界起 3～5 个大家会去的兴趣小组，写「小组｜新｜…」' : ''}）`);
   return out.length ? `\n\n先写下面这些行，写完单独一行 === 再写帖子：\n${out.join('\n')}${rules.join('')}` : '';
@@ -203,7 +203,7 @@ const crowd = () => onForum().slice(0, 15);
 export const myNames = () => F().accounts.map(accName);
 const myAcc = n => { const a = F().accounts.find(x => accName(x) === strip(n)); return a && { k: 'me', id: a.id }; };
 /** 告诉 AI 我的网名、可以 @ 我（匿名区不 @） */
-const atMe = board => (fixedNpc().length ? `【固定的号】这些人在论坛上的号是固定的，写到 TA 就用这个网名：${fixedNpc().join('、')}\n` : '') + (yours().length ? `【别人】${yours().join('、')} 是 ${myName()} 的号：不要替 TA 发帖、写评论，TA 是楼主的帖也别写「楼主」那层。\n` : '') + (board === 'anon' ? '' : `【${meN()} 在论坛的网名】${myNames().join('、')}（别人只认得网名）\n- ${A().mePost ? `${meN()} 也可以发帖，但只能用上面这几个网名，不另编号` : `${meN()} 本人不发帖，别替 TA 编号发帖`}。\n- 帖子、评论里可以 @ 人，写成「@网名」；剧情里和 ${meN()} 有关的人偶尔会 @ TA 的网名，一次最多一两处。\n`);
+const atMe = board => (fixedNpc().length ? `【固定的号】这些人在论坛上的号是固定的，写到 TA 就用这个网名：${fixedNpc().join('、')}\n` : '') + (yours().length ? `【别人】${yours().join('、')} 是 ${myName()} 的号：不要替 TA 发帖、写评论，TA 是楼主的帖也别写「楼主」那层。\n` : '') + (board === 'anon' ? '' : `【${meN()} 在论坛的网名】${myNames().join('、')}（别人只认得网名）\n- ${A().mePost ? `${meN()} 也可以发帖（一批最多一两条），只发剧情里 TA 会公开发的东西，只能用上面这几个网名，不另编号` : `${meN()} 本人不发帖，别替 TA 编号发帖`}。\n- 帖子、评论里可以 @ 人，写成「@网名」；剧情里和 ${meN()} 有关的人偶尔会 @ TA 的网名，一次最多一两处。\n`);
 
 /** 刷一批帖。opts.pick：额外要求（话题、只让谁发）；opts.only：只能由这些号发（'b:id' / 'c:id'）；opts.hold(id)：这条帖正开着、正在出评论，别换掉 */
 export async function feed(board, { pick = '', only = null, count = A().count || 6, hold = () => false } = {}, stop) {

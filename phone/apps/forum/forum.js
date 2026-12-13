@@ -955,7 +955,7 @@ function openSettings() {
   pg.body.append(h('div.as-fo-set', group('', [item({ icon: 'user', title: '我的号', chevron: true, onClick: openAccounts }), item({ icon: 'star', color: 'orange', title: '营销号', chevron: true, onClick: openBots }),
     item({ icon: 'users', color: 'green', title: '熟人', chevron: true, onClick: openPeople })]),
     group('', [region]),
-    group('刷新', [field('一次刷几条', segmented([4, 6, 8, 10].map(n => [n, String(n)]), A.count || 6, v => { A.count = v; commit('apps'); })), toggleItem({ title: '刷新时帮我发帖' }, !!A.mePost, v => { A.mePost = v; commit('apps'); })])));
+    group('刷新', [field('一次刷几条', segmented([4, 6, 8, 10].map(n => [n, String(n)]), A.count || 6, v => { A.count = v; commit('apps'); })), toggleItem({ title: '随剧情帮我' + word('forum.post.new') }, !!A.mePost, v => { A.mePost = v; commit('apps'); })])));
   nav.push(pg.el);
 }
 function openAccounts() {
