@@ -1,6 +1,6 @@
 // 设置 App。铁律：一样东西只有一个家；别处显示「跟随全局」时，点一下跳到它真正的家。
 import { h, pickFile } from '../../core/util.js';
-import { state, commit, CHAT_MSG_TYPES, exportAll, importAll, wipeAll, usage, clearMsgs, win, windowList, deleteWindow, kvGet, chatForContact } from '../../core/store.js';
+import { state, commit, CHAT_MSG_TYPES, exportAll, importAll, wipeAll, usage, clearMsgs, win, windowList, deleteWindow, kvGet, kvDel, chatForContact } from '../../core/store.js';
 import { page, group, item, toggleItem, switchEl, segmented, slider, input, textarea, field, btn, navBtn, actionSheet, dialog, dateField, toast, sheet, empty, icon, withInfo, rangeRow, colorWheel, busy, timeField } from '../../core/ui.js';
 import * as nav from '../../core/nav.js';
 import { CHANNELS, resolveConn, tagOf, auxKey } from '../../core/api.js';
@@ -15,7 +15,7 @@ import { themeName } from '../../core/skin.js';
 import { LANGS, langName, relang } from '../../core/translate.js';
 import { tavernRegex, regexed, myRegex } from '../../core/regex.js';
 
-export const VERSION = '0.8.758';
+export const VERSION = '0.8.759';
 export const FABS = [['forest', '森林小芽'], ['candy', '糖果'], ['ocean', '海洋'], ['sunflower', '向日葵'], ['neon', '霓虹'], ['iphone', 'iPhone'],
   ['ancient', '古风'], ['xianxia', '仙侠'], ['magic', '魔法'], ['steampunk', '蒸汽朋克'], ['retro', '复古游戏机'], ['autumn', '秋日']];
 const MODE_LABEL = { day: '日间', night: '夜间', auto: '跟随系统' };
@@ -752,6 +752,45 @@ function openLinkTime() {
 function openData() {
   sub('data', '数据', async (body, re) => {
     const box = h('div.as-settings-usage', h('span.as-muted', '正在计算…'));
+    // 单独清理：每行 [名字, 确认框里说清什么, 这一行算哪些键（返回 true 整项都算；返回里面会被清掉的那部分就只算那部分）, 怎么清]，只清现在这个聊天窗口的内容（存的歌是整部手机共用的）
+    const W = win.key, notesKeys = () => new Set(state.notes.flatMap(r => String(r[4] || '').match(/memo-draw:[^\s/]+/g) || []).flatMap(k => [k, k + ':s']));
+    let nk = new Set(), books = [], games = [], busyNow = false;
+    const CLEAN = [
+      ['论坛', '帖子、私信、热搜，还有剧情里的人记下的网名。\n我的号、装扮、关注不动。', (k, v) => k === 'forum:' + W && [...v.posts || [], ...Object.values(v.dms || {})], async () => (await import('../forum/engine.js')).wipe()],
+      ['查手机', '每个人手机里生成的内容和画出来的照片。\nTA 手机的壁纸不动。', (k, v) => { const c = state.contacts.find(c => k === 'peek:' + c.id || k.startsWith(`peekpic:${c.id}:`) || (k.startsWith('peek:pair:') && k.slice(10).split('|').includes(c.id)));
+        if (!c || k[4] === 'p') return !!c && !state.moments.some(m => m.pk === k); if (k[5] === 'p') return true; const { wall, apps, ...x } = v || {}; return { ...apps, ...x }; },
+        async () => { await (await import('../peek/gen.js')).wipe(); (await import('../peek/apps.js')).PICS.clear(); }],
+      ['岁岁砂', '记下的记忆。\n岁岁砂的设置不动。', (k, v) => k === 'mem:' + W ? Object.values(v || {}).filter(Array.isArray).flat() : ['memvec:', 'memjob:'].some(x => k === x + W), async () => { const M = await import('../../core/memory.js'); if (M.running()) throw new Error('岁岁砂正在整理，等它弄完'); await M.wipe(); }],
+      ['日记', '写过的日记。\n日记本和封面不动。', (k, v) => k === 'diary:' + W && (v.pages || []), async () => (await import('../../core/diary.js')).wipe()],
+      ['幕间', '玩过的局和里面合成的语音，卡上的结局、战绩也跟着没。\n调查员卡、房规不动。', (k, v) => k === 'int:' + W ? v.games || [] : games.some(id => k.startsWith(`int:a:${id}:`)), async () => (await import('../interlude/game.js')).wipe()],
+      ['备忘录', '所有备忘录和里面的画、照片。', k => nk.has(k), async () => { for (const k of notesKeys()) await kvDel(k); state.notes.length = 0; commit('notes'); shell.refreshBadges(); }],
+      ['音乐', '存的歌（所有窗口共用），还有这个窗口电台里的故事。\n歌单、喜欢、本地导入的都不动。', (k, v) => (k.startsWith('musong:') && k !== 'musong:idx') || (k === 'radio:' + W ? v.books || [] : books.some(id => k.startsWith(`radio:a:${id}:`))),
+        async () => { await (await import('../../core/music.js')).clearCache(); await (await import('../music/radio.js')).wipe(); }],
+    ], rows = [], sizes = [];
+    const fmt = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1024).toFixed(1) + ' KB';
+    const clean = async i => {
+      const [name, what, , run] = CLEAN[i];
+      if (busyNow || !sizes.length) return;   // 还在算、正在清：先不接
+      if (!sizes[i]) return toast('没有可清的');
+      if (!(await dialog({ title: `清掉${name}？`, text: what + '\n清了找不回来。', confirm: '清掉', danger: true })) || busyNow) return;
+      if (win.key !== W) return toast('聊天窗口换了，重新进来再清');
+      busyNow = true; toast(`正在清${name}…`, true);
+      try { await run(); shell.refreshBadges(); await paint(); toast('已清掉'); } catch (e) { toast('没清成：' + e.message); }
+      busyNow = false;
+    };
+    // 算一遍占用：顶上的总数和每一行的数字一起换（清完只改这几处，不重画整页）
+    const paint = async () => {
+      nk = notesKeys(); books = ((await kvGet('radio:' + W).catch(() => null))?.books || []).map(b => b.id); games = ((await kvGet('int:' + W).catch(() => null))?.games || []).map(g => g.id);
+      const sz = CLEAN.map(() => 0), u = await usage((k, n, v) => CLEAN.forEach((c, i) => { const m = c[2](k, v); if (m) sz[i] += m === true ? n : Object.keys(m).length ? JSON.stringify(m).length * 2 : 0; })), total = Object.values(u).reduce((a, b) => a + b, 0) || 1;
+      if (state.notes.length) sz[CLEAN.findIndex(c => c[0] === '备忘录')] += JSON.stringify(state.notes).length * 2;
+      const fo = [state.forum.hot || [], Object.keys(state.forum.npc || {})].flat(); if (fo.length) sz[0] += JSON.stringify(fo).length * 2;
+      const cols = { 聊天: '#f0a067', 动态: '#9b87d8', 设置: '#6d8fd8' };
+      box.replaceChildren(h('div.as-settings-usage__total', fmt(total)),
+        h('div.as-settings-usage__bar', Object.entries(u).map(([k, v]) => h('i', { style: { width: (v / total * 100) + '%', background: cols[k] } }))),
+        h('div.as-settings-usage__legend', Object.entries(u).map(([k, v]) => h('span', { style: { '--c': cols[k] } }, `${k} ${fmt(v)}`))));
+      box.querySelectorAll('.as-settings-usage__legend span').forEach((s, i) => s.style.setProperty('--c', Object.values(cols)[i]));
+      sz.forEach((n, i) => { sizes[i] = n; rows[i].querySelector('.as-list-item__value').textContent = n ? fmt(n) : '空'; });
+    };
     body.append(group('存储占用', [box]),
       group('', [
         item({ title: '导出数据', chevron: true, onClick: exportSheet }),
@@ -764,23 +803,12 @@ function openData() {
           } catch (e) { toast('导入失败：' + e.message); }
         } }),
       ]),
-      group('单独清理', [item({ title: '音乐', value: '存的歌', chevron: true, onClick: async () => {
-        const P = await import('../../core/music.js'), { n, size } = await P.cacheInfo();
-        if (!n) return toast('没有存的歌');
-        if (!(await dialog({ title: '清掉存的歌？', text: `${n} 首，${(size / 1048576).toFixed(1)} MB。歌单、喜欢、本地导入的都不动。`, confirm: '清掉', danger: true }))) return;
-        await P.clearCache(); toast('已清掉'); re();
-      } })]),
+      group('清理这个聊天窗口', CLEAN.map(([name, what], i) => rows[i] = item({ title: name, value: ' ', chevron: true, onClick: () => clean(i) }))),
       group('', [item({ title: '清空全部数据', danger: true, onClick: async () => {
         if (!(await dialog({ title: '清空全部数据？', text: '此操作无法撤销。', typed: '确认', confirm: '清空', danger: true }))) return;
         await wipeAll(); shell.applyLook(); toast('已清空'); nav.closeAll();
       } })]));
-    const u = await usage(), total = Object.values(u).reduce((a, b) => a + b, 0) || 1;
-    const cols = { 聊天: '#f0a067', 动态: '#9b87d8', 设置: '#6d8fd8' };
-    const fmt = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1024).toFixed(1) + ' KB';
-    box.replaceChildren(h('div.as-settings-usage__total', fmt(total)),
-      h('div.as-settings-usage__bar', Object.entries(u).map(([k, v]) => h('i', { style: { width: (v / total * 100) + '%', background: cols[k] } }))),
-      h('div.as-settings-usage__legend', Object.entries(u).map(([k, v]) => h('span', { style: { '--c': cols[k] } }, `${k} ${fmt(v)}`))));
-    box.querySelectorAll('.as-settings-usage__legend span').forEach((s, i) => s.style.setProperty('--c', Object.values(cols)[i]));
+    await paint();
   });
 }
 function exportSheet() {

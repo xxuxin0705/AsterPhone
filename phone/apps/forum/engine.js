@@ -48,6 +48,8 @@ export const knownNames = () => D ? [...new Set([...F().accounts.map(accName), .
 export const rpPost = (p, f) => { const { op, ...by } = f.by.op ? p.by : f.by; return { id: uid('fp'), board: p.board === 'anon' ? 'global' : p.board, by, title: '', text: f.text, tr: f.tr || '', img: '', pic: '', rp: p.id, dev: '', likes: f.likes || 0, cmts: 0, reposts: 0, floors: null, at: f.at, ...(f.st && { st: f.st }), quiet: 1 }; };
 const rpOut = p => { const r = (p.rps || []).map(f => rpPost(p, f)); delete p.rps; p.reposts = Math.max(p.reposts || 0, r.length); return r; };
 export const repostsOf = id => D ? D.posts.filter(p => p.rp === id) : [];
+/** 清掉这个窗口的帖子、私信、热搜、剧情里的人记下的网名（我的号、装扮、关注、营销号不动） */
+export async function wipe() { if (lent) throw new Error('先退出 TA 的手机'); await load(); D.posts = []; D.dms = {}; F().hot = []; F().npc = {}; await save(); }
 /** 删帖（TA 的手机里不能删） */
 export async function removePost(id) { D.posts = D.posts.filter(p => p.id !== id); orphan(D); return save(); }
 // 最多留 300 条：超了删最旧的。我发的、投的稿、赞过的、评论过的、转发过的、关注的人发的，手机里的人评论、转发过的不删（这些加起来超了也都留着）

@@ -23,6 +23,16 @@ export const connOf = () => { const P = S().conn || {}, c = resolveConn('text', 
 // 查手机这份（kv 'peek:'+id）一次只改一处：读、改、写排队，几处同时改（生成、TA 手机里的论坛、已读…）不会互相盖掉；读不到就报错，不拿空的去盖
 let pq = Promise.resolve();
 export function edit(id, fn) { const r = pq.then(async () => { const d = (await kvGet('peek:' + id)) || { apps: {} }; await fn(d); await kvSet('peek:' + id, d); return d; }); pq = r.catch(() => {}); return r; }
+/** 清掉这个窗口每个人手机里生成的内容和画出来的照片（TA 手机的壁纸、动态里用着的照片不动） */
+export async function wipe() {
+  if (job) throw new Error('查手机正在生成，等它写完');
+  const W = win.key, ids = state.contacts.map(c => c.id), used = new Set(state.moments.map(m => m.pk));
+  for (const k of (await kvKeys()).map(String)) {
+    if (used.has(k) || !(k === 'peek:who:' + W || ids.some(id => k === 'peek:' + id || k.startsWith(`peekpic:${id}:`) || (k.startsWith('peek:pair:') && k.slice(10).split('|').includes(id))))) continue;
+    const w = k.startsWith('peek:') && !k.startsWith('peek:pair:') && k !== 'peek:who:' + W && (await kvGet(k).catch(() => null))?.wall;
+    if (w) await edit(k.slice(5), d => { for (const x of Object.keys(d)) delete d[x]; d.apps = {}; d.wall = w; }); else await kvDel(k);
+  }
+}
 export async function setWall(c, w) { await edit(c.id, d => { if (w) d.wall = w; else delete d.wall; }); }
 
 /** 能生成的应用：名字 → 给 AI 看的一行怎么写 */

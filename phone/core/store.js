@@ -259,10 +259,12 @@ export async function wipeAll() {
   Object.assign(state, defaults());
   commit('all');
 }
-export async function usage() {
+/** each(键, 占多少, 值)：顺便告诉调用的人每一项多大（「单独清理」每行的数字用） */
+export async function usage(each) {
   const parts = { 聊天: 0, 语音: 0, 音乐: 0, 动态: 0, 壁纸: 0, 设置: 0 };
   for (const k of await kvKeys()) {
     const v = await kvGet(k);
+    if (each) each(String(k), v instanceof Blob ? v.size : (v && v.size) || JSON.stringify(v || '').length * 2, v);
     if (String(k).startsWith('tts:')) { parts.语音 += (v && v.size) || 0; continue; }
     if (String(k).startsWith('mufile:') || String(k).startsWith('musong:')) { parts.音乐 += (v && v.size) || 0; continue; }
     if (String(k).startsWith('wall:')) { parts.壁纸 += ((v && v.img && v.img.size) || 0) + ((v && v.video && v.video.size) || 0); continue; }

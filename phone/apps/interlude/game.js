@@ -1,6 +1,6 @@
 // 幕间 · 一局的数据和流程：车卡一次 API（几个人一起），开局一次 API 生成骨架，之后每回合一次；骰子由手机掷（rules.js），AI 只收结果。
 // 整局不进正文、不进记忆。局存在 kv 的 int:窗口 里；正在等 AI 的那一步放在模块里，退出页面再进来还是「取消」。
-import { state, win, contact, kvGet, kvSet, chatForContact } from '../../core/store.js';
+import { state, win, contact, kvGet, kvSet, kvDel, kvKeys, chatForContact } from '../../core/store.js';
 import { generateMore, resolveConn } from '../../core/api.js';
 import { compose, myName, myPersona } from '../../core/promptstore.js';
 import { storyText, worldText } from '../../core/context.js';
@@ -25,6 +25,8 @@ export async function load() {
   for (const g of D.games.filter(g => !g.done)) { for (const p of [g.pc, ...g.party]) p.skills = R.renamed(p.skills); g.rel = g.rel || []; g.npcs = g.npcs || []; }   // 关系图是后来加的
   return D; }
 export const save = () => kvSet('int:' + Dkey, D);
+/** 清掉这个窗口玩过的局和它们合成的语音（调查员卡、房规不动） */
+export async function wipe() { await load(); const ids = D.games.map(g => `int:a:${g.id}:`); D.games = []; await save(); for (const k of await kvKeys()) if (ids.some(x => String(k).startsWith(x))) await kvDel(k); }
 export const current = () => D.games.filter(g => !g.done).sort((a, b) => (b.seen || b.at) - (a.seen || a.at))[0] || null;   // 好几局没打完时：最近玩过的那局
 export async function dropGame(g) { D.games = D.games.filter(x => x !== g); await save(); }
 export const all = () => (D ? D.games : []);

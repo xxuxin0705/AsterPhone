@@ -407,12 +407,16 @@ async function fromText(c, title, ps) {
 }
 async function delBooks(list) {
   if (!(await dialog({ title: list.length > 1 ? `删除这 ${list.length} 本？` : `删除《${list[0].title}》？`, text: '合成好的声音也一起删掉', confirm: '删除', danger: true }))) return false;
+  await dropBooks(list); return true;
+}
+async function dropBooks(list) {
   if (list.includes(E.book)) { stopStory(); E.book = null; }
   D.books = D.books.filter(x => !list.includes(x)); await save(); tell();
   const ids = list.map(b => `radio:a:${b.id}:`);
   for (const k of await kvKeys().catch(() => [])) if (ids.some(x => String(k).startsWith(x))) await kvDel(k).catch(() => {});
-  return true;
 }
+/** 清掉这个窗口电台里的故事和合成好的声音 */
+export const wipe = async () => dropBooks((await load()).books);
 /** 电台设置（右上角 ⋯）：c 是正在看的这个角色（书架上选的人、或者正开着的这本书的人） */
 function settings(c = cur()) {
   const set = (k, v) => { S()[k] = v; commit('music'); tell(); };

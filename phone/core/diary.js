@@ -20,6 +20,8 @@ export async function load() {
   return D;
 }
 export const save = async () => { ver++; await kvSet('diary:' + Dkey, D); commit('diary'); };
+/** 清掉这个窗口写过的日记（日记本、封面不动） */
+export async function wipe() { await load(); D.pages = []; await save(); }
 // 主题色：作者挑的淡色（中国传统色 · 春季篇 + Vainny 的色卡，见 docs/credits.md）。AI 写日记时按剧情挑一个，胶带、蕾丝、邮票框、便签都换成它的淡色
 export const THEMES = {
   立春: '#e8f4e5', 雨水: '#d6ebd2', 惊蛰: '#c1e2c1', 春分: '#a8d5b2', 清明: '#7ebe9b', 谷雨: '#5aae86', 东风解冻: '#f3e7ef', 蛰虫始振: '#f1d6e1', 鱼陟负冰: '#e8bfd1',
