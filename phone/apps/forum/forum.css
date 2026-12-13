@@ -10,7 +10,7 @@
 .as-fo-job { width: auto; min-width: 36px; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; font: 500 11px/1 var(--font-ui); }
 [data-as-app="forum"] [hidden] { display: none !important; }
 .as-fo-refresh, .as-fo-navpost, .as-fo-navleft { display: contents; }
-.as-fo-navgroups, .as-fo-post__menu, .as-fo-hot__more { display: none; }
+.as-fo-post__menu, .as-fo-hot__more { display: none; }
 .as-fo-emptybtn { margin-top: 14px; }
 
 /* 顶上切换（推荐 / 关注…）：放在顶栏标题的位置 */

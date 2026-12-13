@@ -6,8 +6,6 @@
 .as-fo-root > .as-navbar { grid-template-columns: 1fr auto 1fr; padding: 0 14px; }
 .as-fo-root > .as-navbar > .as-navbar__back { display: none; }
 .as-fo-root .as-fo-navleft { display: flex; align-items: center; }
-.as-fo-navgroups { display: block; position: relative; border: 0; padding: 4px 6px 4px 0; background: none; cursor: pointer; font: italic 900 21px/1 var(--font-ui); letter-spacing: -.02em; color: #ff7a00; background-image: linear-gradient(180deg, #ffb000, #ff6a00); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
-.as-fo-navgroups::after { content: ''; position: absolute; top: 1px; right: 0; width: 6px; height: 6px; border-radius: 50%; background: #ff3b30; }
 .as-fo-root .as-navbar__title { overflow: visible; }
 [data-as-app="forum"] .as-fo-switch { gap: 30px; }
 [data-as-app="forum"] .as-fo-switch button { z-index: 0; padding: 6px 0; color: #8a8a8a; font: 500 19px/1 var(--font-ui); }

@@ -416,7 +416,7 @@ function homePane(feeds, isHome) {
     }
     for (const [k, el] of Object.entries(made)) el.hidden = k !== f;
   }
-  return { el: box, title: sw, left: isHome ? [h('button.as-fo-navgroups', { onclick: openGroups }, W('forum.group'))] : [],
+  return { el: box, title: sw, left: [],
     right: [navBtn('search', '搜索', () => openSearch('')), trTog(), refresh, ...E.isLent() ? [] : [h('span.as-fo-navpost', navBtn('edit', word('forum.post.new'), () => compose(R.feed)))]],   // TA 手机里不替 TA 发帖
     first: () => show(cur), feed: () => cur };
 }
@@ -570,12 +570,6 @@ function blocksPane(kind, title) {
   const bl = look().layout[kind] || [], top = kind === 'discover' && bl[0] === 'search';
   const right = [trTog(), ...(kind === 'discover' ? [jobBtn('feed:global', () => [icon('repeat', 20, 1.9)], () => feedTo('global'))] : [])];
   return { el: h('div.as-fo-blocks', (top ? bl.slice(1) : bl).map(b => BLOCK[b]())), title: top ? BLOCK.search() : title, right };
-}
-/** 微博首页左上角「超话」：小组页单独打开 */
-function openGroups() {
-  const pg = page({ app: 'forum', id: 'forum-groups', title: word('forum.boards'), back: true });
-  pg.body.append(h('div.as-fo-blocks', (look().layout.groups || []).map(b => BLOCK[b]())));
-  nav.push(pg.el); applyTexts();
 }
 export function open() {
   applyLook();

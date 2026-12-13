@@ -57,7 +57,7 @@ export async function forumAs(c) {
     // 两个没起名的小号都叫「小号」：后面的加个数字，别认成一个人
     const dup = {}, mine = Object.fromEntries(real.accounts.map(a => { const n = E.accName(a); dup[n] = (dup[n] || 0) + 1; return [a.id, dup[n] > 1 ? n + dup[n] : n]; })), you = id => ({ k: 'n', name: mine[id] || mine.main }), back = Object.fromEntries(Object.entries(mine).map(([id, n]) => [n, id]));
     // TA 关注的：生成时 AI 写的（手机里的人只写 TA 认识的）；以前生成的没写，就只关注你的大号
-    const fr = of('关注')[0], follows = same ? fo.follows : [...new Set([...fo?.follows || [], ...fr ? cut(takeTr(fr[0][1] || '')[0]).map(n => E.byName(n, 'global')).filter(b => !(b.k === 'c' && b.id === c.id)).map(b => b.k === 'n' && back[b.name] ? 'n:' + b.name : E.keyOf(b)) : ['n:' + mine.main]])];   // 重新生成过：AI 写的加上 TA 在这里自己点的
+    const fr = of('关注')[0], follows = same ? fo.follows : [...new Set([...fo?.follows || [], ...fr ? cut(takeTr(fr[0][1] || '')[0]).map(n => E.nameBy(E.nameZh(n), 'global') || { k: 'n', name: mine.main }).filter(b => !(b.k === 'c' && b.id === c.id)).map(b => b.k === 'n' && back[b.name] ? 'n:' + b.name : E.keyOf(b)) : ['n:' + mine.main]])];   // 重新生成过：AI 写的加上 TA 在这里自己点的
     const alt = real.people[c.id]?.alt;   // TA 的小号：在你的论坛里是个不认识的网友，在 TA 手机里是「我」的第二个号
     const swap = by => by && by.k === 'c' && by.id === c.id ? { ...by, k: 'me', id: 'ta' } : by && alt && by.k === 'n' && by.name === alt ? { k: 'me', id: 'ta2', ...(by.op && { op: true }) } : by && by.k === 'me' ? { ...by, id: undefined, ...you(by.id) } : by;
     const fix = o => ({ ...o, by: swap(o.by), ...(o.likers ? { likers: o.likers.map(swap) } : {}) });
@@ -65,10 +65,15 @@ export async function forumAs(c) {
     const tas = [['ta', 'c:' + c.id], ...alt ? [['ta2', 'n:' + alt]] : []];
     real.accounts.forEach(a => tas.forEach(([t]) => yours.add(t + '>n:' + mine[a.id])));
     for (const [k, d] of Object.entries(D.dms || {})) { const [acc, who] = k.split('>'), t = tas.find(x => x[1] === who); if (t && mine[acc] && d.list.length) dms[t[0] + '>n:' + mine[acc]] = { by: you(acc), list: d.list.map(m => ({ ...m, me: !m.me })), sub: d.list.length }; }
-    const own = (x, soft) => Object.entries(x || {}).forEach(([k, v]) => { if (!yours.has(k) && !(soft && dms[k])) dms[k] = v; });   // 和你的私信只认你论坛里那份，查手机存的、AI 编的都不能盖；soft：已经有的对话不换
+    // 以前存的私信：对方名字里混着「[翻译：…]」「〔真名〕」的，换成干净的名字，和同一个人的那段并成一段
+    // 匿名的不动；清完是你本人、是 TA 自己的那段不要了（v 为空）
+    const clean = ([k, v]) => { if (v.by?.k !== 'n' || v.by.anon || /^匿名/.test(v.by.name || '')) return null; const b = E.nameBy(E.nameZh(v.by.name).replace(/\s*[\[【]\s*翻译[^\]】]*$/, ''), 'global');   // 以前存名字截过 20 个字：没合上的「[翻译：…」也去掉
+      return !b || (b.k === 'c' && b.id === c.id) ? [k, null] : E.keyOf(b) !== E.keyOf(v.by) ? [k.split('>')[0] + '>' + E.keyOf(b), { ...v, by: b }] : null; };
+    const own = (x, soft) => { const L = Object.entries(x || {}); L.forEach(([k, v]) => { if (!clean([k, v]) && !yours.has(k) && !(soft && dms[k])) dms[k] = v; });
+      L.map(clean).filter(x => x && x[1]).forEach(([k, v]) => { if (yours.has(k)) return; if (!dms[k]) dms[k] = v; else if (!soft) dms[k] = { ...dms[k], list: [...dms[k].list, ...v.list].sort((a, b) => (a.at || 0) - (b.at || 0)) }; }); };   // 和你的私信只认你论坛里那份，查手机存的、AI 编的都不能盖；soft：已经有的对话不换
     if (same) own(fo.dms);
     const pm = {};
-    for (const [r] of of('私信')) { const [text, tr] = takeTr(r[3] || ''); const b0 = r[1] && E.byName(r[1], 'global'), by = b0?.anon ? { k: 'n', name: r[1].slice(0, 20) } : b0; if (text && by && !(by.k === 'c' && by.id === c.id)) (pm['ta>' + E.keyOf(by)] ||= { by, list: [] }).list.push({ me: /自己/.test(r[2]), text, tr }); }
+    for (const [r] of of('私信')) { const [text, tr] = takeTr(r[3] || ''); const b0 = r[1] && E.nameBy(E.nameZh(r[1]), 'global'), by = b0?.anon ? { k: 'n', name: r[1].slice(0, 20) } : b0; if (text && by && !(by.k === 'c' && by.id === c.id)) (pm['ta>' + E.keyOf(by)] ||= { by, list: [] }).list.push({ me: /自己/.test(r[2]), text, tr }); }
     if (!same) { own(fo?.dms); Object.entries(pm).forEach(([k, d], j) => { d.list.forEach((m, i) => { m.at = Date.now() - (j * 3 + 1) * 36e5 - (d.list.length - i) * 6e4; }); }); own(Object.fromEntries(Object.entries(pm).map(([k, d]) => [k, { ...d, sub: d.list.length }])), true); }
     const over = { ...real.over }, decos = { ...real.decos, 'me:ta': real.decos['c:' + c.id], 'me:ta2': real.decos['n:' + alt] };
     real.accounts.forEach(a => { const k = 'n:' + mine[a.id]; over[k] = { avatar: a.avatar || (a.id === 'main' ? myAvatar() : ''), v: a.v || '', vip: a.vip || '', ip: a.ip }; decos[k] = real.decos['me:' + a.id]; });
