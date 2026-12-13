@@ -105,8 +105,8 @@ function who0(by) {
   if (by.anon) return { name: by.no ? `匿名 ${by.no} 号` : '匿名', anon: true };
   if (by.k === 'bot') { const b = botOf(by.id); const v = b && (b.v || (b.fans >= 2e5 ? 'r' : 'y')); return b ? { name: b.name, avatar: b.avatar, v, vip: club(b, b.id, v), sub: b.topic } : { name: by.name || '已删除的号' }; }
   if (by.k === 'me') { const a = accOf(by.id); return a ? { name: accName(a), avatar: a.avatar || (a.id === 'main' ? myAvatar() : ''), me: true, v: a.v || '', vip: a.vip || '', ip: a.ip || '' } : { name: '已注销', me: true }; }
-  if (by.k === 'c') { const c = contact(by.id); return c ? { name: netName(c), avatar: c.avatar, v: isV(c), vip: club(P(c.id), c.id, isV(c)) } : { name: by.name || '用户' }; }
-  return { name: by.name || '网友', ...netV(by.name || ''), bio: F().npc?.[by.name]?.bio || '' };
+  if (by.k === 'c') { const c = contact(by.id); return c ? { name: netName(c), avatar: c.avatar, v: isV(c), vip: club(P(c.id), c.id, isV(c)), bio: P(c.id).bio || '', cert: P(c.id).cert || '' } : { name: by.name || '用户' }; }
+  return { name: by.name || '网友', ...netV(by.name || ''), bio: F().npc?.[by.name]?.bio || '', cert: F().npc?.[by.name]?.cert || '' };
 }
 // 网友：同一个名字每次一样，三成左右有认证（黄 V 多，蓝 V、橙 V 少），有认证的多半是会员，没认证的也有两成多是会员
 const netV = n => { const s = [...n].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7), v = ['y', 'y', 'y', 'b', 'r'][s % 16] || ''; return { v, vip: v ? club(null, n, v) : ['vip', 'svip'][(s >>> 4) % 8] || '' }; };
@@ -270,7 +270,9 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
     if (!cur) continue;
     if (/^评论[:：]\s*$/.test(l)) { inFloors = true; inRp = false; cur.floors = []; continue; }
     if (/^转发[:：]\s*(（.*）)?$/.test(l)) { inFloors = false; inRp = true; continue; }
-    if ((m = /^简介[:：]\s*(.+)$/.exec(l))) { if (cur.by.k === 'n' && cur.by.name && !cur.by.anon) ((f.npc ||= {})[cur.by.name] ||= {}).bio ||= m[1].slice(0, 40); continue; }
+    if ((m = /^(简介|认证)[:：]\s*(.+)$/.exec(l))) {   // 这个号的简介、认证：AI 照这个人写的，第一次写了就记下（手机里的人记在 TA 身上，别的记在这个网名上）
+      const r = cur.by.anon ? null : cur.by.k === 'c' ? f.people[cur.by.id] ||= {} : cur.by.k === 'n' && cur.by.name ? (f.npc ||= {})[cur.by.name] ||= {} : null;
+      if (r) r[m[1] === '简介' ? 'bio' : 'cert'] ||= takeTr(m[2])[0].slice(0, m[1] === '简介' ? 40 : 16); continue; }
     if (inRp) { const r = floorOf(l, cur, [], mine); if (r) (cur.rps ||= []).push(r); continue; }
     if ((m = /^标题[:：]\s*(.*)$/.exec(l))) { if (word('forum.title.need') !== 'no') cur.title = m[1].slice(0, 40); continue; }   // 不用标题的平台 AI 还写了：丢掉
     if ((m = /^小组[:：]\s*(.+)$/.exec(l))) { const g = boards().find(x => x.name === strip(m[1])); if (g && board === 'all') cur.board = g.id; continue; }

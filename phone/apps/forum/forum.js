@@ -815,9 +815,9 @@ function userView(by, host) {
   // 上面这块（头像、名字、V、认证、简介、橙色小字、数字）：改了资料只把这一块换掉
   let editing = false;
   // 改过（哪怕改成空的）就照改的来，空就是没有；我的号没填就是没有
-  const certOf = () => 'cert' in O() ? O().cert : acc ? '' : (b ? b.topic.replace(/博主$/, '') + '博主' : '');   // 认证：营销号照它的主题；别人的不知道就不写（以前随便挑一个，对不上人）
+  const certOf = () => 'cert' in O() ? O().cert : acc ? '' : (b ? b.topic.replace(/博主$/, '') + '博主' : E.who(by).cert || '');   // 认证：营销号照它的主题；别人的是 AI 照这个人写的，没写就不显示
   const mainOf = () => { const w = E.who(by), o = O(); return h('div.as-fo-user__main', avaBox, h('div.as-fo-user__name', { style: { fontSize: nameSize(w.name) } }, trEl({ text: w.name, tr: w.zh }, h('span')), vipEl(w), w.v ? vMark() : null),
-    (w.v || o.cert) && certOf() || editing ? h('div.as-fo-user__cert', icon('shield', 16, 1.7), (w.v || o.cert) && certOf() || ph('认证')) : null,
+    certOf() || editing ? h('div.as-fo-user__cert', icon('shield', 16, 1.7), certOf() || ph('认证')) : null,
     w.ip || editing ? h('div.as-fo-user__cert.is-ip', w.ip ? 'IP属地：' + w.ip : ph('IP 属地')) : null,
     h('div.as-fo-user__bio', (o.bio ?? (b ? botBio(b) : w.bio || '')) || (editing ? ph('简介') : '')), tagsOf(),
     h('div.as-fo-user__nums', n(o.fans ?? fans, 'forum.fans'), n(o.follows ?? (mine ? (state.forum.follows || []).length : 20 + seed % 400), 'forum.follows'), n(o.likes ?? (b ? b.fans * 7 : 100 + seed % 90000), 'forum.likes'))); };
