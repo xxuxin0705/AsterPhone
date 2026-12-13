@@ -518,7 +518,9 @@ function inboxPane() {
   return { el: h('div.as-fo-inbox', ...panes), title: sw, onShow, right: [trTog(), navBtn('gear', '设置', openSettings)] };
 }
 /* ---------- 私信（照真微博） ---------- */
-const dmRow = d => { const m = d.list.at(-1); return h('button.as-fo-dmrow', { onclick: () => openDm(d.by) }, ava(d.by, 48, true), h('span.as-fo-dmrow__main', h('b', E.who(d.by).name), m.pic ? h('small', '[图片]') : trEl(m, h('small'))), h('small.as-fo-dmrow__at', when(m.at))); };
+// 红点：查手机里是 TA 一句都没回过的；自己的论坛是对方最后说的那句我还没点开看
+const dmRow = d => { const m = d.list.at(-1), dot = (E.isLent() ? !d.list.some(x => x.me) : !m.me && (d.seen || 0) < m.at) ? h('i.as-fo-dmrow__dot') : null;
+  return h('button.as-fo-dmrow', { onclick: () => { if (dot && !E.isLent()) { dot.remove(); d.seen = m.at; E.save(); } openDm(d.by); } }, ava(d.by, 48, true), h('span.as-fo-dmrow__main', h('b', E.who(d.by).name), m.pic ? h('small', '[图片]') : trEl(m, h('small'))), h('small.as-fo-dmrow__at', when(m.at)), dot); };
 /** 一个人的私信：TA 回过以前只能发 2 条文字；发出去不自动回，点「让 TA 回」才找 AI。营销号那个键是「投稿」：上次投完以后发的合成一篇，营销号回句「收到」就发出来 */
 async function openDm(by) {
   const d = await E.dmOf(by), w = E.who(by), k = keyOf(by), bot = by.k === 'bot';
