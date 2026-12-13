@@ -50,9 +50,9 @@
 [data-as-app="forum"] .as-fo-post__title { margin-top: 10px; font-size: 17px; }
 [data-as-app="forum"] .as-fo-post__text { margin-top: 9px; font-size: 17px; line-height: 1.55; color: var(--fo-ink); }
 [data-as-app="forum"] .as-fo-list .as-fo-post__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
-[data-as-app="forum"] .as-fo-post__pic { max-width: 66%; max-height: 320px; margin-top: 10px; border-radius: 4px; }
+[data-as-app="forum"] .as-fo-post__pic { max-width: 66%; max-height: 320px; margin-top: 6px; border-radius: 4px; }
 /* 还没生成的配图：和真微博的图一样是一块方的（点了生图），里面是图标和画面描述 */
-[data-as-app="forum"] .as-fo-post__img { margin-top: 10px; border-radius: 4px; width: 40%; aspect-ratio: 1; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px; text-align: center; font-size: 11px; line-height: 1.4; }
+[data-as-app="forum"] .as-fo-post__img { margin-top: 6px; border-radius: 4px; width: 40%; aspect-ratio: 1; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 10px; text-align: center; font-size: 11px; line-height: 1.4; }
 [data-as-app="forum"] .as-fo-post__img svg { margin: 0; width: 22px; height: 22px; }
 [data-as-app="forum"] .as-fo-post__img > span:not(.as-spin, .as-ai-n) { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 [data-as-app="forum"] .as-fo-post__hotcmt, [data-as-app="forum"] .as-fo-post__group.is-base { display: none; }
@@ -148,6 +148,7 @@
 [data-as-page="forum-post"] .as-fo-stat__item:nth-child(3) { margin-left: auto; }
 [data-as-page="forum-post"] .as-fo-sort { display: none; }
 [data-as-page="forum-post"] .as-fo-post .as-fo-post__acts { display: none; }
+[data-as-app="forum"] .as-fo-post.is-full { padding-bottom: 18px; }   /* 正文、配图和下面那条灰带之间留点空 */
 [data-as-app="forum"] .as-fo-floor { grid-template-columns: 40px 1fr; column-gap: 11px; padding: 14px 0 0 15px; box-shadow: none; }
 [data-as-app="forum"] .as-fo-floor > .as-fo-floor__main { min-width: 0; padding: 0 15px 12px 0; box-shadow: inset 0 -.5px 0 var(--fo-line); }
 [data-as-app="forum"] .as-fo-floor__name { font-weight: 400; font-size: 14px; color: #555; }

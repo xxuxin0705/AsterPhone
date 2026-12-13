@@ -73,7 +73,7 @@ function landed(got) {
   applyTexts();
 }
 const feedTo = (b, opts = {}) => go('feed:' + b, '正在刷新…', s => E.feed(b, { ...opts, hold: id => !!views.get(id)?.el.isConnected || !!jobs['thread:' + id] }, s)).then(got => {
-  if (got) { document.querySelectorAll('article.as-fo-post[data-id]').forEach(a => { if (!E.postOf(a.dataset.id) && !a.dataset.id.startsWith('pk')) a.remove(); }); landed(got); toast(`刷到 ${got.length} 条`); }   // 换掉的旧帖从页面上拿掉
+  if (got) { document.querySelectorAll('article.as-fo-post[data-id]').forEach(a => { if (!E.postOf(a.dataset.id) && !a.dataset.id.startsWith('pk')) a.remove(); }); landed(got); toast(`刷到 ${got.length} 条${got.pm ? '，有人私信你' : ''}`); }   // 换掉的旧帖从页面上拿掉
   return got; });
 
 /* ---------- 零件 ---------- */
@@ -247,7 +247,7 @@ function picEl(p) {
     go('pic:' + p.id, '正在生图…', s => { const [pr, ref, cn] = lookOf(p.by && p.by.k === 'c' ? contact(p.by.id) : null, p.img, p.imgEn, conn); return generateImage(pr, '论坛', cn, s, ref); }).then(async u => {
       if (!u) return;
       p.pic = u; await E.save(); if (p.pk) kvSet(p.pk, u).catch(() => {});   // 照片库里的那张（相册里的）也一起有图
-      document.querySelectorAll(`[data-job="pic:${p.id}"]`).forEach(x => x.replaceWith(picEl(p)));
+      document.querySelectorAll(`[data-job="pic:${p.id}"]`).forEach(x => x.replaceWith(picEl(p))); toast('图好了');
     });
   }, 'button.as-fo-post__img');
 }
@@ -513,7 +513,7 @@ function inboxPane() {
   let dsig = null;
   const onShow = () => {
     markBadges(); E.load().then(d => { if (sigOf(d) === sig) return; sig = sigOf(d); dyn.replaceChildren(...dynRows(d)); applyTexts(); });   // 有新东西才重画
-    E.dmList().then(ds => { const g = ds.map(x => keyOf(x.by) + x.list.length).join(); if (g === dsig) return; dsig = g; dmBox.replaceChildren(...(ds.length ? ds.map(dmRow) : [empty('还没有私信')])); });
+    E.dmList().then(ds => { const g = ds.map(x => keyOf(x.by) + x.list.length).join(); if (g === dsig) return; dsig = g; dmBox.replaceChildren(...(ds.length ? ds.map(dmRow) : [h('div.as-fo-nodm', '还没有私信')])); });
   };
   return { el: h('div.as-fo-inbox', ...panes), title: sw, onShow, right: [trTog(), navBtn('gear', '设置', openSettings)] };
 }

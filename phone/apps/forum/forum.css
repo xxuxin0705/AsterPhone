@@ -31,7 +31,8 @@
 /* 一条帖：零件全在，默认排成「头像 | 名字、时间」，下面正文、配图、转评赞 */
 .as-fo-list { display: flex; flex-direction: column; gap: var(--fo-gap); }
 .as-fo-post { position: relative; display: grid; grid-template-columns: 42px 1fr auto; column-gap: 10px; padding: 14px 16px 4px; background: var(--fo-card); color: var(--fo-ink); cursor: pointer; }
-.as-fo-post.is-full { cursor: default; }
+.as-fo-post.is-full { cursor: default; padding-bottom: 16px; }
+.as-fo-nodm { padding: 28px 0; text-align: center; color: var(--fo-ink-2); font: 400 13px/1 var(--font-ui); }
 .as-fo-post__group, .as-fo-post__count, .as-fo-post__in, .as-fo-post__badge, .as-fo-post__hotcmt { display: none; }
 .as-fo-post > :not(.as-fo-post__ava, .as-fo-post__head, .as-fo-follow) { grid-column: 1 / -1; }
 .as-fo-post__ava { position: relative; display: grid; grid-column: 1; grid-row: 1 / span 2; cursor: pointer; align-self: start; }   /* grid：不留行高的空，V 才贴着头像右下 */

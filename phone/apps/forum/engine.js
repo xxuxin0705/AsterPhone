@@ -172,9 +172,11 @@ function setup(board) {
   if (f.bots.length < 6 && board !== 'anon') { out.push(`号｜名字｜主题｜一句简介（带上「XX博主」，XX 是它的主题）（再起 ${6 - f.bots.length} 个营销号，一行一个）`); rules.push(BOT_RULES); }
   if (board === 'global') out.push('热榜｜话题｜热度数字｜标（最多 10 行，从热到冷。六七条是最近的事里外面的人真能知道的那部分引出来的话题：公共场合发生的、传开了的、官方通报的，路人怎么叫就怎么写；夹三四条不相干的日常话题：吃的、天气、流行的梗、广告。热搜是所有人都看得到的大榜：这个世界里普通人不知道的东西（超自然的力量和怪物、秘密组织、圈内才懂的词和称号）不能出现在话题里，普通人只会把它当成地震、爆炸、事故、失踪、怪谈来议论，话题照他们看到的样子写。「标」只给其中四五条写，一个字：爆 / 热 / 新 / 荐，别的空着。下面写的帖子里，热搜前三条各至少有一条正文带上「#话题#」，话题一字不差照抄）');
   // 手机里的人还没有论坛网名的（现在显示的是真名）：让 AI 各起一个，记到 TA 身上
-  const bare = board === 'anon' || lent ? [] : crowd().filter(c => !P(c.id).name && !nickOf(c, 'forum'));
+  const bare = board === 'anon' || lent ? [] : crowd().filter(noNick);
   if (bare.length) out.push(`网名｜真名｜网名（给 ${bare.map(c => c.name || nameOf(c)).join('、')} 各起一个论坛网名，一行一个，照下面论坛体里起网名的规矩；起了以后帖子、评论里 TA 就用这个网名）`);
   if (board === 'global') out.push(`圈内榜｜话题｜热度数字｜标（最多 8 行：${meN()} 自己那个圈子里（照世界观和 TA 的身份：同行、同好、内部的人）正在议论的事，可以用圈内才懂的词，外人看不懂也没关系；不和上面的热榜重复；「标」同上）`);
+  if (board === 'global' && !lent) { const mineP = D.posts.filter(p => p.by.k === 'me' && p.by.id === curAcc().id && !p.by.anon && !p.quiet && p.vis !== 'self' && !VISN[p.vis] && p.text.trim()).slice(0, 2).map(p => (p.tr || p.text).replace(/\n/g, ' ').slice(0, 40));
+    out.push(`私信｜对方的网名｜内容（0～2 行，一行一个人：不认识的人主动发给 ${meN()} 的第一句私信，发广告推销的、骗子、问号卖不卖的、路过想搭讪的…${mineP.length ? `，也可以是看了 ${meN()} 发的帖找上门的（TA 最近发过：${mineP.join('；')}）` : ''}；熟人、剧情里的人不发私信；不是每次都有，没有就不写）`); }
   const need = hasGroups() ? ['local', 'global'].filter(id => !f.groups.some(g => g.id === id)) : [], more = hasGroups() && f.groups.filter(g => !BASE[g.id]).length < 3;
   if (need.length || more) out.push(`小组｜${need.map(id => BASE[id]).concat(more ? ['新'] : []).join('/')}｜名字｜一句简介｜人数（${need.length ? `给${need.map(id => BASE[id] + '版').join('、')}各起一个这个世界里的名字` : ''}${need.length && more ? '；' : ''}${more ? '再按这个世界起 3～5 个大家会去的兴趣小组，写「小组｜新｜…」' : ''}）`);
   return out.length ? `\n\n先写下面这些行，写完单独一行 === 再写帖子：\n${out.join('\n')}${rules.join('')}` : '';
@@ -201,10 +203,13 @@ const rnd = n => Math.floor(Math.random() * n);
 const clean = raw => String(raw).replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '');
 const story = () => storyText(Math.min(4, C().count)) || '（暂无）';
 const crowd = () => onForum().slice(0, 15);
+// 还没有像样的论坛网名：没单独起过（聊天里的昵称不算），或者现在的名字就是真名里的字
+const noNick = c => { const n = P(c.id).name || c.appNick?.forum; return !n || !okNick(n, c.name || nameOf(c)); };
 export const myNames = () => F().accounts.map(accName);
 const myAcc = n => { const a = F().accounts.find(x => accName(x) === strip(n)); return a && { k: 'me', id: a.id }; };
 /** 告诉 AI 我的网名、可以 @ 我（匿名区不 @） */
-const atMe = board => (fixedNpc().length ? `【固定的号】这些人在论坛上的号是固定的，写到 TA 就用这个网名：${fixedNpc().join('、')}\n` : '') + (yours().length ? `【别人】${yours().join('、')} 是 ${myName()} 的号：不要替 TA 发帖、写评论，TA 是楼主的帖也别写「楼主」那层。\n` : '') + (board === 'anon' ? '' : `【${meN()} 在论坛的网名】${myNames().join('、')}（别人只认得网名）\n- ${A().mePost ? `${meN()} 也可以发帖（一批最多一两条），只发剧情里 TA 会公开发的东西，只能用上面这几个网名，不另编号` : `${meN()} 本人不发帖，别替 TA 编号发帖`}。\n- 帖子、评论里可以 @ 人，写成「@网名」；剧情里和 ${meN()} 有关的人偶尔会 @ TA 的网名，一次最多一两处。\n`);
+const badNpc = () => Object.entries(F().npc || {}).filter(([n, x]) => x.who && !x.off && !okNick(n, x.who) && !Object.entries(F().npc).some(([k, y]) => y.who === x.who && okNick(k, x.who))).map(([n, x]) => `${x.who}（现在叫「${n}」）`).slice(0, 12);
+const atMe = board => (badNpc().length ? `【要换网名】这些人现在的网名只是真名里的字，这次给 TA 换一个像样的（写成「新网名〔真名〕」，不能再用原来的）：${badNpc().join('、')}\n` : '') + (fixedNpc().length ? `【固定的号】这些人在论坛上的号是固定的，写到 TA 就用这个网名：${fixedNpc().join('、')}\n` : '') + (yours().length ? `【别人】${yours().join('、')} 是 ${myName()} 的号：不要替 TA 发帖、写评论，TA 是楼主的帖也别写「楼主」那层。\n` : '') + (board === 'anon' ? '' : `【${meN()} 在论坛的网名】${myNames().join('、')}（别人只认得网名）\n- ${A().mePost ? `${meN()} 也可以发帖（一批最多一两条），只发剧情里 TA 会公开发的东西，只能用上面这几个网名，不另编号` : `${meN()} 本人不发帖，别替 TA 编号发帖`}。\n- 帖子、评论里可以 @ 人，写成「@网名」；剧情里和 ${meN()} 有关的人偶尔会 @ TA 的网名，一次最多一两处。\n`);
 
 /** 刷一批帖。opts.pick：额外要求（话题、只让谁发）；opts.only：只能由这些号发（'b:id' / 'c:id'）；opts.hold(id)：这条帖正开着、正在出评论，别换掉 */
 export async function feed(board, { pick = '', only = null, count = A().count || 6, hold = () => false } = {}, stop) {
@@ -218,7 +223,7 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
       world: (await worldBlock(st, board === 'anon' ? [] : crowd(), '', '', false, 'forum')).world, posters: posters(board, only, book), pick: (pick ? `\n【这次】${pick}` : '') + (old.length ? `\n【论坛上已经有这些帖，别写差不多的】\n${old.join('\n')}` : '') + (must.length ? `\n【这次一定要有】${must.join('、')} 各发一条（照各自的性格和最近的事；名字写成「网名〔真名〕」）` : ''), atme: atMe(board),
       lang: langRule(board, '正文先写中文意思，下面另起一行写 [原文：原文]，两样都要有'), setup: setup(board) }) });
   if (D !== d0) throw new Error('刷的时候进出了查手机，这次没放进去');   // 等 AI 的时候换了一份论坛（借出去 / 换回来），别放错地方
-  const f = F(), got = [], hotA = [], hot2 = [], mine = new Set([...myNames(), ...yours()]); let cur = null, inFloors = false, inRp = false;
+  const f = F(), got = [], hotA = [], hot2 = [], pm = new Map(), mine = new Set([...myNames(), ...yours()]); let cur = null, inFloors = false, inRp = false;
   const end = () => { inFloors = inRp = false; if (cur) { cur.text = noNpc(cur.text); cur.tr = noNpc(cur.tr); } if (cur && cur.text.trim() && (cur.by.k !== 'me' || A().mePost)) { const [t, tr] = cur.tr ? [cur.text, cur.tr] : takeTr(cur.text.trim()); cur.text = t.trim(); cur.tr = tr === cur.text ? '' : tr; got.push(cur); } cur = null; };
   for (const l of clean(raw).split('\n').map(x => x.trim())) {
     let m;
@@ -229,10 +234,16 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
       continue;
     }
     if (!cur && (m = /^网名\s*[|｜]\s*([^|｜]+)[|｜]\s*([^|｜]+)/.exec(l))) {
-      const c = crowd().find(x => (x.name || nameOf(x)) === m[1].trim() && !P(x.id).name && !nickOf(x, 'forum')), n = strip(takeTr(nameZh(m[2]))[0]).slice(0, 20);
+      const c = crowd().find(x => (x.name || nameOf(x)) === m[1].trim() && noNick(x)), n = strip(takeTr(nameZh(m[2]))[0]).slice(0, 20);
       if (c && n && okNick(n, m[1].trim()) && (!knownNames().includes(n) || f.npc?.[n]?.who === m[1].trim())) (f.people[c.id] ||= {}).name = n;
       continue;
     }
+    if (!cur && !lent && (m = /^私信\s*[|｜]\s*([^|｜]+)[|｜]\s*(.+)$/.exec(l))) {
+      const by = byName(noNpc(nameZh(m[1])), board), [text, tr] = takeTr(m[2].trim());
+      if (by.k === 'n' && !by.anon && text && pm.size < 2 && !mine.has(by.name) && !f.npc?.[by.name]) pm.set(by.name, { by, text, tr: tr === text ? '' : tr });
+      continue;
+    }
+    if (/^(私信|网名)\s*[|｜]/.test(l)) continue;   // 写到帖子里面去了：不要，别混进正文、评论
     if ((m = /^号\s*[|｜](.+)$/.exec(l))) {
       const [name, topic = '', bio = ''] = nameZh(m[1]).split(/[|｜]/).map(x => x.trim());
       if (name && f.bots.length < 12 && !f.bots.some(b => b.name === name)) f.bots.push({ id: uid('fb'), name: name.slice(0, 20), topic: topic.slice(0, 12), bio: bio.slice(0, 40), fans: 2000 + rnd(400000) });
@@ -275,13 +286,15 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
   if (!got.length) { log('error', '论坛', 'AI 没有按格式写帖子', raw); throw new Error('AI 没有按格式写帖子'); }
   if (mayForeign(board)) await fillZh(got.flatMap(x => [x, ...(x.floors || []), ...(x.rps || [])]));
   got.forEach(p => { if (!p.likes) p.likes = rnd(300); p.cmts = Math.max(p.cmts || rnd(60), (p.floors || []).length); if (p.floors && !p.floors.length) p.floors = null; });
+  let newPm = 0; if (pm.size && mayForeign(board)) await fillZh([...pm.values()]);
+  for (const { by, text, tr } of pm.values()) { const d = (D.dms ||= {})[dmKey(by)] ||= { by, list: [], sub: 0 }; if (!d.list.length) { say(d, text, { tr }); newPm = 1; } }   // 陌生人找上门的私信（以前聊过的人不重复来）
   if (hotA.length) f.hot = hotA; if (hot2.length) f.hotMine = hot2;   // hot：大家都看得到的热搜；hotMine：我那个圈子里的
   // 点刷新：新帖加在最上面（满了 prune 只删没碰过的路人帖）
   const fresh = got.slice(0, count + 2); if (fl) { D.posts = D.posts.filter(stay); fresh.forEach(p => { p.fl = fl; }); }
   D.posts.unshift(...fresh, ...fresh.flatMap(rpOut));
   prune();   // 里面顺手把原帖换掉了的转发清掉
   await save();
-  return got.slice(0, count + 2);
+  return Object.assign(got.slice(0, count + 2), { pm: newPm });   // pm：这次有陌生人发来私信
 }
 
 /* ---------- 楼层 ---------- */
@@ -317,13 +330,20 @@ function addLikers(p, o, names) {
 }
 /** 一行楼层「名字：话」「名字 回复 3：话」→ 一层；all = 这条帖已经有的楼（算回的是哪一楼）。不替我写，认不出来就 null */
 function floorOf(l, p, all, mine) {
-  l = nameZh(l).replace(/([（(])\s*(?:IP\s*属地|IP|属地)\s*[:：]?\s*/i, '$1');   // AI 照抄成「（IP属地：广东）」：去掉这几个字，不然在冒号那里切错
-  const m = /^(?:\d+\s*楼\s*)?(.+?)(?:\s*回复\s*(楼主|博主|\d+)\s*楼?)?\s*[:：]\s*(.+)$/.exec(l), raw = m && m[1]; if (m) m[1] = noNpc(m[1]); if (!m || strip(m[1]).length > 24 || /^回复?\s*(?:楼主|博主|\d+\s*楼?)?$/.test(strip(m[1]))) return null;   // 「回楼主：…」没写是谁说的：不要
+  l = nameZh(l.replace(/^\d+[LlFf]\s+/, '')).replace(/([（(])\s*(?:IP\s*属地|IP|属地)\s*[:：]?\s*/i, '$1');   // 名字前面写了「6L 」：去掉   // AI 照抄成「（IP属地：广东）」：去掉这几个字，不然在冒号那里切错
+  const m = /^(?:\d+\s*楼\s*)?(.+?)(?:\s*回复\s*@?(楼主|博主|\d+)\s*(?:楼|[LlFf])?)?\s*[:：]\s*(.+)$/.exec(l);
+  const nameOfF = f => who(f.by.op ? p.by : f.by).name, last = n => (all.filter(f => nameOfF(f) === n).pop() || {}).id;
+  // 「甲 回复 乙：」写的是名字不是楼号：乙真是楼里的人（或楼主）才算，回乙最近说的那一层（名字里本来就带「回复」两个字的不拆）
+  let rn = m && !m[2] && /^(.+?)\s+回复\s*@?(.+)$/.exec(m[1]); const toName = rn ? strip(noNpc(rn[2])) : '', toOp = /^(楼主|博主)$/.test(toName) || toName === who(p.by).name;
+  if (rn && (last(toName) || toOp)) m[1] = rn[1]; else rn = null;
+  const raw = m && m[1]; if (m) m[1] = noNpc(m[1]); if (!m || strip(m[1]).length > 24 || /^回复?\s*@?(?:楼主|博主|\d+\s*(?:楼|[LlFf])?)?$/.test(strip(m[1]))) return null;   // 「回楼主：…」没写是谁说的：不要
   const [text, t2] = takeTr(noNpc(m[3])), tr = t2 === text ? '' : t2, op = ['楼主', '博主'].includes(strip(m[1]));
   if ((op && (p.by.k === 'me' || isYours(p.by))) || mine.has(strip(m[1]))) return null;
   const b1 = op ? { ...p.by, op: true } : nameBy(raw, p.board); if (!b1 || (!op && b1.k === 'me')) return null;   // 「我」的话不替写
   const by = !op && b1.k === p.by.k && b1.id === p.by.id && b1.k === 'c' ? { ...p.by, op: true } : b1;   // 博主写成了自己的名字也算博主
-  const to = m[2] === '楼主' || m[2] === '博主' ? 'op' : m[2] ? (all[+m[2] - 1] || {}).id || 'op' : '';
+  // 博主出来说话没写回谁：话里提到谁就回谁，没提就回上面最近那一层别人说的（博主不会在自己帖下另起一层）
+  const opTo = () => { const f = [...all].reverse().find(f => !f.by.op && text.includes(nameOfF(f))) || [...all].reverse().find(f => !f.by.op); return f ? f.id : ''; };
+  const to = m[2] === '楼主' || m[2] === '博主' ? 'op' : m[2] ? (all[+m[2] - 1] || {}).id || 'op' : rn ? last(toName) || 'op' : by.op ? opTo() : '';
   const ip = !by.op && !by.anon && (/[（(]([^）)]{1,10})[）)]/.exec(m[1]) || [])[1];   // 名字后面括号里写的 IP 属地
   return { id: uid('ff'), by, to, text, tr, likes: rnd(40), ...time.stamp(), ...(ip && { ip }) };
 }
