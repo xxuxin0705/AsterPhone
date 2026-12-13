@@ -13,7 +13,7 @@ import { generateImage, resolveConn, flat, lookOf } from '../../core/api.js';
 import { myName } from '../../core/promptstore.js';
 import * as time from '../../core/time.js';
 import { nameOf } from '../chat/engine.js';
-import { look, word, defWord, applyLook } from './looks.js';
+import { look, word, defWord, applyLook, hasGroups } from './looks.js';
 import { dressOf, dressed, fade, dressMenu, dressOne, setOwn, keep, fillCss, COVERS, BTNS, loadSets, saveSet, setFade, PIECES, setTiles, hooks, covers, wearNew } from './dress.js';
 import * as E from './engine.js';
 
@@ -115,6 +115,8 @@ function trEl(o, el, f = x => [x]) { const show = () => el.replaceChildren(...f(
 const tx = (o, cls) => [trEl(o, h('div.' + cls), rich)];
 // 这一页没有外语就不显示（CSS）
 // 按钮上的字（译 / 原）跟着手机上的记号走（CSS），换了底部标签也对得上
+// 主页上的大名字：长了就缩小一点，尽量一行放下（全角算 1 个字、半角算半个；最小 15px，再长就分两行，CSS 让两行差不多长）
+const nameSize = n => { const len = [...String(n)].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 1 : .55), 0); return len > 10 ? Math.max(15, Math.floor(200 / len)) + 'px' : ''; };
 const trTog = () => h('button.as-navbar__btn.as-fo-trtog', { 'aria-label': '原文 / 中文', onclick: () => { phone().dataset.forumZh = isZh() ? '' : '1'; document.querySelectorAll('.as-fo-tx').forEach(e => e._flip()); } });
 function likeBtn(o) {
   const n = h('span.as-fo-act__n', E.fmt(o.likes));
@@ -223,7 +225,7 @@ function card(p, full) {
   return h('article.as-fo-post' + (full ? '.is-full' : '') + (p.title && !noTitle() ? '.has-title' : '.no-title') + (p.pic || p.img ? '.has-media' : ''),
     { dataset: { id: p.id, board: p.board }, onclick: full ? null : () => openPost(p) },
     p.top ? h('div.as-fo-post__pin', h('b.as-fo-post__pinbg'), h('i'), h('span', '置顶')) : null,
-    g ? h('div.as-fo-post__group' + (g.base ? '.is-base' : ''), { onclick: e => { e.stopPropagation(); openBoard(g.id); } }, h('span.as-fo-post__gicon', g.name.slice(0, 1)), h('span.as-fo-post__gname', g.name)) : null,
+    g && hasGroups() ? h('div.as-fo-post__group' + (g.base ? '.is-base' : ''), { onclick: e => { e.stopPropagation(); openBoard(g.id); } }, h('span.as-fo-post__gicon', g.name.slice(0, 1)), h('span.as-fo-post__gname', g.name)) : null,
     h('span.as-fo-post__ava', { onclick: toUser }, ava(p.by, 42, true), w.v ? h('i.as-fo-post__badge.is-' + w.v) : null),
     h('div.as-fo-post__head', trEl({ text: w.name, tr: w.zh }, h('span.as-fo-post__name' + (w.vip ? '.is-vip' : ''), { onclick: toUser })), vipEl(w, true), w.v ? vMark() : null,
       h('span.as-fo-post__meta', h('span.as-fo-post__time', when(p.at)), p.vis ? h('span.as-fo-post__vis', VIS.find(y => y[0] === p.vis)[1]) : null, p.dev || w.ip ? h('span.as-fo-post__from', '来自 ', h('b', p.dev || w.ip)) : null, g ? h('span.as-fo-post__in', g.name) : null)),
@@ -650,7 +652,7 @@ function replySheet(p, to, floors) {
   } });
 }
 function openPost(p) {
-  const pg = page({ app: 'forum', id: 'forum-post', title: E.groupName(p.board) || word('forum.act.comment'), back: true, right: [trTog(), !E.isReal(p.id) && jobBtn('thread:' + p.id, () => [icon('sparkles', 22, 1.7)], () => ask())] });   // 出评论只在右上角这一个键；TA 手机里你论坛的帖不出（那边才是真的）
+  const pg = page({ app: 'forum', id: 'forum-post', title: (hasGroups() && E.groupName(p.board)) || word('forum.post.page'), back: true, right: [trTog(), !E.isReal(p.id) && jobBtn('thread:' + p.id, () => [icon('sparkles', 22, 1.7)], () => ask())] });   // 出评论只在右上角这一个键；TA 手机里你论坛的帖不出（那边才是真的）
   pg.el.dataset.post = p.id;
   const floors = h('div.as-fo-floors');
   (p.floors || []).forEach((f, i) => putFloor(floors, p, f, i));
@@ -809,7 +811,7 @@ function userView(by, host) {
   let editing = false;
   // 改过（哪怕改成空的）就照改的来，空就是没有；我的号没填就是没有
   const certOf = () => 'cert' in O() ? O().cert : acc ? '' : (b ? b.topic.replace(/博主$/, '') + '博主' : ['生活', '美食', '情感', '摄影', '旅行', '游戏', '穿搭', '读书'][seed % 8] + '博主');
-  const mainOf = () => { const w = E.who(by), o = O(); return h('div.as-fo-user__main', avaBox, h('div.as-fo-user__name', trEl({ text: w.name, tr: w.zh }, h('span')), vipEl(w), w.v ? vMark() : null),
+  const mainOf = () => { const w = E.who(by), o = O(); return h('div.as-fo-user__main', avaBox, h('div.as-fo-user__name', { style: { fontSize: nameSize(w.name) } }, trEl({ text: w.name, tr: w.zh }, h('span')), vipEl(w), w.v ? vMark() : null),
     (w.v || o.cert) && certOf() || editing ? h('div.as-fo-user__cert', icon('shield', 16, 1.7), (w.v || o.cert) && certOf() || ph('认证')) : null,
     w.ip || editing ? h('div.as-fo-user__cert.is-ip', w.ip ? 'IP属地：' + w.ip : ph('IP 属地')) : null,
     h('div.as-fo-user__bio', (o.bio ?? (b ? botBio(b) : w.bio || '')) || (editing ? ph('简介') : '')), tagsOf(),

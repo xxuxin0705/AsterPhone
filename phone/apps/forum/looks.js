@@ -13,7 +13,7 @@ export const PAGES = ['home', 'feed', 'discover', 'groups', 'inbox', 'me'], FEED
 const WORDS = {
   'forum.tab.follow': '关注', 'forum.tab.local': '本地', 'forum.tab.global': '全球', 'forum.tab.anon': '匿名区', 'forum.group': '小组',
   'forum.hot': '热榜', 'forum.hot.title': '热榜', 'forum.hot.more': '更多', 'forum.boards': '小组', 'forum.discuss': '正在讨论', 'forum.search.ph': '搜索',
-  'forum.act.repost': '转发', 'forum.act.comment': '评论', 'forum.act.like': '赞', 'forum.reply.ph': '写评论',
+  'forum.act.repost': '转发', 'forum.act.comment': '评论', 'forum.post.page': '正文', 'forum.act.like': '赞', 'forum.reply.ph': '写评论',
   'forum.post.new': '发帖', 'forum.follow': '关注', 'forum.followed': '已关注', 'forum.join': '加入', 'forum.joined': '已加入', 'forum.op': '楼主',
   'forum.floor': '{n} 楼', 'forum.only.op': '只看楼主', 'forum.all.reply': '全部', 'forum.inbox.notice': '提醒', 'forum.inbox.dm': '私信', 'forum.inbox.activity': '动态', 'forum.chips.all': '全部',
   'forum.inbox.at': '@我的', 'forum.inbox.cmts': '评论', 'forum.inbox.likes': '赞', 'forum.at.post': '在帖子里@了你', 'forum.at.cmt': '在评论里@了你', 'forum.dyn.post': '发帖了', 'forum.dyn.in': '在 {g} 发帖了', 'forum.cmt.post': '评论了你的帖子', 'forum.cmt.reply': '回复了你的评论',
@@ -25,7 +25,7 @@ export const BUILTIN = {
     layout: { tabs: [{ page: 'home', text: '首页', icon: 'home' }, { page: 'discover', text: '发现', icon: 'search' }, { page: 'inbox', text: '消息', icon: 'mail' }, { page: 'me', text: '我', icon: 'user' }],
       home: [{ feed: 'global', text: '推荐' }, { feed: 'follow', text: '关注' }], discover: ['search', 'hotlist'], groups: ['boards', 'chips'],
       inbox: ['activity', 'notice'], icons: { repost: 'share', comment: 'comment', like: 'thumb' }, nest: true },
-    texts: { 'forum.tab.local': '同城', 'forum.tab.global': '热门', 'forum.tab.anon': '树洞', 'forum.group': '超话', 'forum.hot': '微博热搜', 'forum.hot.title': '微博热搜', 'forum.hot.more': '更多热搜',
+    texts: { 'forum.tab.local': '同城', 'forum.tab.global': '热门', 'forum.tab.anon': '树洞', 'forum.group': '超话', 'forum.post.page': '微博正文', 'forum.hot': '微博热搜', 'forum.hot.title': '微博热搜', 'forum.hot.more': '更多热搜',
       'forum.boards': '超话社区', 'forum.search.ph': '大家都在搜', 'forum.reply.ph': '写评论…', 'forum.post.new': '发微博', 'forum.floor': '第{n}楼', 'forum.op': '博主', 'forum.inbox.notice': '消息', 'forum.chips.all': '热点', 'forum.dyn.post': '发微博了', 'forum.cmt.post': '评论了你的微博', 'forum.like.post': '赞了你的微博', 'forum.at.post': '在微博中@了你', 'forum.at.cmt': '在评论中@了你',
       'forum.likes': '转评赞', 'forum.user.tab': '微博', 'forum.platform': '微博', 'forum.title.need': 'no', 'forum.dm': '留言', 'forum.join': '加入', 'forum.joined': '已加入' } },
   douban: { name: '豆瓣', swatch: ['#ffffff', '#2c9a4b'],
@@ -47,6 +47,8 @@ const A = () => state.apps.forum;
 export const looks = () => A().looks;
 export const lookOf = id => (BUILTIN[id] ? { id, builtin: true, ...BUILTIN[id] } : looks().find(x => x.id === id));
 export const look = () => lookOf(A().skin) || lookOf('weibo');
+/** 这个样子里有没有进小组的地方（没有就不显示小组名，也不让 AI 起小组） */
+export const hasGroups = () => { const l = look().layout; return l.tabs.some(t => t.page === 'groups') || (l.home || []).some(x => x.feed === 'all') || (l.discover || []).some(b => b === 'boards' || b === 'chips'); };
 export const defWord = k => (look().texts || {})[k] ?? WORDS[k] ?? '';
 export const word = k => textOf(k, defWord(k));
 

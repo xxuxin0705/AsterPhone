@@ -8,7 +8,7 @@ import { compose, myName, myNick, myAvatar } from '../../core/promptstore.js';
 import { storyText, C } from '../../core/context.js';
 import { floorNo } from '../../core/bridge.js';
 import { langName, langFor, fillZh } from '../../core/translate.js';
-import { word } from './looks.js';
+import { word, hasGroups } from './looks.js';
 import { log } from '../../core/log.js';
 import * as time from '../../core/time.js';
 import { nameOf, personaOf, worldBlock, takeTr, trHow } from '../chat/engine.js';
@@ -172,8 +172,11 @@ function setup(board) {
   const f = F(), out = [], rules = [];
   if (!f.region) out.push('地区：地名（按正文判断故事发生在哪）');
   if (f.bots.length < 6 && board !== 'anon') { out.push(`号｜名字｜主题｜一句简介（带上「XX博主」，XX 是它的主题）（再起 ${6 - f.bots.length} 个营销号，一行一个）`); rules.push(BOT_RULES); }
-  if (board === 'global') out.push('热榜｜话题｜热度数字｜标（最多 10 行，从热到冷。六七条是最近的事里外面的人真能知道的那部分引出来的话题：公共场合发生的、传开了的、官方通报的，路人怎么叫就怎么写；夹三四条不相干的日常话题：吃的、天气、流行的梗、广告。「标」只给其中四五条写，一个字：爆 / 热 / 新 / 荐，别的空着。下面写的帖子里，热搜前三条各至少有一条正文带上「#话题#」，话题一字不差照抄）');
-  const need = ['local', 'global'].filter(id => !f.groups.some(g => g.id === id)), more = f.groups.filter(g => !BASE[g.id]).length < 3;
+  if (board === 'global') out.push('热榜｜话题｜热度数字｜标（最多 10 行，从热到冷。六七条是最近的事里外面的人真能知道的那部分引出来的话题：公共场合发生的、传开了的、官方通报的，路人怎么叫就怎么写；夹三四条不相干的日常话题：吃的、天气、流行的梗、广告。热搜是所有人都看得到的大榜：这个世界里普通人不知道的东西（超自然的力量和怪物、秘密组织、圈内才懂的词和称号）不能出现在话题里，普通人只会把它当成地震、爆炸、事故、失踪、怪谈来议论，话题照他们看到的样子写。「标」只给其中四五条写，一个字：爆 / 热 / 新 / 荐，别的空着。下面写的帖子里，热搜前三条各至少有一条正文带上「#话题#」，话题一字不差照抄）');
+  // 手机里的人还没有论坛网名的（现在显示的是真名）：让 AI 各起一个，记到 TA 身上
+  const bare = board === 'anon' || lent ? [] : crowd().filter(c => !P(c.id).name && !nickOf(c, 'forum'));
+  if (bare.length) out.push(`网名｜真名｜网名（给 ${bare.map(c => c.name || nameOf(c)).join('、')} 各起一个论坛网名，一行一个，照下面论坛体里起网名的规矩；起了以后帖子、评论里 TA 就用这个网名）`);
+  const need = hasGroups() ? ['local', 'global'].filter(id => !f.groups.some(g => g.id === id)) : [], more = hasGroups() && f.groups.filter(g => !BASE[g.id]).length < 3;
   if (need.length || more) out.push(`小组｜${need.map(id => BASE[id]).concat(more ? ['新'] : []).join('/')}｜名字｜一句简介｜人数（${need.length ? `给${need.map(id => BASE[id] + '版').join('、')}各起一个这个世界里的名字` : ''}${need.length && more ? '；' : ''}${more ? '再按这个世界起 3～5 个大家会去的兴趣小组，写「小组｜新｜…」' : ''}）`);
   return out.length ? `\n\n先写下面这些行，写完单独一行 === 再写帖子：\n${out.join('\n')}${rules.join('')}` : '';
 }
@@ -224,6 +227,11 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
     if (!l) { if (cur) cur.text += '\n'; continue; }
     if ((m = /^地区[:：]\s*([^|｜]+)/.exec(l))) {
       if (!f.region) f.region = m[1].trim().slice(0, 20);
+      continue;
+    }
+    if (!cur && (m = /^网名\s*[|｜]\s*([^|｜]+)[|｜]\s*([^|｜]+)/.exec(l))) {
+      const c = crowd().find(x => (x.name || nameOf(x)) === m[1].trim() && !P(x.id).name && !nickOf(x, 'forum')), n = strip(takeTr(nameZh(m[2]))[0]).slice(0, 20);
+      if (c && n && okNick(n, m[1].trim()) && (!knownNames().includes(n) || f.npc?.[n]?.who === m[1].trim())) (f.people[c.id] ||= {}).name = n;
       continue;
     }
     if ((m = /^号\s*[|｜](.+)$/.exec(l))) {
