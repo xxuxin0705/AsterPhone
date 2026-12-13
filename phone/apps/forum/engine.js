@@ -48,7 +48,7 @@ export const rpPost = (p, f) => { const { op, ...by } = f.by.op ? p.by : f.by; r
 const rpOut = p => { const r = (p.rps || []).map(f => rpPost(p, f)); delete p.rps; p.reposts = Math.max(p.reposts || 0, r.length); return r; };
 export const repostsOf = id => D ? D.posts.filter(p => p.rp === id) : [];
 /** 清掉这个窗口的帖子、私信、热搜、剧情里的人记下的网名（我的号、装扮、关注、营销号不动） */
-export async function wipe() { if (lent) throw new Error('先退出 TA 的手机'); await load(); D.posts = []; D.dms = {}; F().hot = []; F().npc = {}; await save(); }
+export async function wipe() { if (lent) throw new Error('先退出 TA 的手机'); await load(); D.posts = []; D.dms = {}; F().hot = []; F().hotMine = []; F().npc = {}; await save(); }
 /** 删帖（TA 的手机里不能删） */
 export async function removePost(id) { D.posts = D.posts.filter(p => p.id !== id); orphan(D); return save(); }
 // 最多留 300 条：超了删最旧的。我发的、投的稿、赞过的、评论过的、转发过的、关注的人发的，手机里的人评论、转发过的不删（这些加起来超了也都留着）
@@ -141,14 +141,12 @@ export function byName(raw, board) {
 /* ---------- 语言 ---------- */
 const isZh = l => !l || l === 'zh-CN' || l === 'zh-TW';
 // 这个版会不会有不是中文的帖（全球版混着英文；别的版看论坛选的语言）：会的话 AI 漏了中文的用免费机翻补（fillZh）
-const mayForeign = board => board !== 'anon' && (board === 'global' || !isZh(langFor('forum')));
-// tr：外语的怎么写（帖子另起一行，楼层同一行）；what：一条里怎么用语言
-function langRule(board, tr, what) {
+const mayForeign = board => board !== 'anon';
+// 每个人说自己的话（照世界观和 TA 是哪国人），不是中文的一定带中文；tr：外语的怎么写（帖子另起一行，楼层同一行）
+function langRule(board, tr) {
   if (board === 'anon') return '';
   const l = langFor('forum');   // 设置 → 语言：论坛选的，没选跟着总的
-  if (board !== 'global') return isZh(l) ? '' : `\n- 这里的人用${langName(l)}发帖、说话：${tr}。`;
-  const mix = isZh(l) ? '大约六成中文、四成英文' : l === 'en' ? '大约三成中文、七成英文' : `大约三成中文、四成英文、三成${langName(l)}`;
-  return `\n- 语言混着来：${mix}，${what}；这个世界里没有的语言（比如古代、架空的世界没有英文）就不用，只用这个世界里有的。不是用中文发的，${tr}。`;
+  return `\n- 每个人用自己的母语发帖、说话：照这个世界在哪、TA 是哪国人来（故事在日本，日本人就说日语；外国人说自己国家的话）${isZh(l) ? '' : `；这里大多数人说${langName(l)}`}；这个世界里没有的语言不用。一条帖、一层评论只用一种语言。不是用中文说的，${tr}：中文意思每一条都要有，一律翻成中文。`;
 }
 
 /* ---------- 刷帖 ---------- */
@@ -176,6 +174,7 @@ function setup(board) {
   // 手机里的人还没有论坛网名的（现在显示的是真名）：让 AI 各起一个，记到 TA 身上
   const bare = board === 'anon' || lent ? [] : crowd().filter(c => !P(c.id).name && !nickOf(c, 'forum'));
   if (bare.length) out.push(`网名｜真名｜网名（给 ${bare.map(c => c.name || nameOf(c)).join('、')} 各起一个论坛网名，一行一个，照下面论坛体里起网名的规矩；起了以后帖子、评论里 TA 就用这个网名）`);
+  if (board === 'global') out.push(`圈内榜｜话题｜热度数字｜标（最多 8 行：${meN()} 自己那个圈子里（照世界观和 TA 的身份：同行、同好、内部的人）正在议论的事，可以用圈内才懂的词，外人看不懂也没关系；不和上面的热榜重复；「标」同上）`);
   const need = hasGroups() ? ['local', 'global'].filter(id => !f.groups.some(g => g.id === id)) : [], more = hasGroups() && f.groups.filter(g => !BASE[g.id]).length < 3;
   if (need.length || more) out.push(`小组｜${need.map(id => BASE[id]).concat(more ? ['新'] : []).join('/')}｜名字｜一句简介｜人数（${need.length ? `给${need.map(id => BASE[id] + '版').join('、')}各起一个这个世界里的名字` : ''}${need.length && more ? '；' : ''}${more ? '再按这个世界起 3～5 个大家会去的兴趣小组，写「小组｜新｜…」' : ''}）`);
   return out.length ? `\n\n先写下面这些行，写完单独一行 === 再写帖子：\n${out.join('\n')}${rules.join('')}` : '';
@@ -217,9 +216,9 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
   const raw = await generate({ conn: resolveConn('text', 'forum'), system: '', app: '论坛', stop,
     prompt: compose('forumFeed', { imgen: imgEnRule('forum'), board: boardText(board), platform: platform(), count, story: st, time: time.forPrompt(),
       world: (await worldBlock(st, board === 'anon' ? [] : crowd(), '', '', false, 'forum')).world, posters: posters(board, only, book), pick: (pick ? `\n【这次】${pick}` : '') + (old.length ? `\n【论坛上已经有这些帖，别写差不多的】\n${old.join('\n')}` : '') + (must.length ? `\n【这次一定要有】${must.join('、')} 各发一条（照各自的性格和最近的事；名字写成「网名〔真名〕」）` : ''), atme: atMe(board),
-      lang: langRule(board, '正文先写中文意思，下面另起一行写 [原文：原文]，两样都要有', '一条帖只用一种语言'), setup: setup(board) }) });
+      lang: langRule(board, '正文先写中文意思，下面另起一行写 [原文：原文]，两样都要有'), setup: setup(board) }) });
   if (D !== d0) throw new Error('刷的时候进出了查手机，这次没放进去');   // 等 AI 的时候换了一份论坛（借出去 / 换回来），别放错地方
-  const f = F(), got = [], hot = [], mine = new Set([...myNames(), ...yours()]); let cur = null, inFloors = false, inRp = false;
+  const f = F(), got = [], hotA = [], hot2 = [], mine = new Set([...myNames(), ...yours()]); let cur = null, inFloors = false, inRp = false;
   const end = () => { inFloors = inRp = false; if (cur) { cur.text = noNpc(cur.text); cur.tr = noNpc(cur.tr); } if (cur && cur.text.trim() && (cur.by.k !== 'me' || A().mePost)) { const [t, tr] = cur.tr ? [cur.text, cur.tr] : takeTr(cur.text.trim()); cur.text = t.trim(); cur.tr = tr === cur.text ? '' : tr; got.push(cur); } cur = null; };
   for (const l of clean(raw).split('\n').map(x => x.trim())) {
     let m;
@@ -245,7 +244,7 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
         f.groups.push({ id: id || uid('fg'), name: name.slice(0, 16), intro: intro.slice(0, 40), members: num(n) || 500 + rnd(200000) });
       continue;
     }
-    if ((m = /^热榜\s*[|｜](.+)$/.exec(l))) { const [topic, heat, tag = ''] = m[1].split(/[|｜]/).map(x => x.trim()); if (topic && hot.length < 10) hot.push({ topic: topic.replace(/^#|#$/g, '').slice(0, 30), heat: num(heat) || 1e4 + rnd(9e5), tag: (/[爆沸热新荐]/.exec(tag) || [''])[0] }); continue; }
+    if ((m = /^(热榜|圈内榜)\s*[|｜](.+)$/.exec(l))) { const [topic, heat, tag = ''] = m[2].split(/[|｜]/).map(x => x.trim()), hot = m[1] === '热榜' ? hotA : hot2; if (topic && hot.length < 10) hot.push({ topic: topic.replace(/^#|#$/g, '').slice(0, 30), heat: num(heat) || 1e4 + rnd(9e5), tag: (/[爆沸热新荐]/.exec(tag) || [''])[0] }); continue; }
     if ((m = /^作者[:：]\s*(.+)$/.exec(l))) {
       end(); m[1] = nameZh(m[1]); const nm = noNpc(m[1]), by = myAcc(nm) || nameBy(m[1], board);
       if (!by || yours().includes(strip(nm))) { cur = null; continue; }   // 查手机里：AI 替你的号发的帖不要
@@ -276,7 +275,7 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
   if (!got.length) { log('error', '论坛', 'AI 没有按格式写帖子', raw); throw new Error('AI 没有按格式写帖子'); }
   if (mayForeign(board)) await fillZh(got.flatMap(x => [x, ...(x.floors || []), ...(x.rps || [])]));
   got.forEach(p => { if (!p.likes) p.likes = rnd(300); p.cmts = Math.max(p.cmts || rnd(60), (p.floors || []).length); if (p.floors && !p.floors.length) p.floors = null; });
-  if (hot.length) f.hot = hot;
+  if (hotA.length) f.hot = hotA; if (hot2.length) f.hotMine = hot2;   // hot：大家都看得到的热搜；hotMine：我那个圈子里的
   // 点刷新：新帖加在最上面（满了 prune 只删没碰过的路人帖）
   const fresh = got.slice(0, count + 2); if (fl) { D.posts = D.posts.filter(stay); fresh.forEach(p => { p.fl = fl; }); }
   D.posts.unshift(...fresh, ...fresh.flatMap(rpOut));
@@ -337,7 +336,7 @@ export async function thread(p, stop, { focus = '', count } = {}) {
   const raw = await generate({ conn: resolveConn('text', 'forum'), system: '', app: '论坛', stop,
     prompt: compose('forumThread', { thread: threadText(p), platform: platform(), story: st, time: time.forPrompt(), count: count || (first ? '10～15' : '5～8'),
       world: (await worldBlock(st, anon ? [] : crowd(), '', '', false, 'forum')).world, people: anon ? '（匿名区：名字都写「匿名 几号」，同一个人编号不变，楼主写「楼主」）' : posters('local'),
-      lang: langRule(p.board, trHow(''), '每个人用自己的语言'), focus: [mineNote(p), VISN[p.vis], focus].filter(Boolean).join('\n'),
+      lang: langRule(p.board, trHow('')), focus: [mineNote(p), VISN[p.vis], focus].filter(Boolean).join('\n'),
       atme: atMe(p.board), likes: anon ? '' : likesAsk(p) }) });
   const list = p.floors || [], add = [], rps = [], mine = new Set([...myNames(), ...yours()]), likes = [];
   for (const l of clean(raw).split('\n').map(x => x.trim()).filter(Boolean)) {

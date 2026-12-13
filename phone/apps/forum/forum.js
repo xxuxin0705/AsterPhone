@@ -361,10 +361,13 @@ const BLOCK = {
     return box;
   },
   hotlist: () => {   // 整张热搜榜（微博的发现页、点「更多热搜」进的那页）
-    const list = h('div.as-fo-hotlist');
-    const draw = () => list.replaceChildren(...(state.forum.hot || []).map(hotItem), (state.forum.hot || []).length ? null : empty(E.isLent() ? '还没有热榜' : '还没有热榜，刷新一下'));
+    // 两张榜点着换：热搜是所有人都看得到的；我的是我那个圈子里在议论的。只换下面的列表
+    let mine = false;
+    const list = h('div.as-fo-hotlist'), sw = h('div.as-fo-switch.as-fo-hotsw', ['热搜', '我的'].map((t, i) => h('button', { onclick: () => { mine = !!i; draw(); } }, t)));
+    const draw = () => { const L = state.forum[mine ? 'hotMine' : 'hot'] || []; [...sw.children].forEach((b, i) => b.classList.toggle('is-on', !!i === mine));
+      list.replaceChildren(...L.map(hotItem), L.length ? null : empty(E.isLent() ? '还没有热榜' : '还没有热榜，刷新一下')); };
     hots.add({ el: list, draw }); draw();
-    return list;
+    return h('div', sw, list);
   },
   boards: () => {
     const box = h('div.as-fo-boards');
