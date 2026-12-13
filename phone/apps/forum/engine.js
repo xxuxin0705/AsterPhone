@@ -221,7 +221,7 @@ export async function feed(board, { pick = '', only = null, count = A().count ||
   const st = story(), book = board === 'anon' ? null : await photoBook(onForum()), must = pick || only || board === 'follow' ? [] : cast(lent ? D.meId : '');
   // 普通刷新记下正文在第几楼：还在同一楼又刷，这一楼上次刷的换掉（我发的、赞过、评论过、转发过的、正开着的留着）；楼变了旧帖都留着。TA 的手机里不换（里面混着你论坛的真帖）
   const fl = !lent && !pick && !only && floorNo() ? board + ':' + floorNo() : '', stay = p => p.fl !== fl || p.by.k === 'me' || p.sub || p.liked || hold(p.id) || (p.floors || []).some(f => f.by.k === 'me') || D.posts.some(x => x.rp === p.id && x.by.k === 'me');
-  const old = d0.posts.filter(p => (!fl || stay(p)) && !p.quiet && !p.hid && (board === 'all' || board === 'follow' || p.board === board)).slice(0, 8).map(p => '- ' + (p.tr || p.text).replace(/\n/g, ' ').slice(0, 30));   // 旧帖都留着：最近几条给 AI 看，别写重复
+  const old = d0.posts.filter(p => (!fl || stay(p)) && !p.quiet && (!p.hid || p.id.startsWith('px')) && (board === 'all' || board === 'follow' || p.board === board)).slice(0, 8).map(p => '- ' + (p.tr || p.text).replace(/\n/g, ' ').slice(0, 30));   // 旧帖都留着：最近几条给 AI 看，别写重复
   const raw = await generate({ conn: resolveConn('text', 'forum'), system: '', app: '论坛', stop,
     prompt: compose('forumFeed', { imgen: imgEnRule('forum'), board: boardText(board), platform: platform(), count, story: st, time: time.forPrompt(),
       world: (await worldBlock(st, board === 'anon' ? [] : crowd(), '', '', false, 'forum')).world, posters: posters(board, only, book), pick: (pick ? `\n【这次】${pick}` : '') + (old.length ? `\n【论坛上已经有这些帖，别写差不多的】\n${old.join('\n')}` : '') + (must.length ? `\n【这次一定要有】${must.join('、')} 各发一条（照各自的性格和最近的事；名字写成「网名〔真名〕」）` : ''), atme: atMe(board, A().mePost && !pick && !only && !lent),
