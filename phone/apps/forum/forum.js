@@ -228,7 +228,7 @@ function card(p, full) {
     g && hasGroups() ? h('div.as-fo-post__group' + (g.base ? '.is-base' : ''), { onclick: e => { e.stopPropagation(); openBoard(g.id); } }, h('span.as-fo-post__gicon', g.name.slice(0, 1)), h('span.as-fo-post__gname', g.name)) : null,
     h('span.as-fo-post__ava', { onclick: toUser }, ava(p.by, 42, true), w.v ? h('i.as-fo-post__badge.is-' + w.v) : null),
     h('div.as-fo-post__head', trEl({ text: w.name, tr: w.zh }, h('span.as-fo-post__name' + (w.vip ? '.is-vip' : ''), { onclick: toUser })), vipEl(w, true), w.v ? vMark() : null,
-      h('span.as-fo-post__meta', h('span.as-fo-post__time', when(p.at)), p.vis ? h('span.as-fo-post__vis', VIS.find(y => y[0] === p.vis)[1]) : null, p.dev || w.ip ? h('span.as-fo-post__from', '来自 ', h('b', p.dev || w.ip)) : null, g ? h('span.as-fo-post__in', g.name) : null)),
+      h('span.as-fo-post__meta', h('span.as-fo-post__time', when(p.at)), p.vis ? h('span.as-fo-post__vis', VIS.find(y => y[0] === p.vis)[1]) : null, p.dev || w.dev || w.ip ? h('span.as-fo-post__from', '来自 ', h('b', p.dev || w.dev || w.ip)) : null, g ? h('span.as-fo-post__in', g.name) : null)),
     followBtn(p.by), postMenu(p),
     p.title && !noTitle() ? h('div.as-fo-post__title', p.title) : null,
     ...tx(p.title && noTitle() && p.by.k === 'me' && !E.isLent() ? { ...p, text: p.title + '\n' + p.text } : p, 'as-fo-post__text'),   // 微博没有标题：我以前带标题的帖，标题当正文第一行；别人的不显示标题
@@ -871,6 +871,7 @@ function userView(by, host) {
       if (x === 'tab') dressOne(key, 'tab', paint);
       if (x === 'fit' || x === 'mark') tabSheet(x);
     }
+    else if (is('.as-fo-post__from')) { const x = await askFrom('来自', acc.dev); if (x != null) { acc.dev = x; changed(); demo(); } }
     else if (is('.as-fo-post__pin')) pickPiece('置顶', ['pinicon', 'pinbg'], [{ value: 'pincolor', label: '字的颜色', icon: 'palette' }]);
     else if (is('.as-fo-tabbar')) pickPiece('底栏', ['bar', 'btn'], [dressOf(key).btn && { value: 'btnfit', label: '按钮小图大小', icon: 'expand' }, { value: 'btncolor', label: '按钮的字', icon: 'palette' }].filter(Boolean));
   };
@@ -909,8 +910,15 @@ function userView(by, host) {
   };
   const head = h('div.as-fo-user', cover, main);
   [head, tabs, tb].forEach(x => x?.addEventListener('click', onEdit, true));
-  list.addEventListener('click', e => { if (e.target.closest('.as-fo-post__pin')) onEdit(e); }, true);   // 置顶那条：编辑时点它换图标、字色、背景
-  const edit = on => { editing = on; host.classList.toggle('is-editing', on); refresh(); };
+  // 编辑时帖子先收起来，只放一条置顶的样例：点「置顶」换图标、字色、背景，点「来自」改我发帖默认的来自；点完成样例就没了
+  const demo = () => {
+    list.querySelector('.as-fo-demo')?.remove(); list.classList.toggle('is-demo', editing); if (!editing) return;
+    const a = card({ id: 'demo', board: 'global', by, title: '', text: '这是一条测试微博', at: Date.now(), top: true, floors: [] }); a.classList.add('as-fo-demo');
+    if (!a.querySelector('.as-fo-post__from')) a.querySelector('.as-fo-post__meta').append(h('span.as-fo-post__from', ph('来自')));
+    list.prepend(a);
+  };
+  list.addEventListener('click', e => { if (!editing) return; if (e.target.closest('.as-fo-post__pin, .as-fo-post__from')) onEdit(e); else { e.stopPropagation(); e.preventDefault(); } }, true);
+  const edit = on => { editing = on; host.classList.toggle('is-editing', on); demo(); refresh(); };
   const els = [head, tabs, list, ...more2.map(x => x[1])].filter(Boolean);
   paint();
   E.load().then(d => { const ps = d.posts.filter(p => same(p.by, by)); fill(list, [...ps.filter(p => p.top), ...ps.filter(p => !p.top)]); applyTexts(); });

@@ -264,6 +264,8 @@
 .as-fo-editbar .is-done { color: var(--fo-accent); font-weight: 600; }
 .is-editing .as-fo-user, .is-editing .as-fo-user__tabs { cursor: pointer; }
 .is-editing .as-fo-user__main > *:active, .is-editing .as-fo-user__cover:active { opacity: .6; }
+.as-fo-list.is-demo > :not(.as-fo-demo) { display: none; }
+.is-editing .as-fo-demo :is(.as-fo-post__pin, .as-fo-post__from) { cursor: pointer; }
 .as-fo-ph { font-style: normal; color: var(--fo-ink-2); opacity: .6; }
 /* 编辑我的主页：点底下的导航不跳页，换底栏装扮 */
 .is-editing > .as-fo-tabbar { cursor: pointer; }

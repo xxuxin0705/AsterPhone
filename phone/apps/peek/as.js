@@ -38,7 +38,8 @@ export async function forumAs(c) {
     const fr = of('关注')[0], follows = same ? fo.follows : [...new Set([...fo?.follows || [], ...fr ? cut(takeTr(fr[0][1] || '')[0]).map(n => E.nameBy(E.nameZh(n), 'global') || { k: 'n', name: mine.main }).filter(b => !(b.k === 'c' && b.id === c.id)).map(b => b.k === 'n' && back[b.name] ? 'n:' + b.name : E.keyOf(b)) : ['n:' + mine.main]])];   // 重新生成过：AI 写的加上 TA 在这里自己点的
     const alt = real.people[c.id]?.alt;   // TA 的小号：在你的论坛里是个不认识的网友，在 TA 手机里是「我」的第二个号
     const swap = by => by && by.k === 'c' && by.id === c.id ? { ...by, k: 'me', id: 'ta' } : by && alt && by.k === 'n' && by.name === alt ? { k: 'me', id: 'ta2', ...(by.op && { op: true }) } : by && by.k === 'me' ? { ...by, id: undefined, ...you(by.id) } : by;
-    const fix = o => ({ ...o, by: swap(o.by), ...(o.likers ? { likers: o.likers.map(swap) } : {}) });
+    const myDev = by => by?.k === 'me' && !by.anon && real.accounts.find(x => x.id === by.id)?.dev;
+    const fix = o => ({ ...o, by: swap(o.by), ...(!o.dev && myDev(o.by) && { dev: myDev(o.by) }), ...(o.likers ? { likers: o.likers.map(swap) } : {}) });
     const dms = {}, yours = new Set();   // yours：TA 和你哪个号的私信（只认你论坛里那份）
     const tas = [['ta', 'c:' + c.id], ...alt ? [['ta2', 'n:' + alt]] : []];
     real.accounts.forEach(a => tas.forEach(([t]) => yours.add(t + '>n:' + mine[a.id])));
