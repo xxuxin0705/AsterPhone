@@ -49,6 +49,7 @@
 .as-phone[data-mode="night"] [data-as-app="forum"] .as-fo-follow:not(.is-on) { background: #3a2410; }
 [data-as-app="forum"] .as-fo-post__title { margin-top: 10px; font-size: 17px; }
 [data-as-app="forum"] .as-fo-post__text { margin-top: 9px; font-size: 17px; line-height: 1.55; color: var(--fo-ink); }
+[data-as-app="forum"] .as-fo-post__rp { font-size: 16px; line-height: 1.55; }   /* 转发的原帖：比正文（17）小一点点 */
 [data-as-app="forum"] .as-fo-list .as-fo-post__text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
 [data-as-app="forum"] .as-fo-post__pic { max-width: 66%; max-height: 320px; margin-top: 6px; border-radius: 4px; }
 /* 还没生成的配图：和真微博的图一样是一块方的，画面描述写全，点里面的「生成图片」才生图 */
