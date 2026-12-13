@@ -53,9 +53,9 @@
 .as-fo-trtog::after { content: '译'; }
 .as-phone[data-forum-zh="1"] .as-fo-trtog::after { content: '原'; }
 .as-page:not(:has(.as-fo-tx)) .as-fo-trtog { display: none; }
-.as-fo-post__img { width: 100%; border: 0; text-align: left; margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: var(--fo-soft); color: var(--fo-ink-2); font: 400 13px/1.5 var(--font-ui); display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
-.as-fo-post__img svg { flex: none; margin-top: 2px; }
-button.as-fo-post__img.is-busy { justify-content: center; color: var(--fo-accent); }
+.as-fo-post__img { box-sizing: border-box; width: 100%; margin-top: 8px; padding: 10px 12px; border-radius: 8px; background: var(--fo-soft); color: var(--fo-ink-2); font: 400 13px/1.5 var(--font-ui); display: flex; gap: 10px; align-items: center; justify-content: space-between; cursor: default; }
+.as-fo-post__gen { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 0 12px; border: 0; border-radius: 15px; background: var(--fo-card); color: var(--fo-ink); font: 500 12px/1 var(--font-ui); cursor: pointer; box-shadow: 0 0 0 .5px var(--fo-line); }
+.as-fo-post__gen:active { transform: scale(.97); } .as-fo-post__gen.is-busy { color: var(--fo-accent); }
 .as-fo-post__pic { display: block; max-width: 100%; max-height: 420px; margin-top: 8px; border-radius: 6px; justify-self: start; }   /* 整张显示，不裁 */
 .as-fo-post__hotcmt { margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: var(--fo-soft); font: 400 13px/1.5 var(--font-ui); color: var(--fo-ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .as-fo-post__hotcmt b { color: var(--fo-ink); font-weight: 500; }

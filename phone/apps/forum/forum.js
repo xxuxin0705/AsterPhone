@@ -241,15 +241,15 @@ function card(p, full) {
 function picEl(p) {
   if (p.pic) return h('img.as-fo-post__pic', { src: p.pic, alt: flat(p.img) || '配图', onclick: e => e.stopPropagation() });
   if (!p.img) return null;
-  return jobBtn('pic:' + p.id, () => [icon('image', 16, 1.8), h('span', flat(p.img))], () => {
+  return h('div.as-fo-post__img', { onclick: e => e.stopPropagation() }, h('span', flat(p.img)), jobBtn('pic:' + p.id, () => [icon('image', 15, 1.8), '生成图片'], () => {
     const conn = resolveConn('image', 'forum'); if (!conn) { toast('还没配生图接口'); return; }
     if (E.isReal(p.id)) { toast('这条在你自己的论坛里生图'); return; }   // 查手机里生的图存不回你的论坛
     go('pic:' + p.id, '正在生图…', s => { const [pr, ref, cn] = lookOf(p.by && p.by.k === 'c' ? contact(p.by.id) : null, p.img, p.imgEn, conn); return generateImage(pr, '论坛', cn, s, ref); }).then(async u => {
       if (!u) return;
       p.pic = u; await E.save(); if (p.pk) kvSet(p.pk, u).catch(() => {});   // 照片库里的那张（相册里的）也一起有图
-      document.querySelectorAll(`[data-job="pic:${p.id}"]`).forEach(x => x.replaceWith(picEl(p))); toast('图好了');
+      document.querySelectorAll(`[data-job="pic:${p.id}"]`).forEach(x => x.parentNode.replaceWith(picEl(p))); toast('图好了');
     });
-  }, 'button.as-fo-post__img');
+  }, 'button.as-fo-post__gen'));
 }
 
 /* ---------- 我的号：一个小按钮显示现在用哪个号，点了换 ---------- */
@@ -543,7 +543,7 @@ async function openDm(by) {
   function paint() {
     const open = E.dmOpen(d), left = open ? 1 : 2 - d.list.filter(m => m.me).length, typed = !!t.value.trim();
     note.hidden = open; t.disabled = left <= 0; t.placeholder = left <= 0 ? '等 TA 回了才能再发' : ''; plus.hidden = !open;
-    sendB.hidden = !typed; ask.hidden = typed;
+    const mine = !!d.list.at(-1)?.me || bot; sendB.hidden = !typed && mine; ask.hidden = typed || !mine;   // 对方刚说完、轮到我：只有发送；我说完了才出现「让 TA 回」
   }
   pg.el.dataset.dm = k; pg.el._add = add; pg.el.classList.add('as-fo-dm');
   pg.body.append(fbar || '', E.isLent() ? '' : note, list);
@@ -715,6 +715,7 @@ function openUser(by) {
     if (x === 'edit') editUser(by, v);
   })] });
   const v = userView(by, pg.el);
+  if (v.more) pg.nav.querySelector('.as-navbar__right').lastChild.before(v.more);   // 右上角的刷新：看看 TA 还发了什么
   pg.body.append(...v.els); pg.el.append(v.ubar);
   pg.body.addEventListener('scroll', () => pg.el.classList.toggle('is-up', pg.body.scrollTop > 200), { passive: true });   // 背景图翻上去了：顶栏变白、显示名字
   nav.push(pg.el); applyTexts();
@@ -768,16 +769,17 @@ function userView(by, host) {
   // 橙色小字（真微博数字下面那一两条）：我自己写的；别人的随手编一两条，同一个人每次一样
   const tagsOf = () => {
     const r = i => (seed >>> i) % 9 + 1;
-    const all = [`昨日发博${r(2)}，阅读数${['1万+', '5万+', '10万+', '100万+'][seed % 4]}，互动数${r(3) * 137 + seed % 97}`, `视频累计播放量${r(4)}.${r(5)}万`, `${b ? b.topic : '生活'}领域 互动数飙升`];
+    const all = [`昨日发博${r(2)}，阅读数${['1万+', '5万+', '10万+', '100万+'][seed % 4]}，互动数${r(3) * 137 + seed % 97}`, `视频累计播放量${r(4)}.${r(5)}万`, b ? `${b.topic}领域 互动数飙升` : `粉丝数创新高`];
     const o = O(), t = acc || 'tag1' in o ? [o.tag1, o.tag2].filter(Boolean) : [...new Set([all[seed % 3], all[(seed >>> 4) % 3]])];
     return t.length ? h('div.as-fo-user__tags', t.slice(0, 2).map(x => h('span', x))) : editing ? h('div.as-fo-user__tags', h('span', ph('橙色小字'))) : null;
   };
   const as = mine && (E.accOf(by.id) || {}).as;   // 查手机里用 TA 的身份看：粉丝数照你平时看 TA 主页的那个算
   const seed = hash(as || key), fans = b ? b.fans : mine && !as ? 0 : w.v ? 2e4 + seed % 5e5 : 50 + seed % 5000;   // 有 V 的粉丝多
   const list = h('div.as-fo-list.is-user');
-  const more = mine || E.isYours(by) || E.isLent() ? null : jobBtn('more:' + key, () => ['看看 TA 还发了什么'], () => go('more:' + key, '正在刷新…', s => E.feed(b ? 'global' : 'local', {
-    count: 3, only: by.k === 'bot' ? ['b:' + by.id] : by.k === 'c' ? ['c:' + by.id] : [], pick: `只由「${w.name}」发，${by.k === 'n' ? '这是一个普通网友，' : ''}写 TA 最近会发的` }, s)).then(got => { if (got) { landed(got); toast('刷到了'); } }),
-  'button.as-btn.as-btn--secondary.as-fo-morebtn');
+  const more = mine || E.isYours(by) || E.isLent() ? null : jobBtn('more:' + key, () => [icon('repeat', 20, 1.9)], () => go('more:' + key, '正在刷新…', s => E.feed(b ? 'global' : 'local', {
+    count: 3, only: by.k === 'bot' ? ['b:' + by.id] : by.k === 'c' ? ['c:' + by.id] : [], pick: `只由「${w.name}」发，${by.k !== 'n' ? '' : E.F().npc?.[by.name]?.who ? `TA 是剧情里的 ${E.F().npc[by.name].who}，` : '这是一个普通网友，'}${w.bio ? `TA 的简介是「${w.bio}」，` : ''}写 TA 最近会发的` }, s)).then(got => { if (got) { landed(got); toast('刷到了'); } }),
+  );
+  if (more) more.setAttribute('aria-label', '看看 TA 还发了什么');
   const bi = (ic, label, onclick) => h('button.as-fo-ubar__item', { onclick }, icon(ic, 20, 1.8), label);
   const fol = !mine && bi('user', h('span'), () => doFollow(key, w.name));
   if (fol) { fol.dataset.key = key; paintFol(fol); }
@@ -813,7 +815,7 @@ function userView(by, host) {
   // 上面这块（头像、名字、V、认证、简介、橙色小字、数字）：改了资料只把这一块换掉
   let editing = false;
   // 改过（哪怕改成空的）就照改的来，空就是没有；我的号没填就是没有
-  const certOf = () => 'cert' in O() ? O().cert : acc ? '' : (b ? b.topic.replace(/博主$/, '') + '博主' : ['生活', '美食', '情感', '摄影', '旅行', '游戏', '穿搭', '读书'][seed % 8] + '博主');
+  const certOf = () => 'cert' in O() ? O().cert : acc ? '' : (b ? b.topic.replace(/博主$/, '') + '博主' : '');   // 认证：营销号照它的主题；别人的不知道就不写（以前随便挑一个，对不上人）
   const mainOf = () => { const w = E.who(by), o = O(); return h('div.as-fo-user__main', avaBox, h('div.as-fo-user__name', { style: { fontSize: nameSize(w.name) } }, trEl({ text: w.name, tr: w.zh }, h('span')), vipEl(w), w.v ? vMark() : null),
     (w.v || o.cert) && certOf() || editing ? h('div.as-fo-user__cert', icon('shield', 16, 1.7), (w.v || o.cert) && certOf() || ph('认证')) : null,
     w.ip || editing ? h('div.as-fo-user__cert.is-ip', w.ip ? 'IP属地：' + w.ip : ph('IP 属地')) : null,
@@ -906,11 +908,11 @@ function userView(by, host) {
   [head, tabs, tb].forEach(x => x?.addEventListener('click', onEdit, true));
   list.addEventListener('click', e => { if (e.target.closest('.as-fo-post__pin')) onEdit(e); }, true);   // 置顶那条：编辑时点它换图标、字色、背景
   const edit = on => { editing = on; host.classList.toggle('is-editing', on); refresh(); };
-  const els = [head, tabs, more, list, ...more2.map(x => x[1])].filter(Boolean);
+  const els = [head, tabs, list, ...more2.map(x => x[1])].filter(Boolean);
   paint();
   E.load().then(d => { const ps = d.posts.filter(p => same(p.by, by)); fill(list, [...ps.filter(p => p.top), ...ps.filter(p => !p.top)]); applyTexts(); });
   lists.add({ el: list, match: p => same(p.by, by) });
-  return { els, ubar, paint, decorate, refresh, edit, now: () => ({ cert: certOf(), tags: [...main.querySelectorAll('.as-fo-user__tags span')].map(x => x.textContent), bio: main.querySelector('.as-fo-user__bio').textContent }) };
+  return { els, ubar, more, paint, decorate, refresh, edit, now: () => ({ cert: certOf(), tags: [...main.querySelectorAll('.as-fo-user__tags span')].map(x => x.textContent), bio: main.querySelector('.as-fo-user__bio').textContent }) };
 }
 
 /* ---------- 小组页（豆瓣的小组 / 微博的超话、同城、树洞 / 推特的社群） ---------- */
@@ -1000,7 +1002,13 @@ function editUser(by, v) {
   const w = E.who(by), o = E.over(by), now = v.now(), c = by.k === 'c' && contact(by.id);
   const d = { name: w.name, avatar: w.avatar || '', v: w.v || '', vip: w.vip || '', cert: now.cert, bio: now.bio, tag1: now.tags[0] || '', tag2: now.tags[1] || '',
     fans: o.fans, follows: o.follows, likes: o.likes, ip: o.ip || '', frame: (c ? frameOf(c, 'forum') : o.frame) || '' }, f = accFields(d);
+  // 网友的真实姓名：只给 AI 认人用（这个号是剧情里的谁），哪儿都不显示
+  const isN = by.k === 'n' && !by.anon, real = isN && input({ value: E.F().npc?.[by.name]?.who || '', placeholder: '真实姓名' });
+  if (real) f.rows.splice(3, 0, field('真实姓名', real));
   editSheet('编辑资料', f.rows, () => {
+    if (real) { const r = real.value.trim().slice(0, 12), N = E.F().npc ||= {};
+      if (r && [E.meName(), ...state.contacts.flatMap(x => [x.name, nameOf(x)])].includes(r)) { toast('这是你自己或手机里的人，TA 已经有自己的号了'); return false; }
+      if (r) Object.assign(N[by.name] ||= {}, { who: r, man: 1 }); else if (N[by.name]) { delete N[by.name].who; delete N[by.name].man; } }
     f.read(); const { frame, ...rest } = d;
     if (c) { if (frame !== (frameOf(c, 'forum') || '')) { (c.appFrame ||= {}).forum = frame; commit('contacts'); } } else rest.frame = frame;   // 换过才记在论坛自己那格，不动映像里的默认
     (E.F().over ||= {})[keyOf(by)] = rest; commit('forum');
