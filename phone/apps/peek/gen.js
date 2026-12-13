@@ -52,7 +52,7 @@ export const FORMS = {
 ＃草稿｜对谁｜※打了没发出去的话（有才写，最多两行）
 （写 3～5 个对话，每个 6～12 句，同一个对话的挨着写、按先后；{{char}} 自己说的那句「这句谁说的」写「自己」；不要写和 {{user}} 的聊天，那个手机里已经有了；可以有 {{user}} 不在的群）`,
   论坛: `＃推荐｜发帖人的网名｜※标题｜※正文｜几个赞｜几条评论｜几次转发｜来自（手机型号或客户端）
-＃评论｜哪条（「推荐」第几条写「推1」）｜评论人的网名（发这条的人自己出来回就写「博主」）｜IP 属地（省份或城市）｜回复谁（回楼里某个人写 TA 的网名，直接评论就空着）｜※评论
+＃评论｜哪条（「推荐」第几条写「推1」）｜评论人的网名（发这条的人自己出来回就写「博主」）｜IP 属地（省份或城市）｜回复谁（接楼里某个人的话就一定写 TA 的网名，不写会被当成新的一层；直接评论帖子才空着）｜※评论（话里不要写「几楼」）
 ＃转发｜哪条（同上）｜转发人的网名｜※转发时说的话
 ＃小号名｜{{char}} 的小号叫什么（不想让熟人认出来的号：一串乱码、很普通的名字，或者只有 TA 自己懂、别人看不出是 TA 的名字）
 ＃小号｜※{{char}} 用小号发的帖（不想让熟人看到的心事、吐槽，一两句到一小段，不点名）｜几天前几点发的（写「天数 时:分」）｜几个赞（只写数字）
@@ -144,13 +144,16 @@ export function hang(rows, which, posts, E, me, fix = b => b) {
   for (const r of rows) {
     if (r[0] !== '评论' && r[0] !== '转发') continue;
     const [w, i] = foRef(r[1]) || [], p = w === which && posts[i]; if (!p || !r[2]) continue;
-    r[2] = E.nameZh(r[2]); const nm = E.noNpc(r[2]), b1 = E.nameBy(r[2], p.board); if (!b1 || me.has(clean(nm))) continue;
+    r[2] = E.nameZh(String(r[2]).replace(/^\d+\s*(?:楼|[LF])\s+/, '')); const nm = E.noNpc(r[2]), b1 = nm && E.nameBy(r[2], p.board); if (!b1 || me.has(clean(nm)) || (/^(博主|楼主)$/.test(clean(nm)) && me.has(E.who(p.by).name))) continue;   // 我发的帖：AI 不能替我出来回
     const b0 = fix(b1), by = /^(博主|楼主)$/.test(clean(nm)) || E.keyOf(b0) === E.keyOf(p.by) ? { ...p.by, op: true } : b0, rp = r[0] === '转发', nw = r.length >= 6;   // 以前的评论行少「回复谁」那格
     const [text, tr] = takeTr(E.noNpc((rp ? r[3] : nw ? r[5] : r[4] || r[3]) || '')); if (!text) continue;
-    const ip = rp || !(nw || r[4]) || by.anon ? '' : String(r[3] || '').replace(/^\s*(?:IP\s*属地|IP|属地)\s*[:：]?/i, '').trim().slice(0, 10), up = nw && clean(r[4]);
-    const to = !up ? '' : /^(博主|楼主)$/.test(up) || up === E.who(p.by).name ? 'op' : ((p.floors || []).filter(f => E.who(f.by.op ? p.by : f.by).name === up).pop() || {}).id || '';
+    const ip = rp || !(nw || r[4]) || by.anon ? '' : String(r[3] || '').replace(/^\s*(?:IP\s*属地|IP|属地)\s*[:：]?/i, '').trim().slice(0, 10), up = nw && clean(E.noNpc(E.nameZh(String(r[4] || '')))).replace(/^(?:回复\s*[:：]?\s*)?@?/, '');
+    // 回谁：写网名就回这个人最近那层；写「3楼」「3L」就回第 3 层；博主出来说话没写回谁：话里提到谁就回谁，没提就回上面最近一层别人说的（和你论坛里一样）
+    const F = p.floors || [], nameF = f => E.who(f.by.op ? p.by : f.by).name, k = up && !F.some(f => nameF(f) === up) && /^(\d+)\s*(?:楼|[LF])$/i.exec(up), tops = F.filter(f => !f.to || f.to === 'op');   // 先按网名找，写了「楼 / L」又找不到这个名字才算楼号（数顶层的楼，和页面上一样）
+    const to = rp ? '' : k ? (tops[+k[1] - 1] || {}).id || 'op' : up ? (/^(博主|楼主)$/.test(up) || up === E.who(p.by).name ? 'op' : (F.filter(f => nameF(f) === up).pop() || {}).id || '')
+      : by.op ? ([...F].reverse().find(f => !f.by.op && text.includes(nameF(f))) || [...F].reverse().find(f => !f.by.op) || {}).id || '' : '';
     const L = rp ? (p.rps ||= []) : (p.floors ||= []);
-    L.push({ id: uid('ff'), by, to: rp ? '' : to, text, tr, likes: Math.floor(Math.random() * 40), at: Math.min(Date.now(), p.at + 6e4 * (5 + L.length * 7)), g: 1, ...(ip && { ip }) });   // g：生成时写的（不算 TA 在这里自己评论的）
+    L.push({ id: uid('ff'), by, to, text, tr, likes: Math.floor(Math.random() * 40), at: Math.min(Date.now(), p.at + 6e4 * (5 + L.length * 7)), g: 1, ...(ip && { ip }) });   // g：生成时写的（不算 TA 在这里自己评论的）
     if (rp) p.reposts = Math.max(p.reposts || 0, L.length); else p.cmts = Math.max(p.cmts || 0, L.length);
   }
 }
