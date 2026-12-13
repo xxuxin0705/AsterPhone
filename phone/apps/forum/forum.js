@@ -629,8 +629,9 @@ function putFloor(box, p, f, i, later) {
 function floorEl(p, f, i) {
   const w = f.by.op ? E.who(p.by) : E.who(f.by), up = f.to && f.to !== 'op' && p.floors.find(x => x.id === f.to);
   const to = f.to === 'op' ? (nest() ? '' : word('forum.op')) : up && !(nest() && top(up)) ? (up.by.op ? word('forum.op') : E.floorWho(p, up)) : '', fn = nest() ? (p.floors || []).filter(top).indexOf(f) + 1 : i + 1, no = fn > 0 && word('forum.floor'), fan = nest() && !f.by.op && !f.by.anon && fanOf(p, f.by);
+  const az = nest() ? (top(f) ? 40 : 26) : 32, bz = Math.max(9, Math.round(az * .32));   // 头像上的 V 跟着头像一起缩：楼中楼的小头像配小 V
   return h('div.as-fo-floor' + (up ? '.is-sub' : '') + (f.by.op ? '.is-op' : '') + (f.by.k === 'me' ? '.is-me' : ''), { dataset: { id: f.id } },
-    h('span.as-fo-floor__ava', { onclick: e => { e.stopPropagation(); const u = f.by.op ? p.by : f.by; if (!u.anon) openUser(u); } }, ava(f.by.op ? p.by : f.by, nest() ? (top(f) ? 40 : 26) : 32, true), w.v ? h('i.as-fo-post__badge.is-' + w.v) : null),
+    h('span.as-fo-floor__ava', { onclick: e => { e.stopPropagation(); const u = f.by.op ? p.by : f.by; if (!u.anon) openUser(u); } }, ava(f.by.op ? p.by : f.by, az, true), w.v ? h('i.as-fo-post__badge.is-' + w.v, { style: { width: bz + 'px', height: bz + 'px', right: -Math.round(az / 10) + 'px' } }) : null),
     h('div.as-fo-floor__main',
       h('div.as-fo-floor__who', trEl({ text: w.name, tr: w.zh }, h('span.as-fo-floor__name' + (w.vip ? '.is-vip' : ''))), vipEl(w, true), w.v ? vMark() : null, fan ? h('span.as-fo-fan.is-' + fan[0], fan[1] + fan[2]) : null, f.by.op ? W('forum.op', 'span.as-fo-floor__op') : null, to ? h('span.as-fo-floor__to', '回复 ' + to) : null,
         nest() && f === (p.floors || []).find(top) ? h('span.as-fo-floor__first', '首评') : null),
