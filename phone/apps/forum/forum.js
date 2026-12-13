@@ -119,7 +119,7 @@ const trTog = () => h('button.as-navbar__btn.as-fo-trtog', { 'aria-label': '原�
 function likeBtn(o) {
   const n = h('span.as-fo-act__n', E.fmt(o.likes));
   const b = h('button.as-fo-act.is-like' + (o.liked ? '.is-on' : ''), { 'aria-label': '赞', dataset: { n: o.likes || 0 }, onclick: e => {
-    e.stopPropagation(); o.liked = !o.liked; o.likes = Math.max(0, (o.likes || 0) + (o.liked ? 1 : -1));
+    e.stopPropagation(); o.liked = !o.liked; delete o.lg; o.likes = Math.max(0, (o.likes || 0) + (o.liked ? 1 : -1));
     b.classList.toggle('is-on', o.liked); n.textContent = E.fmt(o.likes); b.dataset.n = o.likes; E.save();
     const fx = o.liked && dressOf('me:' + E.F().cur).like;
     if (fx) { const im = h('img.as-fo-likefx', { src: fx, alt: '' }); b.append(im); setTimeout(() => im.remove(), 900); }
@@ -353,14 +353,14 @@ const BLOCK = {
     const draw = () => {
       const hot = state.forum.hot || [];
       box.replaceChildren(head('forum.hot', h('button.as-fo-blockhead__more', { onclick: openHot }, W('forum.hot.more'))),
-        hot.length ? h('div.as-fo-hot__list', hot.slice(0, 11).map(hotItem), h('button.as-fo-hot__more', { onclick: openHot }, W('forum.hot.more'))) : h('div.as-fo-hot__empty', jobBtn('feed:global', () => ['刷新'], () => feedTo('global'), 'button.as-btn.as-btn--secondary')));
+        hot.length ? h('div.as-fo-hot__list', hot.slice(0, 11).map(hotItem), h('button.as-fo-hot__more', { onclick: openHot }, W('forum.hot.more'))) : E.isLent() ? null : h('div.as-fo-hot__empty', jobBtn('feed:global', () => ['刷新'], () => feedTo('global'), 'button.as-btn.as-btn--secondary')));
     };
     hots.add({ el: box, draw }); draw();
     return box;
   },
   hotlist: () => {   // 整张热搜榜（微博的发现页、点「更多热搜」进的那页）
     const list = h('div.as-fo-hotlist');
-    const draw = () => list.replaceChildren(...(state.forum.hot || []).map(hotItem), (state.forum.hot || []).length ? null : empty('还没有热榜，刷新一下'));
+    const draw = () => list.replaceChildren(...(state.forum.hot || []).map(hotItem), (state.forum.hot || []).length ? null : empty(E.isLent() ? '还没有热榜' : '还没有热榜，刷新一下'));
     hots.add({ el: list, draw }); draw();
     return list;
   },
@@ -398,7 +398,6 @@ function homePane(feeds, isHome) {
   const sw = h('div.as-fo-switch', feeds.map(f => h('button', { dataset: { f: f.feed }, onclick: () => show(f.feed) }, f.text)));
   const box = h('div.as-fo-feeds');
   const refresh = h('span.as-fo-refresh', feeds.map(f => jobBtn('feed:' + f.feed, () => [icon('repeat', 20, 1.9)], () => {
-    if (E.isLent()) { E.regen(); return; }
     if (f.feed === 'follow' && !(state.forum.follows || []).length) { toast('还没有关注的人'); return; }
     feedTo(f.feed);
   })));
@@ -410,14 +409,14 @@ function homePane(feeds, isHome) {
       made[f] = h('div'); box.append(made[f]);
       E.load().then(d => {
         made[f].append(liveList(feedOf(f), d.posts.filter(feedOf(f))));
-        made[f].querySelector('.as-empty')?.append(h('div.as-fo-emptybtn', jobBtn('feed:' + f, () => ['刷新'], () => refresh.querySelector(`[data-job="feed:${f}"]`).click(), 'button.as-btn.as-btn--secondary')));
+        if (!E.isLent()) made[f].querySelector('.as-empty')?.append(h('div.as-fo-emptybtn', jobBtn('feed:' + f, () => ['刷新'], () => refresh.querySelector(`[data-job="feed:${f}"]`).click(), 'button.as-btn.as-btn--secondary')));
         applyTexts();
       });
     }
     for (const [k, el] of Object.entries(made)) el.hidden = k !== f;
   }
   return { el: box, title: sw, left: [],
-    right: [navBtn('search', '搜索', () => openSearch('')), trTog(), refresh, ...E.isLent() ? [] : [h('span.as-fo-navpost', navBtn('edit', word('forum.post.new'), () => compose(R.feed)))]],   // TA 手机里不替 TA 发帖
+    right: [navBtn('search', '搜索', () => openSearch('')), trTog(), !E.isLent() && refresh, ...E.isLent() ? [] : [h('span.as-fo-navpost', navBtn('edit', word('forum.post.new'), () => compose(R.feed)))]],   // TA 手机里不替 TA 发帖
     first: () => show(cur), feed: () => cur };
 }
 /* ---------- 消息：动态（关注的人新发的）/ 提醒（评论、赞）/ 私信；样子定有哪几栏 ---------- */
@@ -568,7 +567,7 @@ function mePane(p) {
 /** 发现 / 小组页：样子放哪些积木；发现页第一块是搜索框时放到顶栏 */
 function blocksPane(kind, title) {
   const bl = look().layout[kind] || [], top = kind === 'discover' && bl[0] === 'search';
-  const right = [trTog(), ...(kind === 'discover' ? [jobBtn('feed:global', () => [icon('repeat', 20, 1.9)], () => feedTo('global'))] : [])];
+  const right = [trTog(), ...(kind === 'discover' && !E.isLent() ? [jobBtn('feed:global', () => [icon('repeat', 20, 1.9)], () => feedTo('global'))] : [])];
   return { el: h('div.as-fo-blocks', (top ? bl.slice(1) : bl).map(b => BLOCK[b]())), title: top ? BLOCK.search() : title, right };
 }
 export function open() {
@@ -771,7 +770,7 @@ function userView(by, host) {
   const as = mine && (E.accOf(by.id) || {}).as;   // 查手机里用 TA 的身份看：粉丝数照你平时看 TA 主页的那个算
   const seed = hash(as || key), fans = b ? b.fans : mine && !as ? 0 : w.v ? 2e4 + seed % 5e5 : 50 + seed % 5000;   // 有 V 的粉丝多
   const list = h('div.as-fo-list.is-user');
-  const more = mine || E.isYours(by) ? null : jobBtn('more:' + key, () => ['看看 TA 还发了什么'], () => go('more:' + key, '正在刷新…', s => E.feed(b ? 'global' : 'local', {
+  const more = mine || E.isYours(by) || E.isLent() ? null : jobBtn('more:' + key, () => ['看看 TA 还发了什么'], () => go('more:' + key, '正在刷新…', s => E.feed(b ? 'global' : 'local', {
     count: 3, only: by.k === 'bot' ? ['b:' + by.id] : by.k === 'c' ? ['c:' + by.id] : [], pick: `只由「${w.name}」发，${by.k === 'n' ? '这是一个普通网友，' : ''}写 TA 最近会发的` }, s)).then(got => { if (got) { landed(got); toast('刷到了'); } }),
   'button.as-btn.as-btn--secondary.as-fo-morebtn');
   const bi = (ic, label, onclick) => h('button.as-fo-ubar__item', { onclick }, icon(ic, 20, 1.8), label);
@@ -802,8 +801,8 @@ function userView(by, host) {
     list.classList.toggle('has-pinbg', !!(dr.pinbg || dr.pinbgfill));
     [ubar, tb].forEach(u0 => u0 && paintBar(u0, dr));
   }
-  // 查手机里看 TA 自己的主页：多一栏草稿箱（生成时 AI 写的）
-  const ta = mine && state.forum.ta, more2 = ta ? [['草稿箱', ta.drafts]].map(([t, ps]) => [t, h('div.as-fo-list.is-user', { hidden: true },
+  // 查手机里看 TA 自己的主页：以前生成过草稿的多一栏草稿箱（现在不生成了）
+  const ta = mine && state.forum.ta, more2 = ta && ta.drafts.length ? [['草稿箱', ta.drafts]].map(([t, ps]) => [t, h('div.as-fo-list.is-user', { hidden: true },
     ps.length ? ps.map(p => t === '草稿箱' ? h('article.as-fo-post.as-fo-draft', p.title ? h('div.as-fo-post__title', p.title) : null, ...tx(p, 'as-fo-post__text')) : card(p)) : empty('还没有'))]) : [];
   const tabs = h('div.as-fo-user__tabs', tab, tabOf('相册', true), ...more2.map(([t, el]) => tabOf(t, false, el))), acc = mine && E.accOf(by.id), O = () => acc || E.over(by);   // 我的号的资料 / 我给别人改过的资料
   // 上面这块（头像、名字、V、认证、简介、橙色小字、数字）：改了资料只把这一块换掉
@@ -912,7 +911,7 @@ function userView(by, host) {
 /* ---------- 小组页（豆瓣的小组 / 微博的超话、同城、树洞 / 推特的社群） ---------- */
 function openBoard(id) {
   const g = E.groupOf(id); if (!g) return;
-  const pg = page({ app: 'forum', id: 'forum-board', title: g.name, back: true, right: [trTog(), jobBtn('feed:' + id, () => [icon('repeat', 20, 1.9)], () => feedTo(id)), !E.isLent() && navBtn('edit', word('forum.post.new'), () => compose(id))] });
+  const pg = page({ app: 'forum', id: 'forum-board', title: g.name, back: true, right: [trTog(), !E.isLent() && jobBtn('feed:' + id, () => [icon('repeat', 20, 1.9)], () => feedTo(id)), !E.isLent() && navBtn('edit', word('forum.post.new'), () => compose(id))] });
   const join = !g.base && h('button.as-fo-join' + (g.joined ? '.is-on' : ''), { onclick: () => { g.joined = !g.joined; commit('forum'); join.classList.toggle('is-on', g.joined); join.replaceChildren(W(g.joined ? 'forum.joined' : 'forum.join')); applyTexts(); } }, W(g.joined ? 'forum.joined' : 'forum.join'));
   const list = h('div');
   pg.body.append(h('div.as-fo-boardhead', h('span.as-fo-board__icon', g.name.slice(0, 1)), h('div.as-fo-boardhead__main', h('b.as-fo-boardhead__name', g.name),
@@ -922,7 +921,7 @@ function openBoard(id) {
 }
 /* ---------- 热搜（热榜）整页 ---------- */
 function openHot() {
-  const pg = page({ app: 'forum', id: 'forum-hot', title: word('forum.hot.title'), back: true, right: [jobBtn('feed:global', () => [icon('repeat', 20, 1.9)], () => feedTo('global'))] });
+  const pg = page({ app: 'forum', id: 'forum-hot', title: word('forum.hot.title'), back: true, right: [!E.isLent() && jobBtn('feed:global', () => [icon('repeat', 20, 1.9)], () => feedTo('global'))] });
   pg.body.append(BLOCK.hotlist());
   nav.push(pg.el); applyTexts();
 }
@@ -933,7 +932,7 @@ function openSearch(q0) {
   const find = async () => {
     const k = q.value.trim(), d = await E.load();
     const hit = k ? d.posts.filter(p => !p.quiet && [p.title, p.text, p.tr, E.who(p.by).name].some(x => x && x.includes(k))) : [];
-    res.replaceChildren(...hit.map(p => card(p)), k ? jobBtn('feed:global', () => [`全网搜「${k}」`], () => feedTo('global', { pick: `都围绕这个话题：${k}` }).then(got => { if (got) find(); }), 'button.as-btn.as-btn--secondary.as-fo-morebtn') : null);
+    res.replaceChildren(...hit.map(p => card(p)), k && !E.isLent() ? jobBtn('feed:global', () => [`全网搜「${k}」`], () => feedTo('global', { pick: `都围绕这个话题：${k}` }).then(got => { if (got) find(); }), 'button.as-btn.as-btn--secondary.as-fo-morebtn') : null);
     applyTexts();
   };
   q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) find(); });

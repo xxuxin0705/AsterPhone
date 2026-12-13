@@ -33,7 +33,6 @@ let lent = false;
 /** 查手机：借一份换了身份的帖子给论坛看（d 空 = 还回去，下次重新读真的）；借着的时候不存盘 */
 export function lend(d) { lent = !!d; D = d || null; if (d) Dkey = win.key; }
 export const isLent = () => lent;
-export const regen = () => D.regen();   // 查手机里点刷新：重新写 TA 的论坛
 export async function save() { if (!D) return;   // 查手机里出评论、生图还没回来就退出了：借的那份已经还了，别拿空的去存
   if (!lent) await kvSet('forum:' + Dkey, D); else await D.persist?.().catch(e => log('error', '查手机', '论坛没存上：' + e.message, e)); commit('forum'); }   // 借着时：TA 那份存到查手机里（as.js）
 export const isReal = id => lent && !!D.real?.has(id);   // 查手机里：这条是你论坛里本来就有的

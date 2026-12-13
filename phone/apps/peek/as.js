@@ -3,7 +3,6 @@
 import { state, shadow, commit, nickOf } from '../../core/store.js';
 import * as nav from '../../core/nav.js';
 import { log } from '../../core/log.js';
-import { toast } from '../../core/ui.js';
 import { myAvatar, myName } from '../../core/promptstore.js';
 import { charLists } from '../../core/music.js';
 import { nameOf, takeTr } from '../chat/engine.js';
@@ -16,36 +15,15 @@ function show(el, back) { const old = el._onLeave; el._onLeave = () => { old && 
 export async function forumAs(c) {
   if (shadow.forum) return;
   const E = await import('../forum/engine.js'), { open, stopJobs } = await import('../forum/forum.js'), G = await import('./gen.js');
-  // TA 手机里点刷新：只重新写 TA 的论坛这一块（一次 AI），写好了照新的再借一次，新页画好再换上去。
-  // mine：这次刷新发起的那次生成（再点一下只取消它）；gone：已经退出了；swapping：正换着数据，这时退出等换完再收尾
-  let mine = null, gone = false, swapping = false;
-  async function regen() {
-    const j = G.running(); if (j) { if (j === mine) j.ac.abort(); else toast('正在生成，等它写完'); return; }
-    let ok = false; try { await cur.persist(); } catch (e) { log('error', '查手机', '论坛没存上：' + e.message, e); toast('没存上，这次不刷新'); return; }
-    const run = G.make(c, ['论坛'], () => { ok = true; }); mine = G.running(); await run; mine = null;
-    if (!ok || gone) return;
-    while (nav.top()?.el !== home && nav.depth() > 1) nav.pop();   // 开着的帖子页拿的是旧那份的帖：先回首页
-    const old = cur, fake = state.forum; swapping = true;
-    try {
-      await old.persist();   // 等 AI 的时候点的关注、改的资料
-      stopJobs(); state.forum = shadow.forum; delete shadow.forum; E.lend(null);
-      cur = await lend();
-    } catch (e) { if (!shadow.forum) shadow.forum = state.forum; state.forum = fake; cur = old; E.lend(old); log('error', '查手机', '刷新后没换上：' + e.message, e); toast('刷新后没换上'); }
-    finally { swapping = false; }
-    if (gone) { quit(); return; }
-    if (cur === old) return;
-    const el = open(); await E.load(); await new Promise(r => setTimeout(r)); await Promise.all([...el.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
-    nav.swap(home, el); home = el;
-  }
   function quit() { stopJobs(); const p = cur.persist(); state.forum = shadow.forum; delete shadow.forum; E.lend(null); commit('forum');
     p.catch(e => log('error', '查手机', '论坛没存上：' + e.message, e)); }
-  let cur = await lend(), home = open();
-  show(home, () => { gone = true; if (!swapping) quit(); });
+  const cur = await lend();
+  show(open(), quit);
 
   async function lend() {
     const real = state.forum, D = await E.load(), w = E.who({ k: 'c', id: c.id });
-    // 生成时 AI 写的：小号发的、TA 评论转发过的别人的帖（推荐）、草稿、关注的号、和网友的私信（只在这里看得到，不存进你的论坛）
-    // TA 大号发的、和你有关的（评论、私信）每次打开都直接读你论坛里的（D.posts / D.dms），两边一样。TA 在这里刷出来的、点的赞、关注存在查手机里（fo）；重新生成过（at 不一样）推荐那些换新
+    // 生成时 AI 写的：小号发的、TA 刷到的别人的帖（推荐）、赞过哪几条、关注的号、和网友的私信（只在这里看得到，不存进你的论坛）
+    // TA 大号发的、和你有关的（评论、私信）每次打开都直接读你论坛里的（D.posts / D.dms），两边一样。你在这里替 TA 点的赞、关注存在查手机里（fo）；重新生成过（at 不一样）推荐那些换新
     const P0 = await (await import('./gen.js')).load(c), L = P0.apps.论坛 || {}, fo = P0.fo, same = !!fo && fo.at === L.at, hide = new Set(L.hide || []), rows = (L.rows || []).map((r, i) => [r, i]).filter(([r, i]) => r.slice(1).some(Boolean) && !hide.has(i));
     const of = k => rows.filter(([r]) => r[0] === k);
     const nt = word('forum.title.need') === 'no', post = ([, i], j, by, title, body, likes, dev, cmts, reposts) => { const [text, tr] = takeTr(body || ''); return { id: 'pk' + i, board: 'global', by, title: nt ? '' : takeTr(title || '')[0].slice(0, 40), text, tr, img: '', pic: '', rp: '', dev: String(dev || '').trim().slice(0, 16), likes: parseInt(likes) || 3 + (text.length * 7) % 90, cmts: parseInt(cmts) || 0, reposts: parseInt(reposts) || 0, floors: [], at: Date.now() - (j + 1) * 9e6, ...(L.fl && { fl: L.fl }) }; };   // fl：正文第几楼时写的
@@ -89,6 +67,7 @@ export async function forumAs(c) {
     // 「推2」是生成时第 2 条推荐（删掉、空着的那几条占着位置，编号不错开）
     const recs = same ? [] : of('推荐').map(net), byId = new Map(recs.map(p => [p.id, p])), order = (L.rows || []).map((r, i) => r[0] === '推荐' ? byId.get('pk' + i) || null : undefined).filter(x => x !== undefined);
     if (!same) (await import('./gen.js')).hang(rows.map(x => x[0]), '推', order, E, new Set([myName(), ...Object.values(mine)]), taMe);
+    for (const n of of('点赞').flatMap(([r]) => String(r[1] || '').match(/\d+/g) || [])) { const p = order[n - 1]; if (p && !p.liked) Object.assign(p, { liked: true, lg: 1, likes: p.likes + 1 }); }   // 生成时写的 TA 赞过哪几条
     const rp2 = recs.flatMap(p => { const r = (p.rps || []).map(f => E.rpPost(p, f)); delete p.rps; return r; });
     const alts = alt ? of('小号').map((x, j) => ({ ...post(x, j, { k: 'me', id: 'ta2' }, '', x[0][1], x[0][3]), at: x[0][2], ...(x[0][4] && { st: x[0][4] }), hid: 1 })) : [];   // hid：TA 自己发的不进推荐，在「我」里看
     // 重新生成过：正文还在同一楼，上一批换掉（赞过、TA 评论过的留着）；楼变了旧的都留着。留下的换个 id，别和新生成的撞（转发跟着原帖走）
@@ -111,8 +90,7 @@ export async function forumAs(c) {
           dms: Object.fromEntries(Object.entries(lent.dms).filter(([k]) => !yours.has(k))) };
         const w = () => G.edit(c.id, d => { d.fo = snap; });
         return w().catch(() => new Promise(r => setTimeout(r, 2000)).then(w));   // 存不上：隔一会儿拿同一份再试一次（退出后 state.forum 已经换回你的，不能重新取）
-      },
-      regen };
+      } };
     E.lend(lent);
     return lent;
   }
