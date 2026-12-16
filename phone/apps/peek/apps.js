@@ -395,7 +395,7 @@ export const VIEWS = {
       const up = () => { top.classList.toggle('is-over', b.scrollTop > 2); dates(); }; b.addEventListener('scroll', up, { passive: true }); up(); });
     return [top, box, bar];
   },
-  // AI：一个群，TA 和六个 AI，白底蓝泡。一行：时间｜谁说的｜内容；「系统」是中间的小灰字，「DeepSeek（想）」是它答之前露出来的那段。以前一对一的那种（四格）不显示了
+  // AI：一个群，TA 和六个 AI，白底蓝泡。一行：时间｜谁说的｜内容；「系统」是中间的小灰字，「DeepSeek（想）」是它答之前露出来的那段，收着，点一下展开。以前一对一的那种（四格）不显示了
   // 头像默认是名字的第一个字，点一下换成自己的图（各家的图标自己传；存在 kv 的 peek:aiava，看谁的手机都一样），有图的不再写名字
   AI: (R, push, D) => {
     const L = aiRows(R, D.name), box = h('div.pk-ais');
@@ -411,7 +411,7 @@ export const VIEWS = {
       return [gap ? h('small.pk-meta.is-gap', when(m.t, true)) : null,
         m.who === '系统' ? h('small.pk-meta.is-gap', m.text) : m.me ? h('div.pk-bub.is-me', m.text)
           : h('div.pk-ai', first ? h('button.pk-ai__ava', { 'data-ai': m.who, 'aria-label': m.who + '的头像', style: { '--c': AIHUE[m.who] || '#8e8e93' }, onclick: () => pick(m.who) }) : h('i.pk-ai__ava'),
-            h('div', first ? h('small.pk-by', { 'data-ai': m.who }, m.who) : null, h('div' + (m.think ? '.pk-ai__think' : '.pk-bub'), m.text)))]; }).flat());
+            h('div', first ? h('small.pk-by', { 'data-ai': m.who }, m.who) : null, m.think ? h('details.pk-ai__think', h('summary', `已深度思考（用时 ${Math.max(2, Math.round(m.text.length / 9))} 秒）`), h('div', m.text)) : h('div.pk-bub', m.text)))]; }).flat());
     [...new Set(L.filter(m => !m.me).map(m => m.who))].forEach(show);
     return [box];
   },
