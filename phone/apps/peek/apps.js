@@ -1,6 +1,6 @@
 // TA 手机里的各个应用，照苹果自带应用的样子排。每个：rows（AI 写的一行行）→ 页面里的内容；push(标题, 内容, 类名) 再盖一层详情。
-import { h, sortZh, onLongPress } from '../../core/util.js';
-import { icon, actionSheet, dialog, busy, toast, sheet } from '../../core/ui.js';
+import { h, sortZh, onLongPress, pickFile } from '../../core/util.js';
+import { icon, actionSheet, dialog, busy, toast, sheet, cropImage } from '../../core/ui.js';
 import { kvGet, kvSet, kvDel, contact, state, commit, nickIn } from '../../core/store.js';
 import { generateImage, resolveConn, flat, lookOf } from '../../core/api.js';
 import * as time from '../../core/time.js';
@@ -185,6 +185,12 @@ function tabs(names, show) {
 }
 const groupBy = (R, k) => { const m = new Map(); R.forEach(r => (m.get(r[k]) || m.set(r[k], []).get(r[k])).push(r)); return [...m]; };
 
+const AIPICS = {}, AIHUE = { 豆包: '#5b8cff', Gemini: '#8e7bef', Claude: '#d97757', GPT: '#3a3a3c', DeepSeek: '#4d6bfe', 罗伯特: '#ff8200' };
+const aiReady = kvGet('peek:aiava').then(x => { Object.assign(AIPICS, x); }); aiReady.catch(() => {});
+const AIAS = [[/gpt/i, 'GPT'], [/deep\s*seek/i, 'DeepSeek'], [/gemini/i, 'Gemini'], [/claude/i, 'Claude'], [/豆包/, '豆包'], [/罗伯特/, '罗伯特'], [/^系统/, '系统']];
+/** AI 群里能排出来的那几句：{ t, who, me, think, text }。名字写得不太一样的（ChatGPT、带空格、带冒号）认成同一个；TA 自己那句写成名字（me）的也算自己；内容里带「｜」被切开的拼回去；以前一对一的那种（标题｜自己 / AI｜内容）不要 */
+export const aiRows = (R, me) => R.filter(r => r[2] && !(r[3] && /^(自己|AI)$/.test(String(r[2]).trim()))).map(r => { const raw = String(r[1] || '').trim().replace(/[:：]$/, ''), think = /[（(]\s*(想|思考)[^）)]*[）)]/.test(raw), n = raw.replace(/\s*[（(][^）)]*[）)]\s*$/, '').trim();
+  return { t: r[0], who: (AIAS.find(([re]) => re.test(n)) || [0, n])[1], me: /^自己$/.test(n) || (!!me && n === me), think, text: r.slice(2).filter(Boolean).join('｜') }; });
 // 消息：你手机里真有的（和你的私聊、TA 在的群）排前面，后面是 AI 写的 TA 和别人的聊天；都从 TA 那边看，TA 说的在右边
 function chats(R, D) {
   const note = (R.find(r => r[0] === '备注') || [])[2], drafts = R.filter(r => r[0] === '草稿'), by = groupBy(R.filter(r => r[0] !== '备注' && r[0] !== '草稿'), 0);
@@ -389,9 +395,25 @@ export const VIEWS = {
       const up = () => { top.classList.toggle('is-over', b.scrollTop > 2); dates(); }; b.addEventListener('scroll', up, { passive: true }); up(); });
     return [top, box, bar];
   },
-  AI: (R, push) => {
-    const box = list(), names = [...new Set(R.map(r => r[0]))];
-    return [tabs(names, k => box.replaceChildren(...groupBy(R.filter(r => r[0] === k), 1).map(([title, L]) => h('button.pk-row.is-col', { onclick: () => push(k, L.map(r => h('div.pk-bub' + (/自己/.test(r[2]) ? '.is-me' : ''), r[3])), 'pk-sms.pk-im') }, h('b', title), h('span', L[L.length - 1][3]))))), box];
+  // AI：一个群，TA 和六个 AI，白底蓝泡。一行：时间｜谁说的｜内容；「系统」是中间的小灰字，「DeepSeek（想）」是它答之前露出来的那段。以前一对一的那种（四格）不显示了
+  // 头像默认是名字的第一个字，点一下换成自己的图（各家的图标自己传；存在 kv 的 peek:aiava，看谁的手机都一样），有图的不再写名字
+  AI: (R, push, D) => {
+    const L = aiRows(R, D.name), box = h('div.pk-ais');
+    const show = n => box.querySelectorAll('[data-ai]').forEach(e => { if (e.dataset.ai !== n) return; if (e.tagName === 'SMALL') e.hidden = !!AIPICS[n]; else { e.style.backgroundImage = AIPICS[n] ? `url("${AIPICS[n]}")` : ''; e.style.backgroundColor = AIPICS[n] ? 'transparent' : ''; e.textContent = AIPICS[n] ? '' : n[0]; } });
+    const pick = async n => {
+      try { await aiReady; } catch (e) { return toast('头像读不出来：' + e.message); }   // 没读到以前存的就别存：会把别的头像盖掉
+      const v = AIPICS[n] ? await actionSheet(n, [{ value: 'new', label: '换一张' }, { value: 'off', label: '不用图', danger: true }]) : 'new'; if (!v) return;
+      if (v === 'off') delete AIPICS[n];
+      else { const f = await pickFile(), u = f && await cropImage(f, 1, 120, true); if (!u) return; AIPICS[n] = u; }
+      show(n); kvSet('peek:aiava', AIPICS).catch(e => toast('头像没存上：' + e.message));
+    };
+    box.append(...L.map((m, i) => { const p = L[i - 1], gap = !p || far(p.t, m.t), first = gap || p.who !== m.who || p.me;
+      return [gap ? h('small.pk-meta.is-gap', when(m.t, true)) : null,
+        m.who === '系统' ? h('small.pk-meta.is-gap', m.text) : m.me ? h('div.pk-bub.is-me', m.text)
+          : h('div.pk-ai', first ? h('button.pk-ai__ava', { 'data-ai': m.who, 'aria-label': m.who + '的头像', style: { '--c': AIHUE[m.who] || '#8e8e93' }, onclick: () => pick(m.who) }) : h('i.pk-ai__ava'),
+            h('div', first ? h('small.pk-by', { 'data-ai': m.who }, m.who) : null, h('div' + (m.think ? '.pk-ai__think' : '.pk-bub'), m.text)))]; }).flat());
+    [...new Set(L.filter(m => !m.me).map(m => m.who))].forEach(show);
+    return [box];
   },
   屏幕使用时间: R => { const max = Math.max(...R.map(r => +r[1] || 0), 1), all = R.reduce((a, r) => a + (+r[1] || 0), 0), hm = m => (m >= 60 ? Math.floor(m / 60) + ' 小时 ' : '') + (m % 60) + ' 分钟';
     return [h('div.pk-day', '今天'), h('div.pk-card', h('b.pk-big', hm(all))), list(R.map(([n, m]) => h('div.pk-row', h('div', h('b', n), h('i.pk-bar', { style: { width: (+m || 0) / max * 100 + '%' } })), h('time', hm(+m || 0)))))]; },

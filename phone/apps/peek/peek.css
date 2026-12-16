@@ -123,6 +123,15 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 .pk-sw.is-on { background: #34c759; } .pk-sw.is-on::after { translate: 20px; }
 .pk-im .pk-bub.is-me { background: #007aff; }
 .pk-by { margin: 6px 0 0 13px; font-size: 12px; color: var(--pk-sub); }
+.pk-app:has(.pk-ais) { --pk-bg: var(--pk-page); }
+.pk-ais { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; font-size: 16px; }
+.pk-ais .pk-bub { max-width: 100%; white-space: pre-wrap; word-break: break-word; } .pk-ais > .pk-bub.is-me { max-width: 78%; margin: 6px 0; background: #007aff; }
+.pk-ai { display: flex; align-items: flex-start; gap: 8px; max-width: 88%; } .pk-ai > div { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.pk-ai__ava { flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--c, none) center / cover; color: #fff; font-size: 16px; font-weight: 600; line-height: 36px; text-align: center; font-family: inherit; cursor: pointer; }
+.pk-ai .pk-by { margin: 0 0 0 2px; } .pk-ai .pk-by[hidden] { display: none; }
+.pk-ai__think { padding: 2px 0 2px 10px; border-left: 2px solid var(--pk-line); font-size: 14px; line-height: 1.45; color: var(--pk-sub); white-space: pre-wrap; }
+.pk-ais .pk-meta.is-gap { margin: 10px 0 4px; font-size: 13px; }
+.is-dark .pk-ais > .pk-bub.is-me { background: #0a84ff; }
 .pk-row span em { font-style: normal; color: #ff3b30; }
 .pk-big { font-size: 28px; }
 .pk-bar { display: block; height: 6px; border-radius: 3px; background: var(--tint); min-width: 4px; }
