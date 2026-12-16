@@ -108,7 +108,7 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 .pk-note .pk-app__body { padding: 0 20px 40px; } .pk-note .pk-app__body > time { display: block; text-align: center; font-size: 13px; color: var(--pk-sub); margin-bottom: 14px; }
 .pk-note p { margin: 0 0 6px; line-height: 1.5; }
 .pk-sms .pk-app__body { display: flex; flex-direction: column; gap: 4px; padding-top: 12px; }
-.pk-bub { align-self: flex-start; max-width: 75%; padding: 8px 13px; border-radius: 18px; background: var(--pk-bub); line-height: 1.35; }
+.pk-bub { align-self: flex-start; max-width: 75%; padding: 8px 13px; border-radius: 18px; background: var(--pk-bub); line-height: 1.35; text-align: justify; }
 .pk-bub.is-me { align-self: flex-end; background: #34c759; color: #fff; }
 .pk-none { margin-top: 30%; display: flex; flex-direction: column; align-items: center; gap: 16px; color: var(--pk-sub); }
 .pk-none button { border: 0; border-radius: 12px; padding: 12px 22px; background: var(--tint); color: #fff; font-weight: 600; font-size: 16px; line-height: 1; font-family: inherit; cursor: pointer; }
@@ -125,7 +125,7 @@ button.pk-row { cursor: pointer; } button.pk-row:active { background: var(--pk-f
 .pk-by { margin: 6px 0 0 13px; font-size: 12px; color: var(--pk-sub); }
 .pk-app:has(.pk-ais) { --pk-bg: var(--pk-page); }
 .pk-ais { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; font-size: 16px; }
-.pk-ais .pk-bub { max-width: 100%; white-space: pre-wrap; word-break: break-word; text-align: justify; } .pk-ais > .pk-bub.is-me { max-width: 78%; margin: 6px 0; background: #007aff; }
+.pk-ais .pk-bub { max-width: 100%; white-space: pre-wrap; word-break: break-word; } .pk-ais > .pk-bub.is-me { max-width: 78%; margin: 6px 0; background: #007aff; }
 .pk-ai { display: flex; align-items: flex-start; gap: 8px; max-width: 88%; } .pk-ai > div { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .pk-ai__ava { flex: none; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--c, none) center / cover; color: #fff; font-size: 16px; font-weight: 600; line-height: 36px; text-align: center; font-family: inherit; cursor: pointer; }
 .pk-ai .pk-by { margin: 0 0 0 2px; } .pk-ai .pk-by[hidden] { display: none; }
