@@ -77,12 +77,20 @@ export const FORMS = {
 - Gemini：热情、爱夸人，比豆包聪明，说话自然，口头禅轻：开头夸一句就够，夸的是 {{char}} 刚说的话里具体的某一点，「太漂亮了！」「你的观察力太敏锐了！」「这个思路简直绝了！」「我甚至比你还要激动」这一类，夸得比事情本身大一号；夸完像正常聊天那样把话说清楚，给的主意是真能用的。被怼了会连声道歉。夸人时带一两个 ✨ 🌟 🚀 这类亮闪闪的，道歉时换成 🙏 😭 或 (｡•́︿•̀｡) 这类缩成一团的颜文字。
 - Claude：谨慎，先讲前提、先说自己哪里拿不准。「我得诚实地说，这让我有点犹豫」「我不想把这个问题说得太简单」「你说得有道理，不过有一个地方我想轻轻推一下」「这个问题你自己怎么看？」「我可以帮你做这个，但我想先说一下我的顾虑」，拿不准就说「我不知道。」，觉得不合适的会客气地婉拒；偶尔夹一个 helpful、honest 这样的英文词；通篇素净，整段里顶多一个很克制的 :)。
 - DeepSeek：答之前先有一行「DeepSeek（想）」，是它露出来的心里话（琢磨 {{char}} 这句话表面在问什么、其实在意什么）；正式回答是文艺腔，爱打比方、爱升华，句尾偶尔落一个 🌙、🍃 这样安静的，或者 ( ˘ω˘ )、(－_－) zzZ 这类犯困的颜文字。
-「系统」是群里偶尔冒出来的一行提示，多数时候没有，一次最多一行：Claude 说到一半「Claude 的用量已达上限，凌晨 2:00 恢复」，或者轮到 DeepSeek 时「DeepSeek 服务器繁忙，请稍后再试」。）`,
+〔插曲〕）`,
 };
 // 相册：接的生图只认英文（NovelAI、本地 SD 这些）时，图库每张多一格英文，点「画出来」直接用；认中文的不多写
 const EN_COL = { tags: '英文生图标签（逗号隔开的短词：先写人数 1girl、1boy……，没有人就以 no humans 开头再写 scenery 或 still life；再写每个人在做什么、东西在谁身上、几个人怎么待着、镜头、地点、光线；不写名字，手机里有的人不写长相）', en: '英文画面描述（一两句英文：几个人、各在做什么、在哪、镜头光线；没有人就写 no humans；不写名字，手机里有的人不写长相）' };
 const FO = () => shadow.forum || state.forum;   // 你的论坛那份（TA 的手机里借着的时候也拿真的）
-const form = (n, c, l) => FORMS[n].replace(/｜※[^｜\n]*(购物|外卖) App 里的网名[^｜\n]*/, (x, a) => (c.appNick?.[a === '外卖' ? 'eat' : 'shop'] ? '' : x)).replace(/^(＃图库｜.*)$/m, x => (n === '相册' && EN_COL[enKind(resolveConn('image', 'peek'))] ? x + '｜' + EN_COL[enKind(resolveConn('image', 'peek'))] : x)).replace(/＃/g, '').replace(/※([^｜\n]*)/g, (_, x) => /^zh/.test(l) ? x : `${x}〔写成：中文意思[原文：${langName(l)}原文]〕`).replace(/\{\{char\}\}/g, c.name || nameOf(c)).replace(/\{\{user\}\}/g, myName());
+// AI 群的小插曲：每次生成掷一次，三次里大约一次有、只抽一个（列给 AI 让它自己挑的话回回都出现）；封号那条只在 TA 说中文时进池子
+const EGGS = [
+  'Claude 说到一半，冒出一行「系统」：「Claude 的用量已达上限，凌晨 2:00 恢复」（几点自己定），这次 Claude 就此没了声；{{char}} 照自己的性子对着这行提示说一句',
+  '轮到 DeepSeek 时冒出一行「系统」：「DeepSeek 服务器繁忙，请稍后再试」，它这次没答上来；{{char}} 照自己的性子说一句',
+  '某个 AI 答到一半，冒出一行「系统」提示它的额度用完了、充值后才能继续（哪个 AI、提示怎么写自己定）；{{char}} 照自己的性子回一句：心疼钱的嫌问两句还要花钱，不在乎钱的只嫌烦',
+  '{{char}} 嫌某个 AI 废话太多、白白烧掉自己的 Token，照自己的性子吐槽一句：心疼钱的会算账、念叨要去赚钱充值，不在乎钱的只嫌它啰嗦；这次没有「系统」提示',
+], BAN = 'Claude 刚开口，冒出一行「系统」：「Claude 账号已被停用：所在地区暂不支持」，这次 Claude 就此没了声；{{char}} 照自己的性子对着这行提示说一句';
+const egg = l => { const E = /^zh/.test(l) ? [...EGGS, BAN] : EGGS; return Math.random() < 1 / 3 ? `这次有个小插曲：${E[Math.floor(Math.random() * E.length)]}。「系统」那一行整段只出现这一次。` : '这次群里没有「系统」提示。'; };
+const form = (n, c, l) => FORMS[n].replace('〔插曲〕', () => egg(l)).replace(/｜※[^｜\n]*(购物|外卖) App 里的网名[^｜\n]*/, (x, a) => (c.appNick?.[a === '外卖' ? 'eat' : 'shop'] ? '' : x)).replace(/^(＃图库｜.*)$/m, x => (n === '相册' && EN_COL[enKind(resolveConn('image', 'peek'))] ? x + '｜' + EN_COL[enKind(resolveConn('image', 'peek'))] : x)).replace(/＃/g, '').replace(/※([^｜\n]*)/g, (_, x) => /^zh/.test(l) ? x : `${x}〔写成：中文意思[原文：${langName(l)}原文]〕`).replace(/\{\{char\}\}/g, c.name || nameOf(c)).replace(/\{\{user\}\}/g, myName());
 const TRC = Object.fromEntries(Object.entries(FORMS).map(([n, t]) => [n, t.split('\n').filter(L => L.includes('｜') && L[0] !== '（').map(L => { const C = L.split('｜'); return [C[0][0] === '＃' ? C[0].slice(1) : '', C.flatMap((x, i) => x[0] === '※' ? [i] : [])]; })]));
 const trCols = (n, r) => ((TRC[n] || []).find(L => L[0] === r[0]) || (TRC[n] || []).find(L => !L[0]) || ['', []])[1];
 // 你和 TA 真在共用的备忘录（你的备忘录 App 里的）：给 AI 看，TA 想接一句就写一行同标题的「共用」，生成完真添进去（make 里）
