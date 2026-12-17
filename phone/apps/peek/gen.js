@@ -347,12 +347,18 @@ export async function make(c, names, done) {
       old = names.includes('相册') ? await noEn(c) : [];
       const days = names.includes('日历') ? await calList(c) : '', songs = names.includes('音乐') ? await songList(c) : '', fo = names.includes('论坛') ? await foList(c) : '';
       const pics = names.includes('备忘录') ? newInks(c) : [], images = await inkImages(pics);   // 共用的备忘录里新画的，TA 这次也一起看（和私聊里一样，看过就不再带）
-      const raw = await generate({ conn: connOf(), system: '', app: '查手机', stop, images, resume: S().fill ? S().fillMax || 3 : 0,
+      const world = await worldText(story + '\n' + history, [c], 'peek').catch(() => ''), ask = L => generate({ conn: connOf(), system: '', app: '查手机', stop, images: L.includes('备忘录') ? images : [], resume: S().fill ? S().fillMax || 3 : 0,
         prompt: compose('peek', { char: c.name || nameOf(c), user: myName(), persona: personaOf(c) || '（没有写）', user_persona: myPersona() || '（没有写）',
-          world: await worldText(story + '\n' + history, [c], 'peek').catch(() => ''), story, history, people: [myName(), ...friends().filter(x => x.id !== c.id).map(x => x.name || nameOf(x))].map(n => '- ' + n).join('\n'),
+          world, story, history, people: [myName(), ...friends().filter(x => x.id !== c.id).map(x => x.name || nameOf(x))].map(n => '- ' + n).join('\n'),
           time: now ? `${now.date.toLocaleDateString('zh-CN')} ${now.hh}:${String(now.mm).padStart(2, '0')}` : new Date().toLocaleString('zh-CN'),
-          count: S().count || 6, apps: names.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : n === '相册' ? askEn(old) : n === '日历' ? days : n === '音乐' ? songs : n === '论坛' ? fo : ''}`).join('\n'), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
-      const got = parse(oneLineSvg(raw));
+          count: S().count || 6, apps: L.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : n === '相册' ? askEn(old) : n === '日历' ? days : n === '音乐' ? songs : n === '论坛' ? fo : ''}`).join('\n'), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
+      const raw = await ask(names), got = parse(oneLineSvg(raw));
+      // 开了「断了自动续写」：AI 没被截断、自己停了，勾的应用还有没写的，再叫它只写缺的那几个，最多照那里选的次数（被截断的接着写另算，也是那个次数）；补的这次失败了，前面写好的照存
+      for (let k = 0, miss; S().fill && k < (S().fillMax || 3) && !stop.aborted && Object.values(got).some(r => r.length) && (miss = names.filter(n => !got[n]?.length)).length; k++) {
+        step = `还差 ${miss.join('、')}，接着写…`;
+        let more; try { more = parse(oneLineSvg(await ask(miss))); } catch (e) { if (stop.aborted) throw e; log('warn', '查手机', `补写 ${miss.join('、')} 没成：${e.message}`, e); break; }
+        miss.forEach(n => { if (more[n]?.length) got[n] = more[n]; });
+      }
       await toOrig(got, (d, n) => { step = `AI 写好了，有 ${n} 处没写全，机翻核对 ${d}/${n}…`; }, speakIn(c), stop);
       if (!Object.values(got).some(r => r.length)) throw new Error('AI 回的不是手机内容：' + String(raw).slice(0, 60));
       sawInks(c, pics, images);
