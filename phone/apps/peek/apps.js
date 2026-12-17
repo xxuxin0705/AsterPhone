@@ -51,7 +51,7 @@ export const when = (t, full) => {
 // 通讯录的头像：名字第一个字（自己那张是粉紫的）；有头像就放头像
 const face2 = (name, url, me = '') => h('i.pk-face2' + me, url ? { style: { backgroundImage: `url("${url}")` } } : null, url ? '' : String(name || '?').trim().slice(0, 1));
 // 不是中文的：AI 在后面附了「[翻译：…]」，显示时去掉，原文和中文都记在那几个字上
-const TR = /\s*[[［【]翻译[:：]\s*((?:[^[\]［］【】]|[[［【][^\]］】]*[\]］】])*)[\]］】]/;   // 翻译里可以再套一层括号（[图：…]）
+const TR = /\s*[[［【]翻译[:：]\s*((?:[^[\]［］【】]|[[［【](?:[^[\]［］【】]|[[［【][^\]］】]*[\]］】])*[\]］】])*)[\]］】]/;   // 翻译里可以再套两层括号（[图：[表情]…]）
 // 心声的几个情绪：AI 有时整串只在最后附一个翻译（「a、b、c[翻译：甲、乙、丙]」），个数对得上就拆成一个词一个翻译；括号里的顿号不拆
 const SEP = /[、,，](?![^[\]［］【】]*[\]］】])/;
 const moods = s => { const [a, z] = untr(s), A = a.split(SEP), Z = z.split(SEP);
@@ -429,7 +429,7 @@ export const VIEWS = {
         ...R.filter(r => r[0] !== '心声' && r[0] !== '涂鸦').map(r0 => { const k = ['便签', '清单', '草稿', '共用', '已删'].includes(r0[0]) ? r0[0] : '', r = k ? r0.slice(1) : r0;
           return r.length < 4 ? { r: r0, k: k === '已删' ? k : '便签', t: r[0], d: r[1], f: '', body: r[2] || '' } : { r: r0, k: k || '便签', t: r[0], d: r[1], f: k === '草稿' || k === '共用' ? '' : r[2] || '', to: r[2], body: r[3] || '' }; }).sort((a, b) => (day(b.d) || 0) - (day(a.d) || 0))];
       return { notes: all.filter(n => n.k !== '已删'), bin: all.filter(n => n.k === '已删') }; };
-    const lines = n => n.body.split('//').map(x => x.trim()).filter(Boolean), fo = n => untr(n.f)[0].trim().replace(/^备忘录$/, '');   // 没写文件夹的就在「备忘录」里：AI 写明了「备忘录」的也算同一个
+    const lines = n => n.body.split('//').map(x => x.trim()).filter(Boolean), fo = n => { const [a, z] = untr(n.f); return /^备忘录$/.test((z || a).trim()) ? '' : a.trim(); };   // 没写文件夹的就在「备忘录」里：AI 写明了「备忘录」（中文那半是也算）的也算同一个
     const sec = n => { const d = day(n.d); if (n.r?.[7]) return '置顶'; if (n.k === '心声') return ''; if (!d) return '更早'; const ago = (now - d) / 864e5;
       return ago < 7 ? '过去 7 天' : ago < 30 ? '过去 30 天' : d.getFullYear() === now.getFullYear() ? d.toLocaleDateString('zh-CN', { month: 'long' }) : d.getFullYear() + ' 年'; };
     const back = () => h('button.pk-glass.is-round', { 'aria-label': '返回', onclick: pop }, icon('back', 24, 2.4));

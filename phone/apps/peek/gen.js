@@ -248,7 +248,7 @@ const guess = apps => { const t = JSON.stringify(apps); return !/翻译[:：]/.t
 /** TA 现在说的语言（映像里选的，没选跟着设置） */
 export const speakIn = c => langFor('chat', chatForContact(c.id, false)?.cfg.speak);
 /* 换了 TA 说的语言：中文那版一直不变；外文那版要是和生成时不一样，从中文机翻（不花 API），记在 d.mt[语言]，再切回来就不用再翻 */
-const TRG = /[[［【]翻译[:：]\s*((?:[^[\]［］【】]|[[［【][^\]］】]*[\]］】])*)[\]］】]/g;
+const TRG = /[[［【]翻译[:：]\s*((?:[^[\]［］【】]|[[［【](?:[^[\]［］【】]|[[［【][^\]］】]*[\]］】])*[\]］】])*)[\]］】]/g;
 export async function relangPeek(c, D) {
   const l = speakIn(c); if (/^zh/.test(l) || l === (D.lang || l)) return false;
   const all = [...Object.values(D.apps).flatMap(a => a.rows.flat()), ...D.pairs.flatMap(x => x.msgs.map(m => m.text))];
@@ -279,15 +279,43 @@ const perOrig = s => { const m = (s.match(/[[［【]原文[:：]/g) || []).lengt
 // AI 有时把提示里的「〔写成：…〕」也抄进了格子：去掉这层壳，只留里面的 [原文：…]
 const unW = v => v.replace(/〔写成[:：]((?:[^〔〕]|〔[^〕]*〕)*)〕/g, (_, x) => (ORIG.exec(x) || [''])[0]);
 // 设的是说中文、AI 却照人设写了外文（日文、韩文、俄文、泰文）：也补上中文（only）。颜文字里常用的ヾゞノツっシ・Дω这些不算，要有好几个才算
-const foreign = p => (p.replace(/[ヽヾゞノツっッシ・ー]/g, '').match(/[\u3041-\u3096\u30a1-\u30fa]/g) || []).length >= 3 || /[\uac00-\ud7af]{2}|[\u0e01-\u0e5b]{2}|[\u0430-\u044f\u0410-\u042f]{3}/.test(p.replace(/[ДдωЗз]/g, ''));
-async function toOrig(got, say, only) {
+const KAO = /[ヽヾゞノツつっッシ・ー]/g, foreign = p => (p.replace(KAO, '').match(/[\u3041-\u3096\u30a1-\u30fa]/g) || []).length >= 3 || /[\uac00-\ud7af]{2}|[\u0e01-\u0e5b]{2}|[\u0430-\u044f\u0410-\u042f]{3}/.test(p.replace(/[ДдωЗз]/g, ''));
+// 中文：有汉字、一个假名都没有、也不是韩文俄文泰文（颜文字里零星的ヾゞつง щ 不算）
+const isZh = p => /[\u3400-\u9fff]/.test(p) && !/[\u3041-\u3096\u30a1-\u30fa]/.test(p.replace(KAO, '')) && !foreign(p);
+// 中文机翻成外文时，页面靠来认的记号留着不翻：引用「>」、勾、「划掉：」、「■」、配图「[图：…]」（括号一起留）、结尾的「×2」；共用便签（by）再加开头的「名字：」。记号在前在后都认，顺序随意
+const MARKS = [/^\s*[>＞》]\s*/, /^(?:[√✓✔☑○◯□☐]|\[[ xX]\])\s*/, /^划掉[:：]\s*/, /^[■●•]\s*/];
+const skin = (p, by) => { let a = '', s = p, m, go = true, fig = false;
+  if (by && (m = BY.exec(s))) { a += m[0]; s = s.slice(m[0].length); }
+  while (go) { go = false; for (const re of MARKS) if ((m = re.exec(s)) && m[0]) { a += m[0]; s = s.slice(m[0].length); go = true; } }
+  if ((m = /^[[［【][图図][:：]\s*([\s\S]*?)[\]］】]\s*$/.exec(s))) { a += '[図：'; s = m[1]; fig = true; }
+  const t = /(?<![A-Za-z])\s*[×xX]\s*\d+\s*$/.exec(s), b = (t ? t[0] : '') + (fig ? ']' : ''); if (t) s = s.slice(0, t.index);
+  return s.trim() ? [a, s, b] : null; };
+// l：TA 说的语言。每格都要两种：只写了外文的，机翻出中文；只写了中文的，中文照用、外文从中文机翻（中文是一定要有的）。sig 取消了就不翻了
+async function toOrig(got, say, l, sig) {
+  const only = /^zh/.test(l);
   const lone = [];
-  for (const [n, rows] of Object.entries(got)) for (const r of rows) { const tc = trCols(n, r);
-    r.forEach((v, i) => { if (typeof v !== 'string' || !v) return; const S = r[i] = perOrig(unW(v)).split(/(?<!:)\/\//).map(seg);
-      if (tc.includes(i)) S.forEach((p, k) => { if (/\p{L}/u.test(p) && !/[[［【]翻译[:：]|<svg/i.test(p) && (!only || foreign(p))) lone.push([S, k]); }); }); }   // TA 画的画（svg）不拿去机翻
-  if (lone.length) { say(lone.length); const Z = await zhOf(lone.map(([S, k]) => S[k])); Z.forEach((z, i) => { if (z) lone[i][0][lone[i][1]] += `[翻译：${z}]`; });
-    if (lone.some(([S, k]) => foreign(S[k])) && !Z.some((z, i) => z && foreign(lone[i][0][lone[i][1]].split('[翻译：')[0]))) log('warn', '查手机', `${lone.length} 处外文没配上中文`, new Error('AI 没写中文，免费翻译也没连上；这几处没有「译」，重新生成或者换个网络再试')); }
+  for (const [n, rows] of Object.entries(got)) for (const r of rows) { const tc = trCols(n, r), by = n === '备忘录' && r[0] === '共用';
+    r.forEach((v, i) => { if (typeof v !== 'string' || !v) return; const w = perLine(perOrig(unW(v)));
+      const t = (w.match(/[[［【]翻译[:：]/g) || []).length === 1 && /^([\s\S]*?)\s*[[［【]翻译[:：]\s*([\s\S]*)[\]］】]\s*$/.exec(w), cut = /(?<!:)\/\//;
+      const S = r[i] = (t && cut.test(t[2]) ? `${t[1].split(cut).join(' ')}[翻译：${t[2].split(cut).join(' ')}]` : w).split(cut).map(seg);   // 整格末尾附了一整段分了行的翻译、行数又对不上：两边各并成一段（不分行也比页面上拆乱强）
+      if (tc.includes(i)) S.forEach((p, k) => { if (/\p{L}/u.test(p) && !/[[［【]翻译[:：]|<svg/i.test(p) && (only ? foreign(p) : true)) lone.push([S, k, by]); }); }); }   // TA 画的画（svg）不拿去机翻
+  if (lone.length) await fill(lone, say, l, sig, only);
   for (const rows of Object.values(got)) for (const r of rows) r.forEach((v, i) => { if (Array.isArray(v)) r[i] = v.join('//'); });
+}
+async function fill(lone, say, l, sig, only) {
+  const cn = only ? [] : lone.filter(([S, k, by]) => isZh(S[k]) && skin(S[k], by)), fo = lone.filter(x => !cn.includes(x)), n = lone.length;
+  say(0, n);
+  const Z = await zhOf(fo.map(([S, k]) => S[k]), 'zh-CN', sig, d => say(d, n));
+  Z.forEach((z, i) => { const [S, k] = fo[i]; if (z) S[k] += `[翻译：${z}]`; });
+  const parts = cn.map(([S, k, by]) => skin(S[k], by)), O = await zhOf(parts.map(x => x[1]), l, sig, d => say(fo.length + d, n));
+  O.forEach((o, i) => { const [S, k] = cn[i], [a, , b] = parts[i]; if (o) S[k] = `${a}${o}${b}[翻译：${S[k]}]`; });
+  // 往外文翻出来和原样一样的：多半是只用汉字写的日文（「日記」「東京駅」），再往中文翻一次，好歹有个简体版
+  const kan = cn.filter((x, i) => !O[i] && !O.bad.has(i)), K = kan.length ? await zhOf(kan.map(([S, k]) => S[k]), 'zh-CN', sig, d => say(d, kan.length)) : [];
+  K.forEach((z, i) => { const [S, k] = kan[i]; S[k] += `[翻译：${z || S[k]}]`; });   // 两头翻都还是原样的（「OK」「日本」）：两边放一样的，也算两种都有
+  // 一格分了好几段、只有几段配上了的：没配上的那几段两边都放原样，页面才不会把别段的翻译当成整格的
+  for (const S of new Set(lone.map(x => x[0]))) if (S.length > 1 && S.some(p => /[[［【]翻译[:：]/.test(p))) S.forEach((p, k) => { if (/\p{L}/u.test(p) && !/[[［【]翻译[:：]|<svg/i.test(p)) S[k] = `${p}[翻译：${p}]`; });
+  const bad = Z.bad.size + O.bad.size + (K.bad?.size || 0);
+  if (bad && !sig?.aborted) log('warn', '查手机', `有 ${bad} 处只有一种语言`, new Error('AI 只写了中文或只写了外文，免费翻译也没连上，这几处没有「译」；重新生成或者换个网络再试'));
 }
 
 // 正在生成的那一次（放在模块里：退出再进来还是「取消」，不会又发一个）
@@ -323,7 +351,7 @@ export async function make(c, names, done) {
           time: now ? `${now.date.toLocaleDateString('zh-CN')} ${now.hh}:${String(now.mm).padStart(2, '0')}` : new Date().toLocaleString('zh-CN'),
           count: S().count || 6, apps: names.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : n === '相册' ? askEn(old) : n === '日历' ? days : n === '音乐' ? songs : n === '论坛' ? fo : ''}`).join('\n'), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
       const got = parse(oneLineSvg(raw));
-      await toOrig(got, n => { step = `AI 写好了，有 ${n} 处没写全，机翻核对…`; }, /^zh/.test(speakIn(c)));
+      await toOrig(got, (d, n) => { step = `AI 写好了，有 ${n} 处没写全，机翻核对 ${d}/${n}…`; }, speakIn(c), stop);
       if (!Object.values(got).some(r => r.length)) throw new Error('AI 回的不是手机内容：' + String(raw).slice(0, 60));
       sawInks(c, pics, images);
       return got;

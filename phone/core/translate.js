@@ -60,13 +60,15 @@ export async function translate(text, to = 'zh-CN') {
 let tavernOff = 0;
 /** 几句话各自的中文：并成一次免费机翻（一次 400 字以内，网址太长谷歌不收），不找 AI。
  *  翻出来和原样一样的（本来就是中文）、没翻成的给 ''——所以不用认是什么语言 */
-export async function zhOf(texts) {
-  const out = texts.map(() => ''), norm = x => x.replace(/[^\p{L}\p{N}]/gu, ''), put = (i, z) => { if (z && norm(z) !== norm(texts[i])) out[i] = z.trim(); };
-  for (let i = 0, j; i < texts.length; i = j) {
+export async function zhOf(texts, to = 'zh-CN', sig, tick) {   // to：翻成哪种（默认中文）；sig 取消了就不再翻；tick(翻好几条, 一共几条)；.bad 是没连上、没翻成的那几条
+  const out = texts.map(() => ''), bad = out.bad = new Set(), norm = x => x.replace(/[^\p{L}\p{N}]/gu, ''), put = (i, z) => { if (z == null) bad.add(i); else if (z && norm(z) !== norm(texts[i])) out[i] = z.trim(); };
+  for (let i = 0, j; i < texts.length && !sig?.aborted; i = j) {
     for (j = i + 1; j < texts.length && texts.slice(i, j + 1).join('\n').length < 400; j++);
-    const got = (await translate(texts.slice(i, j).join('\n'), 'zh-CN').catch(() => '')).split('\n');
-    if (got.length === j - i) got.forEach((z, k) => put(i + k, z));
-    else for (let k = i; k < j; k++) put(k, await translate(texts[k], 'zh-CN').catch(() => ''));   // 行数对不上（谷歌把行并了）：一句一句问
+    const got = await translate(texts.slice(i, j).join('\n'), to).catch(() => null);
+    if (got != null && got.split('\n').length === j - i) got.split('\n').forEach((z, k) => put(i + k, z));
+    else if (got == null && j - i === 1) put(i, null);   // 只有一句、已经问过没连上：不再问一遍
+    else for (let k = i; k < j && !sig?.aborted; k++) put(k, await translate(texts[k], to).catch(() => null));   // 没连上、行数对不上（谷歌把行并了）：一句一句问
+    tick?.(j, texts.length);
   }
   return out;
 }
