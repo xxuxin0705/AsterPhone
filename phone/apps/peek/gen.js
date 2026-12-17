@@ -90,7 +90,9 @@ const EGGS = [
   '{{char}} 嫌某个 AI 废话太多、白白烧掉自己的 Token，照自己的性子吐槽一句：心疼钱的会算账、念叨要去赚钱充值，不在乎钱的只嫌它啰嗦',
 ], BAN = 'Claude 刚开口，冒出一行「系统」：「Claude 账号已被停用：所在地区暂不支持」，这次 Claude 就此没了声；{{char}} 照自己的性子对着这行提示说一句';
 const egg = l => { const E = /^zh/.test(l) ? [...EGGS, BAN] : EGGS; return Math.random() < 1 / 3 ? `这次有个小插曲：${E[Math.floor(Math.random() * E.length)]}。除此之外群里没有别的「系统」提示。` : '这次群里没有「系统」提示。'; };
-const form = (n, c, l) => FORMS[n].replace('〔插曲〕', () => egg(l)).replace(/｜※[^｜\n]*(购物|外卖) App 里的网名[^｜\n]*/, (x, a) => (c.appNick?.[a === '外卖' ? 'eat' : 'shop'] ? '' : x)).replace(/^(＃图库｜.*)$/m, x => (n === '相册' && EN_COL[enKind(resolveConn('image', 'peek'))] ? x + '｜' + EN_COL[enKind(resolveConn('image', 'peek'))] : x)).replace(/＃/g, '').replace(/※([^｜\n]*)/g, (_, x) => /^zh/.test(l) ? x : `${x}〔写成：中文意思[原文：${langName(l)}原文]〕`).replace(/\{\{char\}\}/g, c.name || nameOf(c)).replace(/\{\{user\}\}/g, myName());
+// AI 群那段描述很长，AI 写到后面顾着演就忘了两种语言：说外语的，在最后再交代一遍（中文是看手机的人要看的）
+const AIBOTH = l => `\n（每一行的第三格都写成「中文[原文：${langName(l)}原文]」：先写中文，照这个人的口吻写，看手机的人只看得懂中文；后面紧跟方括号里的${langName(l)}原文。{{char}} 说的、每个 AI 说的、DeepSeek 想的，每一行都是这样。）`;
+const form = (n, c, l) => (n === 'AI' && !/^zh/.test(l) ? FORMS[n] + AIBOTH(l) : FORMS[n]).replace('〔插曲〕', () => egg(l)).replace(/｜※[^｜\n]*(购物|外卖) App 里的网名[^｜\n]*/, (x, a) => (c.appNick?.[a === '外卖' ? 'eat' : 'shop'] ? '' : x)).replace(/^(＃图库｜.*)$/m, x => (n === '相册' && EN_COL[enKind(resolveConn('image', 'peek'))] ? x + '｜' + EN_COL[enKind(resolveConn('image', 'peek'))] : x)).replace(/＃/g, '').replace(/※([^｜\n]*)/g, (_, x) => /^zh/.test(l) ? x : `${x}〔写成：中文意思[原文：${langName(l)}原文]〕`).replace(/\{\{char\}\}/g, c.name || nameOf(c)).replace(/\{\{user\}\}/g, myName());
 const TRC = Object.fromEntries(Object.entries(FORMS).map(([n, t]) => [n, t.split('\n').filter(L => L.includes('｜') && L[0] !== '（').map(L => { const C = L.split('｜'); return [C[0][0] === '＃' ? C[0].slice(1) : '', C.flatMap((x, i) => x[0] === '※' ? [i] : [])]; })]));
 const trCols = (n, r) => ((TRC[n] || []).find(L => L[0] === r[0]) || (TRC[n] || []).find(L => !L[0]) || ['', []])[1];
 // 你和 TA 真在共用的备忘录（你的备忘录 App 里的）：给 AI 看，TA 想接一句就写一行同标题的「共用」，生成完真添进去（make 里）
