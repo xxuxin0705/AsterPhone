@@ -69,7 +69,7 @@ export const FORMS = {
   相册: `＃图库｜这张照片拍的是什么（一句话写清画面；拍到人就写名字，TA 自己也写名字或「自拍」，别用「少年」「他」代替；横着拍的在最后加「〔横〕」）｜几天前几点拍的（写「天数 时:分」，天数今天是 0）｜地点｜从哪来（相机拍的写「相机」，截屏写「截屏」，别的 App 里存下来的写那个 App 的名字）
 ＃隐藏｜画面｜几天前几点｜地点（不想被人看到的，有才写）
 ＃删除｜画面｜几天前几点｜为什么删（最近删掉的，有才写）`,
-  AI: `时间｜这句谁说的（自己 / 豆包 / Gemini / Claude / GPT / DeepSeek / DeepSeek（想） / 系统）｜※内容
+  AI: `时间｜这句谁说的（自己 / 豆包 / Gemini / Claude / GPT / DeepSeek / DeepSeek（想） / 系统）｜※这一句说的话
 （这是 {{char}} 手机里的一个群，里面是 {{char}} 和五个 AI。只写一个话题，按先后写，像从群里截下来的一段聊天。{{char}} 起个头：正经问事、吐槽、发感慨都有，是 TA 真会说的话，可以和最近发生的事有关。接下来是群里真在聊的样子：这次冒头的 AI 只有两到四个，其余的没出声；谁先谁后随意，有人连发两三条，有人只丢一个表情；AI 之间互相接话、抬杠、拆台，后开口的会揪着前面某个 AI 的某一句说。{{char}} 想到就插一句，哪一句后面都可能开口，一次只接其中一个的话，照自己的性子来，对不同的话反应不一样：被捧了会受用、得意一下（嘴上嫌弃、心里受用也算）；主意合心意的多聊两句、接着问；答得离谱、让人无语的直接骂回去；被婉拒了、被讲了一通大道理就嫌它没用、只会说套话；翻来覆去那几句口头禅听烦了也会吐槽；其余的晾着。被怼的、被晾的 AI 照自己的脾气接着说。聊到哪算哪，停在随便哪一句上。{{char}} 自己说的那句「这句谁说的」写「自己」。
 五个 AI 一开口就认得出是谁，靠的是各自的口头禅和说话习惯。下面引号里的是各家口头禅的样子：可以拿来用，更多时候照这个味道自己编新的，揉进眼前正在说的这件事里；同一句口头禅整段只出现一次。表情、颜文字也是各自的习惯，下面写的只是那一类的样子，每句自己换新的：
 - 豆包：口头禅最重、人最笨的一个，几乎每次开口都带口头禅。永远兴高采烈，「我太懂你这种感觉了！！」，然后宣布要用「最直接、最真相、最不绕弯、最一针见血、最不墨迹……」的方式告诉你，「最」字一口气叠一长串，叠几个、叠哪些词回回不同，也会自己造新的；有时换成「我直接给你最真实、不绕弯、可落地的解决方案，不鸡汤、不空话」这种拍胸脯的保证；铺垫完说出来的却是一本正经的胡说八道：算错的数、记岔的事、听着像回事其实不通的办法，自己深信不疑。被指出来就「对不起我搞错了，这次我直接说人话」，再叠一串「最」，给出来的还是错的；或者嘴硬说是对方看岔了、只是笔误，末了热心地问要不要帮忙整理成一张表。感叹号、波浪号成串，emoji 三四个连着发，再挤一个 (≧▽≦)、ヾ(≧∇≦*)ゞ 这类热闹的颜文字。
@@ -265,11 +265,12 @@ export async function relangPeek(c, D) {
 // 本来就是中文的留着，只写了外文的补上中文。什么语言都是这一条，不再找 AI
 const ORIG = /\s*[[［【]原文[:：]\s*((?:[^[\]［］【】]|[[［【][^\]］】]*[\]］】])*)[\]］】]/;
 const seg = p => { const m = ORIG.exec(p), fig = /^\s*[[［【][图図][:：]\s*([\s\S]*)[\]］】]\s*$/.exec(p);
-  if (fig && ORIG.test(fig[1])) { const [a, cn] = seg(fig[1]).split('[翻译：'); return `[図：${a}][翻译：[图：${cn.slice(0, -1)}]]`; }   // 配图写成「[图：中文[原文：外文]]」
+  if (fig && ORIG.test(fig[1])) { const [a, cn] = seg(fig[1]).split('[翻译：'); return cn ? `[図：${a}][翻译：[图：${cn.slice(0, -1)}]]` : `[図：${a}]`; }   // 配图写成「[图：中文[原文：外文]]」
   if (!m) return p;
   if (!m[1].trim() && !(p.slice(0, m.index) + p.slice(m.index + m[0].length)).trim()) return '';   // 空着的格子 AI 也套了个空壳
-  const a = m[1].trim(), q = (/^\s*([>＞》]\s*)/.exec(p) || ['', ''])[1];   // 引用那段，原文那版也要带「>」
-  return `${q && !/^[>＞》]/.test(a) ? q : ''}${a}[翻译：${(p.slice(0, m.index) + p.slice(m.index + m[0].length)).trim()}]`; };
+  const a = m[1].trim(), q = (/^\s*([>＞》]\s*)/.exec(p) || ['', ''])[1], zh = (p.slice(0, m.index) + p.slice(m.index + m[0].length)).trim();   // 引用那段，原文那版也要带「>」
+  if (/^[>＞》]?\s*[「“"']?(内容|中文意思|译文|这一句说的话)?[」”"']?[:：]?$/.test(zh)) return (q && !/^[>＞》]/.test(a) ? q : '') + a;   // AI 把格子名「内容」照抄成了中文：当没写中文，后面机翻补
+  return `${q && !/^[>＞》]/.test(a) ? q : ''}${a}[翻译：${zh}]`; };
 // AI 有时把分了 // 的几段只在最后附一整个 [原文：…]（里面也用 // 分）：先拆成每段各带一个，不然按 // 一切，括号被切成半截，后面全乱了。
 // 段数对不上就并成一段（不分行也比乱掉强）
 const perOrig = s => { const m = (s.match(/[[［【]原文[:：]/g) || []).length === 1 && /^([\s\S]*?)\s*[[［【]原文[:：]\s*([\s\S]*)[\]］】]\s*$/.exec(s), cut = x => x.split(/(?<!:)\/\//);
@@ -277,15 +278,15 @@ const perOrig = s => { const m = (s.match(/[[［【]原文[:：]/g) || []).lengt
   const A = cut(m[1]), Z = cut(m[2]); return A.length === Z.length ? A.map((x, i) => `${x}[原文：${Z[i]}]`).join('//') : `${A.join(' ')}[原文：${Z.join(' ')}]`; };
 // AI 有时把提示里的「〔写成：…〕」也抄进了格子：去掉这层壳，只留里面的 [原文：…]
 const unW = v => v.replace(/〔写成[:：]((?:[^〔〕]|〔[^〕]*〕)*)〕/g, (_, x) => (ORIG.exec(x) || [''])[0]);
-// 设的是说中文、AI 却照人设写了外文（假名、韩文、俄文、泰文，或整句英文）：也补上中文（only）
-const foreign = p => /[\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff\u0e00-\u0e7f]/.test(p) || (!/[\u3400-\u9fff]|^\s*https?:\/\//.test(p) && (p.match(/[a-z]/gi) || []).length >= 12);
+// 设的是说中文、AI 却照人设写了外文（日文、韩文、俄文、泰文）：也补上中文（only）。颜文字里常用的ヾゞノツっシ・Дω这些不算，要有好几个才算
+const foreign = p => (p.replace(/[ヽヾゞノツっッシ・ー]/g, '').match(/[\u3041-\u3096\u30a1-\u30fa]/g) || []).length >= 3 || /[\uac00-\ud7af]{2}|[\u0e01-\u0e5b]{2}|[\u0430-\u044f\u0410-\u042f]{3}/.test(p.replace(/[ДдωЗз]/g, ''));
 async function toOrig(got, say, only) {
   const lone = [];
   for (const [n, rows] of Object.entries(got)) for (const r of rows) { const tc = trCols(n, r);
     r.forEach((v, i) => { if (typeof v !== 'string' || !v) return; const S = r[i] = perOrig(unW(v)).split(/(?<!:)\/\//).map(seg);
       if (tc.includes(i)) S.forEach((p, k) => { if (/\p{L}/u.test(p) && !/[[［【]翻译[:：]|<svg/i.test(p) && (!only || foreign(p))) lone.push([S, k]); }); }); }   // TA 画的画（svg）不拿去机翻
   if (lone.length) { say(lone.length); const Z = await zhOf(lone.map(([S, k]) => S[k])); Z.forEach((z, i) => { if (z) lone[i][0][lone[i][1]] += `[翻译：${z}]`; });
-    if (!Z.some(Boolean)) log('warn', '查手机', `${lone.length} 处外文没配上中文`, new Error('AI 没写中文，免费翻译也没连上；这几处没有「译」，重新生成或者换个网络再试')); }
+    if (lone.some(([S, k]) => foreign(S[k])) && !Z.some((z, i) => z && foreign(lone[i][0][lone[i][1]].split('[翻译：')[0]))) log('warn', '查手机', `${lone.length} 处外文没配上中文`, new Error('AI 没写中文，免费翻译也没连上；这几处没有「译」，重新生成或者换个网络再试')); }
   for (const rows of Object.values(got)) for (const r of rows) r.forEach((v, i) => { if (Array.isArray(v)) r[i] = v.join('//'); });
 }
 
