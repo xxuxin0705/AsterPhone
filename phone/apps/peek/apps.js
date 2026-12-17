@@ -250,7 +250,7 @@ export const VIEWS = {
   相册: (R, push, D, pop) => {
     const hid = D.hide ||= [], fav = D.fav ||= [], fx = D.fx ||= {}, key = p => '相册:' + p.what, hue = t => [...t].reduce((a, ch) => a + ch.charCodeAt(0), 0) % 360;
     const no = el => Object.assign(el, { onclick: () => toast(`这是${D.name}的手机，不可以乱动哦 (>﹏<)`) });
-    const toP = r => ({ k: r[0], what: flat(r[1]), wide: /〔横〕/.test(r[1] || ''), t: r[2] || '', place: r[0] === '删除' ? '' : r[3] || '', why: r[0] === '删除' ? r[3] || '' : '', src: r[4] || '', en: r[0] === '图库' && !/[\u3400-\u9fff]/.test(flat(r[5] || '')) ? flat(r[5] || '') : '' });
+    const toP = r => ({ k: r[0], what: flat(r[1]), wide: /〔横〕/.test(r[1] || ''), t: r[2] || '', place: r[0] === '删除' ? '' : r[3] || '', why: r[0] === '删除' ? r[3] || '' : '', src: r[4] || '', who: r[6] || '', en: r[0] === '图库' && !/[\u3400-\u9fff]/.test(flat(r[5] || '')) ? flat(r[5] || '') : '' });
     const byT = (a, b) => ts(a.t) - ts(b.t);
     const lib = () => of(R, '图库').map(toP).filter(p => !hid.includes(key(p))).sort(byT);
     const binned = () => [...of(R, '删除').map(toP), ...[...of(R, '图库'), ...of(R, '隐藏')].map(toP).filter(p => hid.includes(key(p)))].filter(p => !hid.includes('相册删:' + p.what)).sort(byT);
@@ -304,7 +304,7 @@ export const VIEWS = {
       const trash = h('button.pk-glass.is-round', { 'aria-label': '删除', onclick: e => { e.stopPropagation(); ask.hidden = !ask.hidden; } }, icon('trash', 22, 2));
       // 画笔：还没画的点一下就画（转圈时再点一下取消）；画过的先问一句，免得手滑又花一次钱
       const more = h('button.pk-glass.is-round', { 'aria-label': '画出来', onclick: () => (more._ac || !PICS.has(picKey(L[i])) ? Promise.resolve(1) : actionSheet('', [{ value: 'draw', label: '重画一张' }])).then(v => v && busy(more, async s => {
-        const p = L[i], [pr, ref, cn] = lookOf(contact(D.id), `${p.what}，手机随手拍的照片${p.wide ? '〔横〕' : ''}`, p.en, resolveConn('image', 'peek')), u = await generateImage(pr, '查手机', cn, s, ref);
+        const p = L[i], [pr, ref, cn] = lookOf(contact(D.id), `${p.what}，手机随手拍的照片${p.wide ? '〔横〕' : ''}`, p.en, resolveConn('image', 'peek'), p.who), u = await generateImage(pr, '查手机', cn, s, ref);
         if (!u) return; await kvSet(picKey(p), u); PICS.set(picKey(p), u); const j = L.indexOf(p); if (j >= 0) { slides[j].firstChild._show(u); strip.children[j].firstChild._show(u); } again(); toast('画好了');   // 画的时候可能划到别张、删了几张：按这张现在在哪贴
       }).catch(e => toast(e.message))) }, ink('brush', 22, 1.9));
       const wrap = h('div.pk-ph__view', { onclick: e => { if (!ask.contains(e.target)) ask.hidden = true; } }, pager, card);

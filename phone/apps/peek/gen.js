@@ -66,9 +66,9 @@ export const FORMS = {
 帖子、评论、私信照下面的论坛体写）`,
   音乐: '＃资料｜粉丝数（只写数字）｜等级（1～10）｜一共听了多少小时（只写数字）\n＃最近｜歌名 - 歌手（最近在听的歌，一行一首，5～10 行，只从下面 {{char}} 的歌单里挑，照最近的剧情和心情挑，最近听的写在前面）\n＃搜索｜最近搜过的词（5～8 个，用顿号隔开，最近搜的在前面：歌名、歌手、记不全的一句歌词、跟最近的事有关的词）\n＃关注｜关注的歌手（用顿号隔开）\n（资料、搜索、关注各写一行）',
   屏幕使用时间: '应用名｜今天用了多少分钟（只写数字）\n（写 6～8 个，从多到少）',
-  相册: `＃图库｜这张照片拍的是什么（一句话写清画面；拍到人就写名字，TA 自己也写名字或「自拍」，别用「少年」「他」代替；横着拍的在最后加「〔横〕」）｜几天前几点拍的（写「天数 时:分」，天数今天是 0）｜地点｜从哪来（相机拍的写「相机」，截屏写「截屏」，别的 App 里存下来的写那个 App 的名字）
-＃隐藏｜画面｜几天前几点｜地点（不想被人看到的，有才写）
-＃删除｜画面｜几天前几点｜为什么删（最近删掉的，有才写）`,
+  相册: `＃图库｜这张照片拍的是什么（一句话写清画面；拍到人就写名字，TA 自己也写名字或「自拍」，别用「少年」「他」代替；横着拍的在最后加「〔横〕」）｜几天前几点拍的（写「天数 时:分」，天数今天是 0）｜地点｜从哪来（相机拍的写「相机」，截屏写「截屏」，别的 App 里存下来的写那个 App 的名字）｜拍到了谁（照片里每个人的真名，用、隔开，{{char}} 自己也写真名；没拍到人就空着）
+＃隐藏｜画面｜几天前几点｜地点｜拍到了谁（不想被人看到的，有才写）
+＃删除｜画面｜几天前几点｜为什么删｜拍到了谁（最近删掉的，有才写）`,
   AI: `时间｜这句谁说的（自己 / 豆包 / Gemini / Claude / GPT / DeepSeek / DeepSeek（想） / 系统）｜※这一句说的话
 （这是 {{char}} 手机里的一个群，里面是 {{char}} 和五个 AI。只写一个话题，按先后写，像从群里截下来的一段聊天。{{char}} 起个头：正经问事、吐槽、发感慨都有，是 TA 真会说的话，可以和最近发生的事有关。接下来是群里真在聊的样子：这次冒头的 AI 只有两到四个，其余的没出声；谁先谁后随意，有人连发两三条，有人只丢一个表情；AI 之间互相接话、抬杠、拆台，后开口的会揪着前面某个 AI 的某一句说。{{char}} 想到就插一句，哪一句后面都可能开口，一次只接其中一个的话，照自己的性子来，对不同的话反应不一样：被捧了会受用、得意一下（嘴上嫌弃、心里受用也算）；主意合心意的多聊两句、接着问；答得离谱、让人无语的直接骂回去；被婉拒了、被讲了一通大道理就嫌它没用、只会说套话；翻来覆去那几句口头禅听烦了也会吐槽；其余的晾着。被怼的、被晾的 AI 照自己的脾气接着说。聊到哪算哪，停在随便哪一句上。{{char}} 自己说的那句「这句谁说的」写「自己」。
 五个 AI 一开口就认得出是谁，靠的是各自的口头禅和说话习惯。下面引号里的是各家口头禅的样子：可以拿来用，更多时候照这个味道自己编新的，揉进眼前正在说的这件事里；同一句口头禅整段只出现一次。一条消息里口头禅顶多一句，放在它本来该在的地方，后面接的话要和它对得上：比如说「有点犹豫」，后面跟的就是真让它犹豫的那件事。口头禅以外的话就是正常人在说眼前这件事，一句接一句讲得通。表情、颜文字也是各自的习惯，下面写的只是那一类的样子，每句自己换新的：
@@ -321,6 +321,8 @@ async function fill(lone, say, l, sig, only) {
   if (bad && !sig?.aborted) log('warn', '查手机', `有 ${bad} 处只有一种语言`, new Error('AI 只写了中文或只写了外文，免费翻译也没连上，这几处没有「译」；重新生成或者换个网络再试'));
 }
 
+// 每个应用大概最少写几行：补写时少于一半的算「明显写少了」（没列的只有一行都没写才补）
+const MIN = { 搜索: 10, 电话: 10, 购物车: 25, 饿了吗: 8, 日历: 12, 钱包: 6, 消息: 18, 论坛: 20, 音乐: 6, 屏幕使用时间: 6 };
 // 正在生成的那一次（放在模块里：退出再进来还是「取消」，不会又发一个）
 let job = null;
 export const running = () => job;
@@ -340,25 +342,26 @@ export async function make(c, names, done) {
   if (job) return;
   const ac = new AbortController(); job = { ac, who: c.id };
   try {
-    let old = [], step = `正在写${nameOf(c)}的手机…`;   // AI 写完后还要用机翻补漏掉的外文：提示条换成「补外文 几 / 几」，不然只剩个圈在转
+    let old = [], en = false, step = `正在写${nameOf(c)}的手机…`;   // AI 写完后还要用机翻补漏掉的外文：提示条换成「补外文 几 / 几」，不然只剩个圈在转
     const got = await waiting(() => step, async stop => {
       const prev = ((await kvGet('peek:' + c.id).catch(() => null))?.apps?.备忘录?.rows) || [];   // 上次的备忘录都还在：这次只加新的
       const story = storyText(S().floors || 30) || '（暂无）', now = time.isStory() ? time.story() : null;
       const ch = chatForContact(c.id, false), history = ch ? historyText(await getMsgs(ch.id), c, 30) : '（还没有聊过）';   // 手机上和你刚聊的：TA 手机里的东西要跟得上   // 正文只发最近几楼（TA 的设置里选）：发得越多越慢，也越容易被接口的审核拦下
-      old = names.includes('相册') ? await noEn(c) : [];
+      old = names.includes('相册') ? await noEn(c) : []; en = !!EN_COL[enKind(resolveConn('image', 'peek'))];   // 记下发提示词这一刻要不要英文：等的时候换了生图线，存的时候也照这一刻的认
       const days = names.includes('日历') ? await calList(c) : '', songs = names.includes('音乐') ? await songList(c) : '', fo = names.includes('论坛') ? await foList(c) : '';
       const pics = names.includes('备忘录') ? newInks(c) : [], images = await inkImages(pics);   // 共用的备忘录里新画的，TA 这次也一起看（和私聊里一样，看过就不再带）
       const world = await worldText(story + '\n' + history, [c], 'peek').catch(() => ''), ask = L => generate({ conn: connOf(), system: '', app: '查手机', stop, images: L.includes('备忘录') ? images : [], resume: S().fill ? S().fillMax || 3 : 0,
         prompt: compose('peek', { char: c.name || nameOf(c), user: myName(), persona: personaOf(c) || '（没有写）', user_persona: myPersona() || '（没有写）',
           world, story, history, people: [myName(), ...friends().filter(x => x.id !== c.id).map(x => x.name || nameOf(x))].map(n => '- ' + n).join('\n'),
           time: now ? `${now.date.toLocaleDateString('zh-CN')} ${now.hh}:${String(now.mm).padStart(2, '0')}` : new Date().toLocaleString('zh-CN'),
-          count: S().count || 6, apps: L.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : n === '相册' ? askEn(old) : n === '日历' ? days : n === '音乐' ? songs : n === '论坛' ? fo : ''}`).join('\n'), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
+          count: S().count || 6, apps: L.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : n === '相册' ? askEn(old) : n === '日历' ? days : n === '音乐' ? songs : n === '论坛' ? fo : ''}`).join('\n') + (L.length > 5 ? `\n（这次一起写 ${L.length} 个应用：上面说了写几～几条（个、句、行）的，都照最少的那个数写，每条照样写足）` : ''), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
       const raw = await ask(names), got = parse(oneLineSvg(raw));
-      // 开了「断了自动续写」：AI 没被截断、自己停了，勾的应用还有没写的，再叫它只写缺的那几个，最多照那里选的次数（被截断的接着写另算，也是那个次数）；补的这次失败了，前面写好的照存
-      for (let k = 0, miss; S().fill && k < (S().fillMax || 3) && !stop.aborted && Object.values(got).some(r => r.length) && (miss = names.filter(n => !got[n]?.length)).length; k++) {
+      // 开了「断了自动续写」：AI 没被截断、自己停了，勾的应用还有没写的、或者写得明显太少的，再叫它只写这几个，最多照那里选的次数（被截断的接着写另算，也是那个次数）；补的这次失败了，前面写好的照存
+      const gave = new Set();   // 补过一次还是没多写的，不再白问
+      for (let k = 0, miss; S().fill && k < (S().fillMax || 3) && !stop.aborted && Object.values(got).some(r => r.length) && (miss = names.filter(n => !gave.has(n) && (got[n]?.length || 0) * 2 < (MIN[n] || 1))).length; k++) {
         step = `还差 ${miss.join('、')}，接着写…`;
         let more; try { more = parse(oneLineSvg(await ask(miss))); } catch (e) { if (stop.aborted) throw e; log('warn', '查手机', `补写 ${miss.join('、')} 没成：${e.message}`, e); break; }
-        miss.forEach(n => { if (more[n]?.length) got[n] = more[n]; });
+        miss.forEach(n => { if ((more[n]?.length || 0) > (got[n]?.length || 0)) got[n] = more[n]; else gave.add(n); });
       }
       await toOrig(got, (d, n) => { step = `AI 写好了，有 ${n} 处没写全，机翻核对 ${d}/${n}…`; }, speakIn(c), stop);
       if (!Object.values(got).some(r => r.length)) throw new Error('AI 回的不是手机内容：' + String(raw).slice(0, 60));
@@ -401,6 +404,8 @@ export async function make(c, names, done) {
       await Promise.all([...by].map(([x, L]) => kvSet(pairKey(c.id, x.id), L)));
     }
     if (got.相册) {   // 「补」的那几行：英文、横竖记到原来那张上
+      // 「拍到了谁」挪到第 7 格存（第 6 格一直是英文，以前存的照片也是这样）；要英文时 AI 把空着的谁连「｜」一起省了，那格（没有汉字、没有顿号、三个词以上）就是英文
+      got.相册.forEach(r => { if (r[0] === '补') return; const w = r[0] === '图库' && en && r.length < 7 && !/[\u3400-\u9fff、]/.test(r[5] || '') && String(r[5] || '').split(/[\s,]+/).filter(Boolean).length > 2 ? '' : r.splice(r[0] === '图库' ? 5 : 4, 1)[0] || ''; while (r.length < 6) r.push(''); r[6] = w; });
       got.相册.forEach(r => { if (r[0] === '图库' && /〔横〕/.test(r[5] || '')) { r[5] = flat(r[5]); if (!/〔横〕/.test(r[1])) r[1] += '〔横〕'; } });   // 横的记号写进了英文那格：挪回画面那格
       got.相册.filter(r => r[0] === '补').forEach(r => { const o = (d.apps.相册?.rows || []).find(x => x[0] === '图库' && flat(perLine(parenTr(x[1]))) === old[parseInt(r[1]) - 1]), en = flat(r[2]).trim();
         if (!o || !en || /[\u3400-\u9fff]/.test(en)) return; o[5] = en; if (/〔横〕/.test(r[2]) && !/〔横〕/.test(o[1])) o[1] += '〔横〕'; });

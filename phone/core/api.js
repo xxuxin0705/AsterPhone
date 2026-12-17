@@ -508,9 +508,11 @@ const noOne = p => /\bno (humans?|people)\b/i.test(p);
  *  英文标签写了 no humans（风景、吃的、东西）就谁都不算；谁都没点名时，画面里看得出有人（1girl、自拍、背影、他…）才算主人，拍的是东西就不加外貌 */
 const namesOf = c => [c === state.me ? state.me.realName || userName() : c.name, c.remark, c.nick].filter(n => n && n.length > 1);
 const PERSON = /(?<![吉其])他|她|自拍|合照|合影|背影|侧脸|少年|少女|男[人生孩]|女[人生孩]|牵手|的手(?![机表账帕套])|的脸/, PERSON_EN = /\b(?:\d\+?)?(?:girls?|boys?|m[ae]n|wom[ae]n|person|people|selfie|solo|couple|hands?)\b/i;
-function whoIn(owner, zh, en) {
+function whoIn(owner, zh, en, who) {
   const said = flat(zh);
   if (noOne(en)) return [];
+  const ns = String(who || '').replace(/[[［【][^\]］】]*[\]］】]|〔[^〕]*〕/g, '').split(/[、,，/]/).map(x => x.trim()).filter(Boolean), got = [owner, state.me, ...state.contacts].filter((c, i, a) => c && a.indexOf(c) === i && namesOf(c).some(n => ns.includes(n)));
+  if (got.length) return got;   // AI 写了拍到的是谁（真名）就照它的；一个都对不上，才照画面去猜
   const named = [state.me, ...state.contacts].filter(c => c && c !== owner && namesOf(c).some(n => said.includes(n)));
   const pron = owner && { 男: /少年|男生|男人|男孩|(?<![吉其])他/, 女: /少女|女生|女人|女孩|[她]/ }[owner.gender];   // 没点名、只写了「少年」「她」这种：按主人的性别算 TA
   const self = owner && (namesOf(owner).some(n => said.includes(n)) || /自拍|合照|合影|我们|我和|和我|selfie/i.test(said) || pron && pron.test(said) || !named.length && (en ? PERSON_EN : PERSON).test(en || said));
@@ -520,8 +522,8 @@ function whoIn(owner, zh, en) {
  *  认出照片里有谁，把每个人在映像里写的外貌补上（照片里写的只是这一刻的动作、衣服）：
  *  NAI 4 代以后每个人单独一段（不会把两个人的长相混在一起），别的要英文的渠道接在最前面，认中文的写成「画面里的人长这样——谁：……」。
  *  能照图画的渠道带上主角的参考图（锁脸），种子也用 TA 的。只能现翻的中文先把名字换成他 / 她，免得翻成一串拼音 */
-export function lookOf(owner, zh, en, conn = resolveConn('image', 'chat')) {
-  const cast = whoIn(owner, zh, en), looks = cast.filter(c => c.look), tags = conn && enKind(conn);
+export function lookOf(owner, zh, en, conn = resolveConn('image', 'chat'), who) {
+  const cast = whoIn(owner, zh, en, who), looks = cast.filter(c => c.look), tags = conn && enKind(conn);
   const nai = conn && conn.type === 'novelai' && /diffusion-[45]/.test(conn.model || 'nai-diffusion-4-5-full');
   let prompt = drawText(zh, en);
   if (tags && !en) cast.forEach(c => namesOf(c).forEach(n => { prompt = prompt.split(n).join({ 男: '他', 女: '她' }[c.gender] || '那个人'); }));
