@@ -130,7 +130,7 @@ export async function musicAs(c) {
   const R = ((await load(c)).apps.音乐 || {}).rows || [], info = R.find(r => r[0] === '资料') || [], fol = (R.find(r => r[0] === '关注') || [])[1] || '';   // 关注、粉丝、等级、听歌时长：生成时 AI 写的
   // 最近播放、搜过的词：查手机生成时写的；听歌排行、关注的歌手：音乐 App 里生成 TA 歌单时写的（以前生成的关注还在查手机那份里；关注复制一份，在 TA 这里点关注不改 TA 身上存的）
   const all = charLists(c).flatMap(l => l.songs), song = q => { const n = String(q).split(/\s[-–—]\s/)[0].trim().toLowerCase(); return all.find(s => s.name.toLowerCase() === n); };
-  const recent = [...new Set(R.filter(r => r[0] === '最近').map(r => song(r[1])).filter(Boolean))], history = ((R.find(r => r[0] === '搜索') || [])[1] || '').split(/[、,，]/).map(x => x.trim()).filter(Boolean).slice(0, 10);
+  const recent = [...new Set(R.filter(r => r[0] === '最近').map(r => song(r[1])).filter(Boolean))], history = ((R.find(r => r[0] === '搜索') || [])[1] || '').replace(/\s*[[［【]翻译[:：][\s\S]*$/, '').split(/[、,，]/).map(x => x.trim()).filter(Boolean).slice(0, 10);
   const plays = Object.fromEntries((c.rank || []).map(x => [x.s.id, { n: x.n, s: x.s, t: Array(x.w).fill(c.rankAt) }]));
   const own = { profile: { nick: nickOf(c, 'music') || c.name || nameOf(c), avatar: c.avatar || '', sign: '', bg: '', fans: parseInt(info[1]) || 0, lv: parseInt(info[2]) || 1 }, liked: fav ? [...fav.songs] : [], lists: L.filter(l => l !== fav).map(l => ({ ...l, songs: [...l.songs] })),
     asId: c.id, likedInfo: null, recent, history, local: [], plays, follows: [...c.follows || fol.split(/[、,，/]/).map(x => x.trim()).filter(Boolean)], heard: (parseFloat(info[3]) || 0) * 3600, storySongs: false };

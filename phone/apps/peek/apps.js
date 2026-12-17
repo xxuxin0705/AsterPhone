@@ -189,7 +189,9 @@ const AIPICS = {}, AIHUE = { 豆包: '#5b8cff', Gemini: '#8e7bef', Claude: '#d97
 const aiReady = kvGet('peek:aiava').then(x => { Object.assign(AIPICS, x); }); aiReady.catch(() => {});
 const AIAS = [[/gpt/i, 'GPT'], [/deep\s*seek/i, 'DeepSeek'], [/gemini/i, 'Gemini'], [/claude/i, 'Claude'], [/豆包/, '豆包'], [/罗伯特/, '罗伯特'], [/^系统/, '系统']];
 /** AI 群里能排出来的那几句：{ t, who, me, think, text }。名字写得不太一样的（ChatGPT、带空格、带冒号）认成同一个；TA 自己那句写成名字（me）的也算自己；内容里带「｜」被切开的拼回去；以前一对一的那种（标题｜自己 / AI｜内容）不要 */
-export const aiRows = (R, me) => R.filter(r => r[2] && !(r[3] && /^(自己|AI)$/.test(String(r[2]).trim()))).map(r => { const raw = String(r[1] || '').trim().replace(/[:：]$/, ''), think = /[（(]\s*(想|思考)[^）)]*[）)]/.test(raw), n = raw.replace(/\s*[（(][^）)]*[）)]\s*$/, '').trim();
+// AI 漏写了时间那格（「自己｜这句谁说的｜…」「豆包｜豆包｜…」）：往前挪一格
+const noT = r => !/\d/.test(r[0] || '') && (r[1] === r[0] || /这句谁说的/.test(r[1] || '')) ? ['', r[0], ...r.slice(2)] : r;
+export const aiRows = (R, me) => R.map(noT).filter(r => r[2] && !(r[3] && /^(自己|AI)$/.test(String(r[2]).trim()))).map(r => { const raw = String(r[1] || '').trim().replace(/[:：]$/, ''), think = /[（(]\s*(想|思考)[^）)]*[）)]/.test(raw), n = raw.replace(/\s*[（(][^）)]*[）)]\s*$/, '').trim();
   return { t: r[0], who: (AIAS.find(([re]) => re.test(n)) || [0, n])[1], me: /^自己$/.test(n) || (!!me && n === me), think, text: r.slice(2).filter(Boolean).join('｜') }; });
 // 消息：你手机里真有的（和你的私聊、TA 在的群）排前面，后面是 AI 写的 TA 和别人的聊天；都从 TA 那边看，TA 说的在右边
 function chats(R, D) {
@@ -407,7 +409,7 @@ export const VIEWS = {
       else { const f = await pickFile(), u = f && await cropImage(f, 1, 120, true); if (!u) return; AIPICS[n] = u; }
       show(n); kvSet('peek:aiava', AIPICS).catch(e => toast('头像没存上：' + e.message));
     };
-    box.append(...L.map((m, i) => { const p = L[i - 1], gap = !p || far(p.t, m.t), first = gap || p.who !== m.who || p.me;
+    box.append(...L.map((m, i) => { const p = L[i - 1], gap = !p ? !!m.t : !!(m.t && p.t) && far(p.t, m.t), first = !p || gap || p.who !== m.who || p.me;   // 漏写时间的行不当成隔开了
       return [gap ? h('small.pk-meta.is-gap', when(m.t, true)) : null,
         m.who === '系统' ? h('small.pk-meta.is-gap', m.text) : m.me ? h('div.pk-bub.is-me', m.text)
           : h('div.pk-ai', first ? h('button.pk-ai__ava', { 'data-ai': m.who, 'aria-label': m.who + '的头像', style: { '--c': AIHUE[m.who] || '#8e8e93' }, onclick: () => pick(m.who) }) : h('i.pk-ai__ava'),
