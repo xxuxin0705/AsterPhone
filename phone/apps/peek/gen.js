@@ -277,12 +277,15 @@ const perOrig = s => { const m = (s.match(/[[［【]原文[:：]/g) || []).lengt
   const A = cut(m[1]), Z = cut(m[2]); return A.length === Z.length ? A.map((x, i) => `${x}[原文：${Z[i]}]`).join('//') : `${A.join(' ')}[原文：${Z.join(' ')}]`; };
 // AI 有时把提示里的「〔写成：…〕」也抄进了格子：去掉这层壳，只留里面的 [原文：…]
 const unW = v => v.replace(/〔写成[:：]((?:[^〔〕]|〔[^〕]*〕)*)〕/g, (_, x) => (ORIG.exec(x) || [''])[0]);
-async function toOrig(got, say) {
+// 设的是说中文、AI 却照人设写了外文（假名、韩文、俄文、泰文，或整句英文）：也补上中文（only）
+const foreign = p => /[\u3040-\u30ff\uac00-\ud7af\u0400-\u04ff\u0e00-\u0e7f]/.test(p) || (!/[\u3400-\u9fff]|^\s*https?:\/\//.test(p) && (p.match(/[a-z]/gi) || []).length >= 12);
+async function toOrig(got, say, only) {
   const lone = [];
   for (const [n, rows] of Object.entries(got)) for (const r of rows) { const tc = trCols(n, r);
     r.forEach((v, i) => { if (typeof v !== 'string' || !v) return; const S = r[i] = perOrig(unW(v)).split(/(?<!:)\/\//).map(seg);
-      if (tc.includes(i)) S.forEach((p, k) => { if (/\p{L}/u.test(p) && !/[[［【]翻译[:：]|<svg/i.test(p)) lone.push([S, k]); }); }); }   // TA 画的画（svg）不拿去机翻
-  if (lone.length) { say(lone.length); (await zhOf(lone.map(([S, k]) => S[k]))).forEach((z, i) => { if (z) lone[i][0][lone[i][1]] += `[翻译：${z}]`; }); }
+      if (tc.includes(i)) S.forEach((p, k) => { if (/\p{L}/u.test(p) && !/[[［【]翻译[:：]|<svg/i.test(p) && (!only || foreign(p))) lone.push([S, k]); }); }); }   // TA 画的画（svg）不拿去机翻
+  if (lone.length) { say(lone.length); const Z = await zhOf(lone.map(([S, k]) => S[k])); Z.forEach((z, i) => { if (z) lone[i][0][lone[i][1]] += `[翻译：${z}]`; });
+    if (!Z.some(Boolean)) log('warn', '查手机', `${lone.length} 处外文没配上中文`, new Error('AI 没写中文，免费翻译也没连上；这几处没有「译」，重新生成或者换个网络再试')); }
   for (const rows of Object.values(got)) for (const r of rows) r.forEach((v, i) => { if (Array.isArray(v)) r[i] = v.join('//'); });
 }
 
@@ -319,7 +322,7 @@ export async function make(c, names, done) {
           time: now ? `${now.date.toLocaleDateString('zh-CN')} ${now.hh}:${String(now.mm).padStart(2, '0')}` : new Date().toLocaleString('zh-CN'),
           count: S().count || 6, apps: names.map(n => `【${n}】\n${form(n, c, speakIn(c))}${n === '备忘录' ? had(prev) + ourNotes(c) : n === '相册' ? askEn(old) : n === '日历' ? days : n === '音乐' ? songs : n === '论坛' ? fo : ''}`).join('\n'), lang: /^zh/.test(speakIn(c)) ? '' : `\n- ${c.name || nameOf(c)} 平时用${langName(speakIn(c))}。上面格式里标了〔写成：…〕的格子不用上一条的写法：先写中文意思（照 TA 的人设和语气），后面紧跟 [原文：${langName(speakIn(c))}原文]，两样都要有，一格都不能漏；分了 // 段的每段各写一次。没标的格子照常写。` }) });
       const got = parse(oneLineSvg(raw));
-      if (!/^zh/.test(speakIn(c))) await toOrig(got, n => { step = `AI 写好了，有 ${n} 处没写全，机翻核对…`; });
+      await toOrig(got, n => { step = `AI 写好了，有 ${n} 处没写全，机翻核对…`; }, /^zh/.test(speakIn(c)));
       if (!Object.values(got).some(r => r.length)) throw new Error('AI 回的不是手机内容：' + String(raw).slice(0, 60));
       sawInks(c, pics, images);
       return got;
