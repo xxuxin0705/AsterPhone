@@ -212,17 +212,17 @@ export const far = (a, b) => { const day = t => String(t || '').replace(/\s*\d{1
   return day(a) !== day(b) || min(a) == null || min(b) == null || Math.abs(min(b) - min(a)) >= 60; };
 function messenger(threads, push, D, pop, o) {
   // 左滑露出已读 / 未读和删除（右滑是返回）：都只记在这部手机自己的数据里（D.hide / D.unread），你那边真的聊天不动
-  const seen = D.read ||= [], hid = D.hide ||= [], marked = D.unread ||= [], k = x => o.key + x.title;
+  const seen = D.read ||= [], hid = D.hide ||= [], marked = D.unread ||= [], k = x => o.key + x.title, N = s => D.nm?.[s] || s;   // 名字显示成带翻译的（gen.js 的 namesPeek）；认对话、记已读还用原来的名字
   const isNew = x => marked.includes(k(x)) || (!x.msgs[x.msgs.length - 1].me && !seen.includes(k(x)));
   const setNew = (x, on) => { marked.splice(0, marked.length, ...marked.filter(y => y !== k(x))); if (on) marked.push(k(x)); else if (!seen.includes(k(x))) seen.push(k(x)); saveRead(D); };
   threads = threads.filter(x => !hid.includes(k(x)));
   let unread = threads.filter(isNew).length;
   const open = (x, row) => { const L = x.msgs; if (isNew(x)) { setNew(x, false); unread--; row.classList.remove('is-new'); } push(x.title, [
     h('div.pk-top2.is-chat', h('button.pk-glass.pk-backpill', { 'aria-label': '返回', onclick: pop }, icon('back', 24, 2.4), unread ? h('em', unread) : null),
-      h('div.pk-peer', ava(x.title, x.avatar), h('b.pk-glass', h('span', x.title), icon('chevron', 12, 2.6)))),
+      h('div.pk-peer', ava(x.title, x.avatar), h('b.pk-glass', h('span', N(x.title)), icon('chevron', 12, 2.6)))),
     h('small.pk-meta', '信息 · ' + o.kind, h('br'), when(L[0].t, true)),
     L.map((m, i) => { const p = L[i - 1], n = L[i + 1], gap = p && far(p.t, m.t);
-      return [gap ? h('small.pk-meta.is-gap', when(m.t, true)) : null, x.group && !m.me && (!p || gap || p.me || p.who !== m.who) ? h('small.pk-by', m.who) : null,
+      return [gap ? h('small.pk-meta.is-gap', when(m.t, true)) : null, x.group && !m.me && (!p || gap || p.me || p.who !== m.who) ? h('small.pk-by', N(m.who)) : null,
         h('div.pk-bub' + (m.me ? '.is-me' : '') + (!n || n.me !== m.me || n.t !== m.t || far(m.t, n.t) || (x.group && n.who !== m.who) ? '.is-tail' : ''), m.text)]; }),
     o.spam && o.spam(x) ? h('div.pk-spam', h('span', '不认识此商家？'), h('button', '报告垃圾信息')) : null,
     h('div.pk-float', h('button.pk-glass.is-round', { 'aria-label': '更多' }, icon('plus', 22, 2.2)), h('div.pk-glass.pk-find', h('span', '信息 · ' + o.kind), icon('mic', 20, 2)))], 'is-raw.pk-sms'); };
@@ -230,8 +230,8 @@ function messenger(threads, push, D, pop, o) {
   const head = h('div.pk-top2.is-big', h('h1', o.title), h('div.pk-nt__r', h('button.pk-glass.is-round', { 'aria-label': '筛选' }, ink('lines', 22, 2.2))));
   return [head,
     h('div.pk-msgs', threads.map(x => { const last = x.msgs[x.msgs.length - 1], row = h('button.pk-msg' + (isNew(x) ? '.is-new' : ''), { onclick: () => open(x, row) },
-      ava(x.title, x.avatar), h('div', h('b', h('span', x.title), h('time', when(last.t)), icon('chevron', 14, 2.6)),
-        h('span', x.draft ? [h('em.is-draft', '草稿'), x.draft] : (x.group && !last.me ? last.who + '：' : '') + last.text)));
+      ava(x.title, x.avatar), h('div', h('b', h('span', N(x.title)), h('time', when(last.t)), icon('chevron', 14, 2.6)),
+        h('span', x.draft ? [h('em.is-draft', '草稿'), x.draft] : x.group && !last.me ? [N(last.who), '：', last.text] : last.text)));   // 名字和内容分开放：各自切换，中间的冒号不会被吃掉
       // 已读 / 未读和删除都是左滑露出来；往右滑是返回（作者定的）
       // 没读的这条：按钮是「标成已读」（打勾）；读过的：「标成未读」（带点）
       const rd = on => on ? 'msgread' : 'msgunread';
@@ -628,7 +628,7 @@ export const VIEWS = {
   消息: (R, push, D, pop) => messenger(chats(R, D), push, D, pop, { title: '消息', kind: 'iMessage', key: '消息:' }),
   // 照 iPhone 的「电话」：底下浮着三个标签 + 搜索；点搜索换成「通话 / 语音留言」那一页，底下换成键盘 · 搜索条 · 关
   电话: (R, push, D, pop) => {
-    const box = h('div.pk-pane'), nick = nicks(D), me = [myName(), nick.get(myName())], calls = [...D.calls, ...R.filter(r => r[0] !== '联系人' && r[0] !== '留言' && !me.includes(r[0]))].sort((a, b) => ts(b[2]) - ts(a[2])), notes = of(R, '留言').filter(r => !me.includes(r[1])), num = h('div.pk-pad__num'), nm = who => nick.get(who) || who;
+    const box = h('div.pk-pane'), nick = nicks(D), me = [myName(), nick.get(myName())], calls = [...D.calls, ...R.filter(r => r[0] !== '联系人' && r[0] !== '留言' && !me.includes(r[0]))].sort((a, b) => ts(b[2]) - ts(a[2])), notes = of(R, '留言').filter(r => !me.includes(r[1])), num = h('div.pk-pad__num'), nm = who => nick.get(who) || who, nmT = who => D.nm?.[nm(who)] || nm(who);
     const miss = k => /未接/.test(k), place = (s, who) => !s || /\d\s*[分秒:：]|^\d+$/.test(s) ? (/\d{3}/.test(who) ? '未知' : '手机') : s;   // 以前存的这一格是通话时长，不是归属地
     // D.dial / D.note：你自己的「电话」App 也用这一页，那边按了真打、点留言能听；查手机里没有，就只是样子
     const callBtn = (who, loc) => h('i.pk-dial', { onclick: e => { e.stopPropagation(); D.dial ? D.dial(who, loc) : toast(`这是${D.name}的手机，不可以乱动哦 (>﹏<)`); } }, fill('call', 22));
@@ -643,9 +643,9 @@ export const VIEWS = {
       const ss = [...p.querySelectorAll('.pk-trs')]; let on = zh;
       const tr = ss.length ? h('button', { onclick: () => { on = !on; ss.forEach(x => { x.textContent = on ? x._z : x._a; }); tr.textContent = on ? '原' : '译'; } }, on ? '原' : '译') : null;
       sheet({ title: `${nm(who)} 的语音留言`, content: h('div.as-ph-vm', h('small', [when(t), len].filter(Boolean).join(' · ')), p, tr ? h('div.as-ph-vm__acts', tr) : null) }); };
-    const call = r => { const [who, kind = '', t, loc] = r, n = vm.get(r), el = h('div.pk-call' + (miss(kind) ? '.is-miss' : ''), n ? { onclick: () => listen(n) } : null, ava(nm(who), D.face?.(who)), h('div', h('b', nm(who)), h('span', n ? '语音留言' : [h('em', '主号'), place(loc, who)])), h('time', when(t)), callBtn(who, loc));
+    const call = r => { const [who, kind = '', t, loc] = r, n = vm.get(r), el = h('div.pk-call' + (miss(kind) ? '.is-miss' : ''), n ? { onclick: () => listen(n) } : null, ava(nm(who), D.face?.(who)), h('div', h('b', nmT(who)), h('span', n ? '语音留言' : [h('em', '主号'), place(loc, who)])), h('time', when(t)), callBtn(who, loc));
       return D.del ? swipe(el, [['trash', '#ff3b30', w => D.del(r, w)]]) : el; };
-    const note = r => { const [, who, t, len, text] = r; return h('div.pk-call.is-note', D.note ? { onclick: () => D.note(r) } : null, ava(nm(who), D.face?.(who)), h('div', h('b', nm(who)), h('span', h('em', '主号'), len || '00:00'), h('p', `“${text || ''}”`)), h('time', when(t)), callBtn(who)); };
+    const note = r => { const [, who, t, len, text] = r; return h('div.pk-call.is-note', D.note ? { onclick: () => D.note(r) } : null, ava(nm(who), D.face?.(who)), h('div', h('b', nmT(who)), h('span', h('em', '主号'), len || '00:00'), h('p', `“${text || ''}”`)), h('time', when(t)), callBtn(who)); };
     const head = (t, go) => h('div.pk-sec', h('b', t), h('button', { onclick: go }, '查看全部'));
     const panes = {
       通话: () => { let f = '全部'; const L = h('div.pk-calls', calls.map(call));
@@ -657,7 +657,7 @@ export const VIEWS = {
         const by = new Map(); of(R, '联系人').map(r => r.length > 3 ? r[2] || r[1] : r[1]).sort(sortZh).forEach(n => { const k = initial(n); (by.get(k) || by.set(k, []).get(k)).push(n); });
         const secs = [...by].sort((a, b) => (a[0] === '#') - (b[0] === '#') || a[0].localeCompare(b[0]));
         const list = h('div.pk-book', h('div.pk-book__me', face2(D.name, D.avatar, '.is-me'), h('div', h('b', D.name), h('span', '我的名片'))),
-          secs.map(([k, L]) => [h('div.pk-book__k', { dataset: { k } }, k), L.map(who => h('div.pk-book__row', D.dial ? { onclick: () => D.dial(who) } : null, face2(who, D.face?.(who)), h('div', h('b', who))))]));
+          secs.map(([k, L]) => [h('div.pk-book__k', { dataset: { k } }, k), L.map(who => h('div.pk-book__row', D.dial ? { onclick: () => D.dial(who) } : null, face2(who, D.face?.(who)), h('div', h('b', D.nm?.[who] || who))))]));
         const jump = k => { const el = list.querySelector(`[data-k="${k}"]`); el && el.scrollIntoView({ block: 'start' }); };
         return [h('div.pk-top2', h('button.pk-glass.is-round', { 'aria-label': '返回', onclick: pop }, icon('back', 22, 2.4)), h('b', '联系人'), h('button.pk-glass.is-round', { 'aria-label': '新建' }, icon('plus', 22, 2.2))),
           list, h('div.pk-index', [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ#'].map(k => h('button', { onclick: () => jump(k) }, k)))];

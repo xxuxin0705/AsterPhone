@@ -7,7 +7,7 @@ import { myName } from '../../core/promptstore.js';
 import { page, toast, navText, sheet, avatar, icon, cropImage, actionSheet } from '../../core/ui.js';
 import * as time from '../../core/time.js';
 import { nameOf, sharedWith, fixInk } from '../chat/engine.js';
-import { FORMS, load, make, pickApps, running, setWall, S, speakIn, relangPeek } from './gen.js';
+import { FORMS, load, make, pickApps, running, setWall, S, speakIn, relangPeek, namesPeek } from './gen.js';
 import { VIEWS, RAW, trs, trBtn, setView, pull, aiRows } from './apps.js';
 import { setup } from './setup.js';
 
@@ -53,7 +53,9 @@ export function open() {
   async function setWho(x) {
     while (layers.length) layers.pop().remove();
     c = x; D = await load(c); paintWall();
-    relangPeek(c, D).then(n => n && layers.forEach(l => l._fill && l._fill()), e => toast(e.message));
+    // 以前生成的名字还没翻的，打开时补（免费机翻，不找 AI）；记住是谁的：等的时候换了人，翻好的不往别人那儿放
+    const C = c, DD = D;
+    namesPeek(C, DD).then(async a => { const n = await relangPeek(C, DD); if (c !== C) return; if (D !== DD) Object.assign(D.nm ||= {}, DD.nm); (a || n) && layers.forEach(l => l._fill && l._fill()); }).catch(e => toast(e.message));
     whoB.textContent = nameOf(c); pill.textContent = `${nameOf(c)}的手机`;
     kvSet('peek:who:' + win.key, c.id).catch(() => {});
   }

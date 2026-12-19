@@ -253,13 +253,31 @@ export const speakIn = c => langFor('chat', chatForContact(c.id, false)?.cfg.spe
 const TRG = /[[［【]翻译[:：]\s*((?:[^[\]［］【】]|[[［【](?:[^[\]［］【】]|[[［【][^\]］】]*[\]］】])*[\]］】])*)[\]］】]/g;
 export async function relangPeek(c, D) {
   const l = speakIn(c); if (/^zh/.test(l) || l === (D.lang || l)) return false;
-  const all = [...Object.values(D.apps).flatMap(a => a.rows.flat()), ...D.pairs.flatMap(x => x.msgs.map(m => m.text))];
+  const all = [...Object.values(D.apps).flatMap(a => a.rows.flat()), ...D.pairs.flatMap(x => x.msgs.map(m => m.text)), ...Object.values(D.nm || {})];
   const mt = ((D.mt ||= {})[l] ||= {}), todo = [...new Set(all.flatMap(t => [...String(t || '').matchAll(TRG)].map(m => m[1])))].filter(z => z.trim() && !mt[z]);
   if (!todo.length) return false;
   const ok = await waiting(`换成${langName(l)}…`, async sig => { for (let i = 0; i < todo.length && !sig.aborted; i += 3) await Promise.all(todo.slice(i, i + 3).map(async z => { mt[z] = await translate(z, l); })); return true; });
   await edit(c.id, d => { d.mt = D.mt; });   // 取消了也把翻好的那些记下
   if (ok) toast(`换成${langName(l)}了`);
   return !!ok;
+}
+
+// 短信、电话、消息里的名字（对方、备注、群名、群里谁说的）AI 只写一种：要靠它一字不差地归对话、对上备注和留言。
+// 这里免费机翻出另一种记在 d.nm（名字 → 「原文[翻译：中文]」），显示时换上，「译」跟着换；你起的名字（你自己、手机里的人）不翻
+const NAMES = { 短信: r => [r[0]], 电话: r => r[0] === '联系人' ? r.slice(1, r.length > 3 ? 3 : 2) : r[0] === '留言' ? [r[1]] : [r[0]], 消息: r => r[0] === '备注' ? [r[2]] : r[0] === '草稿' ? [] : [String(r[0] || '').replace(/^群[：:]/, ''), r[2]] };
+// TA 说中文的不翻：手机上只显示一种，没有「译」可切。ac：生成完接着翻时，点「取消」也停这个
+export async function namesPeek(c, D, ac) {
+  const l = speakIn(c), nm = D.nm ||= {}, mine = new Set([myName(), ...friends().map(x => x.name || nameOf(x))]);
+  if (/^zh/.test(l)) return false;
+  const todo = [...new Set(Object.entries(NAMES).flatMap(([n, f]) => (D.apps[n]?.rows || []).flatMap(f)))].filter(x => x && !(x in nm) && !mine.has(x) && x !== '自己' && /\p{L}/u.test(x) && !/[[［【]翻译[:：]/.test(x));
+  if (!todo.length) return false;
+  const L = todo.map(x => [[x], 0, false]);
+  if (!await waiting('翻译名字…', sig => fill(L, () => {}, l, sig, false, true).then(() => true), ac)) return false;   // 取消了（已经提示过「已取消」）
+  const add = {}; L.forEach(([S], i) => { if (/[[［【]翻译[:：]/.test(S[0])) add[todo[i]] = S[0]; });   // 没翻成的不记，下次打开再试
+  const n = Object.keys(add).length; toast(n ? `名字翻好了，${n} 个` : '名字没翻成');
+  if (!n) return false;
+  Object.assign(nm, add); await edit(c.id, d => { d.nm = { ...d.nm, ...add }; });
+  return true;
 }
 
 // TA 说外语时 AI 是先写中文、再附 [原文：…]（中文写在前面就不会漏）：换回手机里一直用的「原文[翻译：中文]」。
@@ -305,11 +323,11 @@ async function toOrig(got, say, l, sig) {
   if (lone.length) await fill(lone, say, l, sig, only);
   for (const rows of Object.values(got)) for (const r of rows) r.forEach((v, i) => { if (Array.isArray(v)) r[i] = v.join('//'); });
 }
-async function fill(lone, say, l, sig, only) {
+async function fill(lone, say, l, sig, only, names) {
   const cn = only ? [] : lone.filter(([S, k, by]) => isZh(S[k]) && skin(S[k], by)), fo = lone.filter(x => !cn.includes(x)), n = lone.length;
   say(0, n);
   const Z = await zhOf(fo.map(([S, k]) => S[k]), 'zh-CN', sig, d => say(d, n));
-  Z.forEach((z, i) => { const [S, k] = fo[i]; if (z) S[k] += `[翻译：${z}]`; });
+  Z.forEach((z, i) => { const [S, k] = fo[i]; if (z) S[k] += `[翻译：${z}]`; else if (!Z.bad.has(i)) S[k] += `[翻译：${S[k]}]`; });   // 翻出来和原样一样（「LINE」「OK」）：两边放一样的
   const parts = cn.map(([S, k, by]) => skin(S[k], by)), O = await zhOf(parts.map(x => x[1]), l, sig, d => say(fo.length + d, n));
   O.forEach((o, i) => { const [S, k] = cn[i], [a, , b] = parts[i]; if (o) S[k] = `${a}${o}${b}[翻译：${S[k]}]`; });
   // 往外文翻出来和原样一样的：多半是只用汉字写的日文（「日記」「東京駅」），再往中文翻一次，好歹有个简体版
@@ -318,7 +336,7 @@ async function fill(lone, say, l, sig, only) {
   // 一格分了好几段、只有几段配上了的：没配上的那几段两边都放原样，页面才不会把别段的翻译当成整格的
   for (const S of new Set(lone.map(x => x[0]))) if (S.length > 1 && S.some(p => /[[［【]翻译[:：]/.test(p))) S.forEach((p, k) => { if (/\p{L}/u.test(p) && !/[[［【]翻译[:：]|<svg/i.test(p)) S[k] = `${p}[翻译：${p}]`; });
   const bad = Z.bad.size + O.bad.size + (K.bad?.size || 0);
-  if (bad && !sig?.aborted) log('warn', '查手机', `有 ${bad} 处只有一种语言`, new Error('AI 只写了中文或只写了外文，免费翻译也没连上，这几处没有「译」；重新生成或者换个网络再试'));
+  if (bad && !sig?.aborted) log('warn', '查手机', names ? `有 ${bad} 个名字没翻成` : `有 ${bad} 处只有一种语言`, new Error(names ? '免费翻译没连上，下次打开 TA 的手机会再翻' : 'AI 只写了中文或只写了外文，免费翻译也没连上，这几处没有「译」；重新生成或者换个网络再试'));
 }
 
 // 每个应用大概最少写几行：补写时少于一半的算「明显写少了」（没列的只有一行都没写才补）
@@ -415,14 +433,15 @@ export async function make(c, names, done) {
     // 论坛：上次写的私密帖还没打开看过（没存进 TA 那份 fo），正文又往下走了，就留着，别被这次换掉；fl：这批是正文第几楼时写的；my：这批的「我1」「我2」是你的哪几条帖
     const fl = floorNo(), oldAlt = n => d.fo?.at === d.apps[n]?.at || (fl && d.apps[n]?.fl === fl) ? [] : (d.apps[n]?.rows || []).filter(r => r[0] === '小号' || r[0] === '私密');
     ok.forEach(n => { d.apps[n] = { at: Date.now(), rows: n === '备忘录' ? keepOld(d.apps[n]?.rows || [], got[n]) : n === '论坛' ? [...oldAlt(n), ...got[n]] : got[n], ...(n === '论坛' && fl && { fl }), ...(n === '论坛' && { my: myRef[c.id] || [] }) }; });
-    const l = /^zh/.test(speakIn(c)) ? guess(d.apps) : speakIn(c); const relang = d.lang !== l; if (relang) { d.lang = l; delete d.mt; }   // 原文是什么语言；变了旧的机翻作废
+    const l = /^zh/.test(speakIn(c)) ? guess(d.apps) : speakIn(c); const relang = d.lang !== l; if (relang) { d.lang = l; delete d.mt; delete d.nm; }   // 原文是什么语言；变了旧的机翻作废
     // 只换这次生成的那几个应用和语言：等 AI 的时候别处存的（TA 手机里论坛那份、勾的备忘录、已读这些）照旧
-    await edit(c.id, x => { ok.forEach(n => { (x.apps ||= {})[n] = d.apps[n]; }); x.lang = d.lang; if (relang) delete x.mt; });
+    await edit(c.id, x => { ok.forEach(n => { (x.apps ||= {})[n] = d.apps[n]; }); x.lang = d.lang; if (relang) { delete x.mt; delete x.nm; } });
     if (ok.includes('论坛')) await (await import('./as.js')).forumAs(c, true).catch(e => log('warn', '查手机', '论坛没放过去：' + e.message, e));
     const miss = names.filter(n => !ok.includes(n) && !(n === '备忘录' && moved));
     if (miss.length) log('warn', '查手机', `这几个应用 AI 没写：${miss.join('、')}`);
+    const D = await load(c); await namesPeek(c, D, ac).catch(e => log('warn', '查手机', '名字没翻成：' + e.message, e));   // 先翻名字，最后再说写好了（翻名字那条提示不会一直挂着）
     toast(miss.length ? `写好 ${ok.length} 个，${miss.join('、')}没写出来` : `写好了，${ok.length} 个应用`);
-    done({ ...await load(c), who: c.id });
+    done({ ...D, who: c.id });
   } catch (e) { log('error', '查手机', '生成失败：' + e.message, e); toast('没写成：' + e.message); }
   finally { job = null; }
 }
