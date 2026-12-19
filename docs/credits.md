@@ -4,17 +4,7 @@
 
 ## 一、照搬进来的代码（发布时必须标注）
 
-整个 AsterPhone 从 v0.8.805 起按 AGPL-3.0 开源（仓库根目录的 `LICENSE`），原因就是下面这一条。
-
-| 用在哪 | 是什么 | 来源 | 许可 |
-|---|---|---|---|
-| `phone/apps/journal/scene.html`（手帐的春日书桌：窗、海和沙滩、桌面、光、镜头这一整个 3D 场景） | 巧思 · qiaosi 的「窗台」场景，Copyright © 2026 幡幡（TangfanOVO）；在它上面改成了春天的手帐书桌（换了桌上的东西、加了名片盒、写一页、贴纸） | https://github.com/TangfanOVO/qiaosi （`scenes/windowsill`） | AGPL-3.0 |
-| 同一个文件里打包进去的 3D 库 | three.js | https://threejs.org | MIT |
-| 同一个文件里的手写字体 | 龙藏体 Long Cang | https://github.com/googlefonts/longcang | SIL OFL 1.1 |
-
-**还欠着的**：`scene.html` 现在是压缩过的一整个文件，没有可读的源码。公开发布前要把没压缩的源码补进仓库（AGPL 要求给出方便修改的那份源码）。
-
-（以前的 `server-plugin/qrcode.js`（qrcode-generator，MIT）在 v0.8.6 删掉了。）
+（现在没有照搬进来的代码。以前的 `server-plugin/qrcode.js`（qrcode-generator，MIT）在 v0.8.6 删掉了。）
 
 **装插件时下载的开源库**（不在我们仓库里，`npm install` 时下载；发布时在说明里写一句用到了它）：
 
