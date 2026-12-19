@@ -437,8 +437,8 @@ export const VIEWS = {
     const back = () => h('button.pk-glass.is-round', { 'aria-label': '返回', onclick: pop }, icon('back', 24, 2.4));
     // TA 手机里的清单也能勾：改的是查手机存的那份（重新生成才换掉）
     const keep = () => (D.keep ? D.keep() : edit(D.id, d => { d.apps.备忘录 = D.apps.备忘录; }).catch(e => toast('没存上：' + e.message)));
-    const tick = (r, i, dot) => { const L = r[4].split('//').map(x => x.trim()).filter(Boolean), on = !dot.classList.contains('is-done');
-      L[i] = L[i].replace(/[√✓✔☑○◯□☐]/, on ? '√' : '○'); r[4] = L.join('//'); dot.classList.toggle('is-done', on); keep(); };
+    const tick = (r, i, dot) => { const L = r[4].split('//').map(x => x.trim()).filter(Boolean), on = !dot.classList.contains('is-done'), was = r[4], b = (D.apps.备忘录?.base || []).find(x => x[0] === r[0] && x[1] === r[1] && x[4] === was);
+      L[i] = L[i].replace(/[√✓✔☑○◯□☐]/, on ? '√' : '○'); r[4] = L.join('//'); if (b) b[4] = r[4]; dot.classList.toggle('is-done', on); keep(); };   // 这层之前就有的那条（base 里也有）一起勾上：同一层楼再生成时勾不会丢
     // TA 的手机上点这些（写、分享、更多、清单…）：不让动，只说一句（你自己的备忘录照常用）
     const no = el => (D.del ? el : Object.assign(el, { onclick: () => toast(`这是${D.name}的手机，不可以乱动哦 (>﹏<)`) }));
     const write = x => no(h('button.pk-glass.is-round', { 'aria-label': '写备忘录', onclick: D.write && (() => D.write(x)) }, icon('edit', 22, 2)));

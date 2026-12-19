@@ -1,7 +1,7 @@
 // 聊天的「发动机」：发消息、让 TA 回复、重新生成、收到剧情里的消息。
 // 页面只管显示，真正改数据的都在这里；改完会通知页面刷新。
 import { uid, sleep } from '../../core/util.js';
-import { state, commit, kvSet, contact, chatOf, chatForContact, getMsgs, saveMsgs, isFriend, friends, befriend, nickOf } from '../../core/store.js';
+import { state, commit, kvSet, kvDel, contact, chatOf, chatForContact, getMsgs, saveMsgs, isFriend, friends, befriend, nickOf } from '../../core/store.js';
 import { generate, resolveConn } from '../../core/api.js';
 import { characters, stripTags } from '../../core/bridge.js';
 import { C as ctxCfg, storyText, worldText } from '../../core/context.js';
@@ -603,11 +603,12 @@ export async function callReply(chat, lines, mode, stop, onUnit = () => {}) {
 }
 // 重新生成一批回复：它往共用备忘录里添的句子去掉，这次给 TA 看过的画算没看过（新回复会重新看）
 const inkSent = new Map();
-function unsayBatch(chat, batch) {
-  let hit = 0;
+export function unsayBatch(chat, batch) {
+  let hit = 0; const cut = [];
   for (const r of state.notes) { const drop = (r[12] || []).filter(x => x[0] === batch).map(x => x[1]); if (!drop.length) continue;
-    const L = r[4].split('//'); drop.forEach(l => { const i = L.lastIndexOf(l); if (i >= 0) L.splice(i, 1); }); r[4] = L.join('//'); r[12] = r[12].filter(x => x[0] !== batch); hit++; }
-  for (let i = state.notes.length; i--;) if (state.notes[i][0] === '共用' && !state.notes[i][4]) state.notes.splice(i, 1);   // 这批回复新建的那张，句子去掉就空了：整张不要
+    const L = r[4].split('//'); drop.forEach(l => { const i = L.lastIndexOf(l); if (i >= 0) L.splice(i, 1); const k = /✎(memo-draw:svg\S+)$/.exec(l)?.[1]; if (k) kvDel(k).catch(() => {}); }); r[4] = L.join('//'); r[12] = r[12].filter(x => x[0] !== batch); hit++;   // TA 那句里画的画也删掉
+    if (r[0] === '共用' && !r[4]) cut.push(r); }
+  cut.forEach(r => state.notes.splice(state.notes.indexOf(r), 1));   // 这批新建的那张，句子去掉就空了：整张不要（你自己建的空白那张不动）
   const s = inkSent.get(chat.id); if (s && s[0] === batch) { s[1].forEach(([r, m]) => { r[9] = String(r[9] || '').split(',').filter(x => x && x !== m).join(','); }); inkSent.delete(chat.id); hit++; }
   if (hit) commit('notes');
 }
