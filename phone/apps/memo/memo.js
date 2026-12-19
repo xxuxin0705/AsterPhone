@@ -11,10 +11,14 @@ import { shell } from '../../core/shell.js';
 import { nameOf, sharedWith, fixInk, drawn } from '../chat/engine.js';
 import { VIEWS, iosPage, gone, ink, inkImg, inks } from '../peek/apps.js';
 import { startDraw } from './draw.js';
+import { log } from '../../core/log.js';
 
 const N = () => state.notes, save = () => { commit('notes'); shell.refreshBadges(); }, flat = x => [x].flat(3).filter(Boolean);
 // 开着的每一页和它怎么画：改了东西，被盖在下面的那几页趁看不见先换好，露出来就是新的
 const layers = [], fresh = (L = layers) => L.forEach(l => l.body.replaceChildren(...flat(l.fill())));
+// 正开着的这页：先在旁边画好、等里面的图解码完再一次换上（删一张画时不空一下）；解不出来的图（坏了）不等它
+const freshTop = async () => { const l = layers.at(-1), kids = flat(l.fill()), ims = kids.flatMap(k => (k.querySelectorAll ? [...k.querySelectorAll('img')] : []));
+  await Promise.all(ims.map(i => i.decode().then(null, () => 0))); l.body.replaceChildren(...kids); };
 function push(t, fill, cls = '') {
   const { el, body } = iosPage('memo', 'memo-' + layers.length, cls.replace(/^is-raw/, '')), l = { body, fill: typeof fill === 'function' ? fill : () => fill }, off = el._onLeave;
   el._onLeave = () => { off(); layers.splice(layers.indexOf(l), 1); };
@@ -40,11 +44,13 @@ const D = {
     const url = await fileToDataURL(f, 786).catch(() => ''); if (!url) { toast('这张照片读不出来'); return ''; }
     const k = 'memo-draw:pic' + uid('d'); if (!await kvSet(k, url).then(() => true, e => toast('照片没存上：' + e.message))) return '';
     const x = (r[0] === '共用' ? myName() + '：' : '') + '✎' + k; inks.set(k, url); r[4] = [...(r[4] ? r[4].split('//') : []), x].join('//'); r[2] = time.stampText(time.stamp()); save(); fresh(layers.slice(0, -1)); return x; },
-  // 共用的：删掉别人写的第 i 句；again 是删掉让 TA 重新回——这句前面你画的画也算 TA 没看过，下次私聊或查手机 TA 对这段重新回
-  unsay: (r, i, again) => { const L = r[4].split('//').map(x => x.trim()).filter(Boolean), by = (/^([^：:]{1,12})[：:]/.exec(L[i] || '') || [])[1], gone1 = L.splice(i, 1)[0];
-    if (again) { const c = sharedWith(r).map(contact).find(x => x && nameOf(x) === by), ks = L.slice(0, i).map(x => /✎(memo-draw:\S+)$/.exec(x)?.[1]).filter(Boolean);
+  // 删掉第 i 句（共用里别人写的句子、画，或者你自己的画、照片）；again 是删掉让 TA 重新回——这句前面你画的画也算 TA 没看过，下次私聊或查手机 TA 对这段重新回
+  unsay: (r, i, again) => { if (binned(r)) return; const L = r[4].split('//').map(x => x.trim()).filter(Boolean), by = (/^([^：:]{1,12})[：:]/.exec(L[i] || '') || [])[1], gone1 = L.splice(i, 1)[0];
+    if (again) { const c = sharedWith(r).map(contact).find(x => x && nameOf(x) === by), ks = L.slice(0, i).filter(x => x.startsWith(myName() + '：')).map(x => /✎(memo-draw:\S+)$/.exec(x)?.[1]).filter(Boolean);
       if (c) r[9] = String(r[9] || '').split(',').filter(x => x && !ks.some(k => x === `+${c.id}>${k}`)).join(','); }
-    r[4] = L.join('//'); r[12] = (r[12] || []).filter(x => x[1] !== gone1); save(); fresh(); if (again) toast(`下次和 ${by} 私聊或查手机时，TA 会重新回`); },
+    r[4] = L.join('//'); r[12] = (r[12] || []).filter(x => x[1] !== gone1);
+    const k = /✎(memo-draw:\S+)$/.exec(gone1 || '')?.[1]; if (k && !N().some(x => String(x[4] || '').includes('✎' + k))) { [k, k + ':s'].forEach(x => kvDel(x).catch(e => log('warn', '备忘录', '删掉的画没从存储里清掉：' + e.message, e))); inks.delete(k); }   // 删的是一张画 / 照片：别处没再用就连图（和你画的那份笔画）一起删
+    save(); fresh(layers.slice(0, -1)); freshTop(); if (again) toast(`下次和 ${by} 私聊或查手机时，TA 会重新回`); },
   // 选了几条一起删、一起挪（照 iPhone 的「选择备忘录」）
   drop: async rs => { const bin = rs.every(r => r[0] === '已删');
     if (!await dialog({ title: `${bin ? '永久' : ''}删除 ${rs.length} 条备忘录？`, text: bin ? '删了就找不回来了。' : '30 天内能在「最近删除」里恢复。', confirm: '删除', danger: true })) return false;

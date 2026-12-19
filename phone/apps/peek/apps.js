@@ -452,13 +452,17 @@ export const VIEWS = {
     // 一行：共用的先认是谁写的（每个人一个颜色），再认打没打勾、是不是划掉的；网址标成链接
     // 前面的「谁：」、勾、「划掉：」中文翻译那半也带着一份：一起去掉，不然点「译」后圈后面又冒出一个 √
     const both = (x, re) => x.replace(re, '').replace(new RegExp('([[［【]翻译[:：]\\s*)' + re.source.slice(1)), '$1');
-    const wire = (im, n) => { im.onclick = () => play(im); if (D.draw) onLongPress(im, () => D.draw(n.r, null, im.dataset.key, im, x => wire(x, n))); return im; };
+    // 长按一张画 / 照片：你自己的备忘录里弹「接着画 / 删除这张」，共用里 TA 画的是「让 TA 重新回 / 删除这张」；第几行按长按那一刻现找（新画的也认得）
+    const at = (n, key) => String(n.r[4] || '').split('//').map(x => x.trim()).filter(Boolean).findIndex(x => x.endsWith('✎' + key));
+    const inkMenu = (im, n, by) => onLongPress(im, () => actionSheet('', [by ? { value: 'again', label: `让 ${by} 重新回` } : { value: 'draw', label: '接着画' }, { value: 'del', label: '删除这张', danger: true }])
+      .then(v => v === 'draw' ? D.draw(n.r, null, im.dataset.key, im, x => wire(x, n)) : v && at(n, im.dataset.key) >= 0 && D.unsay(n.r, at(n, im.dataset.key), v === 'again')));
+    const wire = (im, n) => { im.onclick = () => play(im); if (D.draw) D.unsay ? inkMenu(im, n) : onLongPress(im, () => D.draw(n.r, null, im.dataset.key, im, x => wire(x, n))); return im; };
     const para = (x, n, who, i) => { let by = '', done = null, m;
       if (n.k === '共用' && (m = BY.exec(x))) { by = m[1]; x = both(x, BY); if (!who.includes(by)) who.push(by); }
       if ((m = TICK.exec(x) || TICK.exec(TR.exec(x)?.[1] || ''))) { done = /[√✓✔☑xX]/.test(m[1]); x = both(x, TICK); }   // 勾只写在了中文那半里的也认
       const k = INKLINE.exec(x)?.[1];   // 画：和字一样占一行，点了接着画（你自己的）
       // 画：点一下一笔一笔再放一遍；你自己的备忘录里长按你画的，接着画
-      if (k) { const im = k.startsWith('memo-draw:svg') ? taInk(k) : wire(inkImg(k), n);
+      if (k) { const im = k.startsWith('memo-draw:svg') ? taInk(k) : wire(inkImg(k), n); if (D.unsay && by && by !== myName() && k.startsWith('memo-draw:svg')) inkMenu(im, n, by);
         return h('figure.pk-nt__fig', by ? { dataset: { by }, style: { '--c': inkBy(n, by, who) } } : null, by && h('small', by), im); }
       const cut = CUT.test(x); x = both(x, CUT);
       const p = h('p' + (done != null ? '.is-todo' : '') + (cut ? '.is-cut' : ''), by ? { dataset: { by }, style: { '--c': inkBy(n, by, who) } } : null, done != null && h('i' + (done ? '.is-done' : ''), { role: 'button', onclick: e => (D.tick || tick)(n.r, i, e.currentTarget) }), by && h('small', by),
