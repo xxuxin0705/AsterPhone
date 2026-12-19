@@ -301,9 +301,14 @@ const seg = p => { const m = ORIG.exec(p), fig = /^\s*[[［【][图図][:：]\s*
   return `${q && !/^[>＞》]/.test(a) ? q : ''}${a}[翻译：${zh}]`; };
 // AI 有时把分了 // 的几段只在最后附一整个 [原文：…]（里面也用 // 分）：先拆成每段各带一个，不然按 // 一切，括号被切成半截，后面全乱了。
 // 段数对不上就并成一段（不分行也比乱掉强）
-const perOrig = s => { const m = (s.match(/[[［【]原文[:：]/g) || []).length === 1 && /^([\s\S]*?)\s*[[［【]原文[:：]\s*([\s\S]*)[\]］】]\s*$/.exec(s), cut = x => x.split(/(?<!:)\/\//);
-  if (!m || cut(m[2]).length < 2) return s;
-  const A = cut(m[1]), Z = cut(m[2]); return A.length === Z.length ? A.map((x, i) => `${x}[原文：${Z[i]}]`).join('//') : `${A.join(' ')}[原文：${Z.join(' ')}]`; };
+// 一格里有好几个 [原文：…] 也一样，一个一个看（配对的括号数着找，里面套了 [图：…] 也不切坏）
+const perOrig = s => { const cut = x => x.split(/(?<!:)\/\//), re = /[[［【]原文[:：]/g; let out = '', at = 0, m;
+  while ((m = re.exec(s))) { let d = 1, i = re.lastIndex; for (; i < s.length && d; i++) d += '[［【'.includes(s[i]) ? 1 : ']］】'.includes(s[i]) ? -1 : 0;
+    if (d) break;   // 括号没合上：剩下的不动
+    const Z = cut(s.slice(re.lastIndex, i - 1)), head = /^\s*\/\/\s*/.exec(s.slice(at, m.index))?.[0] || '', A = cut(s.slice(at + head.length, m.index).replace(/\s+$/, ''));
+    out += Z.length < 2 ? s.slice(at, i) : head + (A.length === Z.length ? A.map((x, k) => `${x}[原文：${Z[k]}]`).join('//') : `${A.join(' ')}[原文：${Z.join(' ')}]`);
+    at = re.lastIndex = i; }
+  return out + s.slice(at); };
 // AI 有时把提示里的「〔写成：…〕」也抄进了格子：去掉这层壳，只留里面的 [原文：…]
 const unW = v => v.replace(/〔写成[:：]((?:[^〔〕]|〔[^〕]*〕)*)〕/g, (_, x) => (ORIG.exec(x) || [''])[0]);
 // 设的是说中文、AI 却照人设写了外文（日文、韩文、俄文、泰文）：也补上中文（only）。颜文字里常用的ヾゞノツっシ・Дω这些不算，要有好几个才算

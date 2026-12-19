@@ -712,6 +712,7 @@
 .as-mu-btnpv span { position: relative; flex: 1; min-width: 0; margin-right: 14px; font: 500 17px/1.3 var(--font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .as-mu-btnpv.is-ink { justify-content: flex-start; gap: 14px; padding: 20px 18px; }
 .as-mu-bgsw { display: flex; align-items: center; gap: 10px; margin: 0 2px; }
+.as-mu-bgsw:first-child { padding-top: 4px; }   /* 上面没有预览条（雨的颜色）：选中的那圈边别被切掉 */
 .as-mu-bgsw .as-wheel__swatch { width: 26px; height: 26px; }
 .as-mu-bgsw .is-on { outline: 2px solid var(--as-color-accent); outline-offset: 2px; }
 .as-mu-auto { height: 26px; padding: 0 12px; border: 0; border-radius: 13px; background: var(--as-color-surface-2); color: var(--as-color-text); font: 500 13px/1 var(--font-ui); cursor: pointer; }

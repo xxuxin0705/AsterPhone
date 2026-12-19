@@ -13,11 +13,13 @@ export const hidden = () => { const p = document.querySelector('.as-phone'); ret
 
 export function rain(cv, page) {
   const ctx = cv.getContext('2d');
-  let W = 0, H = 0, ground = 0, raf = 0, last = 0, night = true, drops = [], rips = [], bits = [], lines = new Map(), forL = null, tint = '', shade = '', edge = '', ew = .6, face = FONT;   // shade：'' 不加 / 'edge' 描边 / 'glow' 发光；edge：自己选的描边颜色（'r,g,b'）；ew：描边粗细；face：字体
+  let W = 0, H = 0, ground = 0, raf = 0, last = 0, night = true, drops = [], rips = [], bits = [], lines = new Map(), forL = null, tint = '', shade = '', edge = '', ew = .6, face = FONT, wet = '', lit = null;   // shade：'' 不加 / 'edge' 描边 / 'glow' 发光；edge：自己选的描边颜色（'r,g,b'）；ew：描边粗细；face：字体
   // tint：自己选的歌词颜色（'r,g,b'），字、字的光、水纹都换成它；没选就是白天 / 夜里各自的颜色
   const col = (n, d) => a => `rgba(${tint || (night ? n : d)},${a})`;
-  const ink = col('244,248,255', '26,56,110'), rainC = a => `rgba(${night ? '215,230,255' : '40,75,140'},${a})`, ringC = col('110,170,255', '40,85,160'), spark = a => `rgba(${night ? '255,255,255' : '30,60,120'},${a})`;
+  const ink = col('244,248,255', '26,56,110'), rainC = a => `rgba(${wet || ((lit == null ? night : !lit) ? '215,230,255' : '40,75,140')},${a})`, ringC = col('110,170,255', '40,85,160'), spark = a => `rgba(${night ? '255,255,255' : '30,60,120'},${a})`;
   const glow = a => `rgba(${tint || '170,205,255'},${a})`;
+  // 雨的颜色（wet：自己挑的 'r,g,b'）：雨丝和雨落下的水纹、水花换成它；没挑是自动的：用自己的背景图时看图亮不亮（lit），自带雨景跟着白天 / 夜里
+  const wetC = f => a => wet ? `rgba(${wet},${a})` : f(a), rRing = wetC(ringC), rSpark = wetC(spark);
   // 字底下垫一圈影子当描边：字是浅色就垫深的，字是深色就垫白的（按字的颜色算，不按白天夜里）
   const halo = a => edge ? `rgba(${edge},${a * .9})` : night ? `rgba(255,255,255,${a * .8})` : `rgba(4,14,40,${a * .9})`;   // 自动：夜里（背景暗）白边，白天深边
   // z：远近（0 远 1 近）。远的短、慢、淡，落在靠近水平线的地方；近的长、快，落得靠下
@@ -94,11 +96,11 @@ export function rain(cv, page) {
     for (let i = rips.length - 1; i >= 0; i--) {
       const r = rips[i]; r.a += dt / 1.1; if (r.a >= 1) { rips.splice(i, 1); continue; }
       const k = .35 + r.z, fl = .2 + r.z * .12;
-      for (const a of [r.a, r.a - .2]) if (a > 0) { const rx = (3 + a * 26) * k; ctx.strokeStyle = ringC((1 - a) * .55); ctx.beginPath(); ctx.ellipse(r.x, r.y, rx, rx * fl, 0, 0, Math.PI * 2); ctx.stroke(); }
-      if (r.a < .22) { const f = 1 - r.a / .22; ctx.fillStyle = spark(.12 * f); ctx.beginPath(); ctx.arc(r.x, r.y, 6 * k, 0, 7); ctx.fill(); ctx.fillStyle = spark(.9 * f); ctx.beginPath(); ctx.arc(r.x, r.y, 1 + k, 0, 7); ctx.fill(); }
+      for (const a of [r.a, r.a - .2]) if (a > 0) { const rx = (3 + a * 26) * k; ctx.strokeStyle = rRing((1 - a) * .55); ctx.beginPath(); ctx.ellipse(r.x, r.y, rx, rx * fl, 0, 0, Math.PI * 2); ctx.stroke(); }
+      if (r.a < .22) { const f = 1 - r.a / .22; ctx.fillStyle = rSpark(.12 * f); ctx.beginPath(); ctx.arc(r.x, r.y, 6 * k, 0, 7); ctx.fill(); ctx.fillStyle = rSpark(.9 * f); ctx.beginPath(); ctx.arc(r.x, r.y, 1 + k, 0, 7); ctx.fill(); }
     }
     // 溅起的小水花
-    ctx.fillStyle = spark(.75);
+    ctx.fillStyle = rSpark(.75);
     for (let i = bits.length - 1; i >= 0; i--) {
       const b = bits[i]; b.l -= dt; if (b.l <= 0) { bits.splice(i, 1); continue; }
       b.vy += 600 * dt; b.x += b.vx * dt; b.y += b.vy * dt; ctx.fillRect(b.x, b.y, 1.3, 1.3);
@@ -181,6 +183,7 @@ export function rain(cv, page) {
     ew(v) { ew = v || .6; },
     edge(hex) { edge = hex ? [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16)).join(',') : ''; },
     font(f) { const v = f ? `${f}, ${FONT}` : FONT; if (v !== face) { face = v; lines.clear(); } },   // 换了字体才重新排
+    rain(hex, light) { wet = hex ? [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16)).join(',') : ''; lit = light; },
     color(hex) { tint = hex ? [1, 3, 5].map(k => parseInt(hex.slice(k, k + 2), 16)).join(',') : ''; },
     start() { night = isNight(); if (!raf) { last = performance.now(); raf = requestAnimationFrame(frame); } },
     stop() { cancelAnimationFrame(raf); raf = 0; ctx.clearRect(0, 0, W, H); },
