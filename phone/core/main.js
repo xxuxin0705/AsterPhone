@@ -24,6 +24,7 @@ const APP_LOADERS = {
   library: () => import('../apps/library/library.js'),
   memory: () => import('../apps/memory/memory.js'),
   diary: () => import('../apps/diary/diary.js'),
+  journal: () => import('../apps/journal/journal.js'),
   interlude: () => import('../apps/interlude/interlude.js'),
   street: () => import('../apps/street/street.js'),
   forum: () => import('../apps/forum/forum.js'),

@@ -15,6 +15,7 @@ export const APPS = [
   { id: 'music', name: '音乐', icon: 'music' },
   { id: 'memory', name: '岁岁砂', icon: 'hourglass' },
   { id: 'diary', name: '日记', icon: 'note' },
+  { id: 'journal', name: '手帐', icon: 'note' },
   { id: 'interlude', name: '幕间', icon: 'search' },
   { id: 'street', name: '商业街', icon: 'shop' },
   { id: 'forum', name: '论坛', icon: 'comment' },
