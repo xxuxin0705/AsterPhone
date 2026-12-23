@@ -65,10 +65,10 @@ export function person(cid, changed = () => {}) {
       if (!pt) paintStage();
     } });
     // 参考图本来就是干净的正面立绘：直接拿来用，不找 AI
-    const asIs = async () => { try { await P.addVersion(cid, await P.clearBg(await P.toBase(f.ref === 'avatar' ? c.avatar : f.ref))); paint(); } catch (e) { toast(e.message); } };
+    const asIs = async () => { if (taken()) return; try { await P.addVersion(cid, await P.clearBg(await P.toBase(f.ref === 'avatar' ? c.avatar : f.ref))); paint(); } catch (e) { toast(e.message); } };
     const vers = P.versions(cid), at = P.using(cid);
-    const strip = vers.length > 1 && h('div.as-studio__alts', vers.map((v, i) => thumb(v.base, i === at, () => P.useVersion(cid, i).then(paint),
-      async () => { if (await dialog({ title: '删掉这张立绘？', text: '它的表情和动作也一起删掉。', confirm: '删除', danger: true })) { await P.dropVersion(cid, i); paint(); } })));
+    const strip = vers.length > 1 && h('div.as-studio__alts', vers.map((v, i) => thumb(v.base, i === at, () => taken() || P.useVersion(cid, i).then(paint),
+      async () => { if (taken()) return; if (await dialog({ title: '删掉这张立绘？', text: '它的表情和动作也一起删掉。', confirm: '删除', danger: true })) { await P.dropVersion(cid, i); paint(); } })));
     const make = [group(pt ? '再画一张立绘' : '立绘', [refRow, h('div.as-field', textarea({ rows: 3, value: f.desc, placeholder: '描述', onInput: v => { f.desc = v; } })),
       item({ title: '复制立绘提示词', chevron: true, onClick: () => copyText(P.basePrompt(f.desc.trim() || (f.ref ? '' : nameOf(c)), !!f.ref), f.ref ? '立绘提示词，和参考图一起发给 GPT' : '立绘提示词') })]),
       stop || (f.ref ? h('div.as-studio__row', btn('直接用这张', 'secondary', asIs), btn('AI 画立绘', 'primary', makeBase)) : btn('AI 画立绘', 'primary', makeBase, { style: { width: '100%' } }))];
@@ -99,27 +99,27 @@ export function person(cid, changed = () => {}) {
         // 戴眼镜的：框一下两边镜片；手机自己画闭眼时用得上
         pt.boxes && item({ title: '眼镜', value: pt.boxes.lensL ? '框好了' : '没戴', chevron: true, onClick: glasses })].filter(Boolean)),
       ...make,
-      h('div.as-studio__row', btn('删除', 'danger', async () => { if (await dialog({ title: '删掉这个人的全部立绘？', text: '删掉后这个人回到只用头像。', confirm: '删除', danger: true })) { await P.drop(cid); paint(); } })));
+      h('div.as-studio__row', btn('删除', 'danger', async () => { if (taken()) return; if (await dialog({ title: '删掉这个人的全部立绘？', text: '删掉后这个人回到只用头像。', confirm: '删除', danger: true })) { await P.drop(cid); paint(); } })));
   }
   async function glasses(e) {
     const pt = P.loaded(cid), row = e.currentTarget, v = await actionSheet('眼镜', [{ value: 'set', label: pt.boxes.lensL ? '重新框镜片' : '框镜片' }, pt.boxes.lensL && { value: 'off', label: '没戴眼镜', danger: true }].filter(Boolean));
     if (v === 'off') { delete pt.boxes.lensL; delete pt.boxes.lensR; }
     if (v === 'set') { if (taken()) return; const b = await frameAll([['lensL', '框住左边镜片'], ['lensR', '框住右边镜片']]); if (!b) return; Object.assign(pt.boxes, b); }
-    if (v) { await P.save(cid, pt); row.querySelector('.as-list-item__value').textContent = pt.boxes.lensL ? '框好了' : '没戴'; }
+    if (v) { await P.save(cid, pt); row.querySelector('.as-list-item__value').textContent = pt.boxes.lensL ? '框好了' : '没戴'; if (v === 'set') toast('框好了'); }
   }
   // 修补抠图（照 Peel 的修补页）：点擦 = 点哪块，连着的同色一片变透明；擦 / 补回 = 手指涂，边缘软一点。在画布上改，能撤销，点「完成」才存
   // 补回从抠之前的原图拿；以前做的立绘没存原图，就从这次修之前的样子拿
   async function erase() {
     if (taken()) return;
-    const pt = P.loaded(cid), base = fig.firstChild, was = [], org = new Image(); org.src = pt.orig ||= pt.base;
+    const pt = P.loaded(cid), at0 = P.using(cid), base = fig.firstChild, was = [], org = new Image(), now = new Image(); org.src = pt.orig ||= pt.base; now.src = pt.base;   // 画布里放立绘本体，不放正显示着的动作图
     const cv = h('canvas.as-studio__cv', { width: pt.w, height: pt.h }), x = cv.getContext('2d', { willReadFrequently: true });
-    await org.decode().catch(() => {}); x.drawImage(base, 0, 0); fig.append(cv); base.style.visibility = 'hidden';
+    await org.decode().catch(() => {}); await now.decode().catch(() => {}); x.drawImage(now, 0, 0); fig.append(cv); base.style.visibility = 'hidden';
     let mode = 'tap', size = 18, last = null;
     const lay = h('div.as-studio__frame', { 'data-no-swipe': '' }), dot = h('i.as-studio__dot');
     const snap = () => was.push(new Promise(r => cv.toBlob(r)));
     const end = async ok => {
       lay.remove();
-      if (ok && was.length) { pt.base = cv.toDataURL('image/png'); base.src = pt.base; await base.decode().catch(() => {}); await P.save(cid, pt); toast('修好了'); } else toast('没改');
+      if (ok && was.length && P.using(cid) === at0) { pt.base = cv.toDataURL('image/png'); base.src = pt.base; await base.decode().catch(() => {}); await P.save(cid, pt); toast('修好了'); } else toast('没改');
       base.style.visibility = ''; cv.remove();
     };
     // 一个软边的圆：擦就挖掉，补回就把原图的这一圈盖回来

@@ -119,7 +119,7 @@ const FILL_TEXT = {
   ai: '\n【这局 KP 替所有人车卡】（这条比下面的要求优先）玩家本人要车新卡的话，TA 的卡也由你车好写在 cards 里（who 写「你」），会上 TA 再交给你审。',
 };
 const rollFor = (owners, mode) => Object.fromEntries(owners.map(o => [o, mode === 'random' ? R.rollAttrs() : null]));
-export const realName = o => o === 'me' ? myName() : contact(o).name || ownerName(o);
+export const realName = o => o === 'me' ? myName() : (contact(o) || {}).name || ownerName(o);
 const rosterLine = (o, rolled) => `${ownerName(o)}${o === 'me' ? '（玩家本人）' : realName(o) !== ownerName(o) ? `（本名 ${realName(o)}）` : ''}：人设：${(ownerPersona(o) || '').slice(0, 500) || '（没有更多资料）'}${rolled ? `；掷好的属性：${attrsText(rolled)}` : ''}`;
 const skillsText = () => Object.entries(R.SKILLS).map(([k, v]) => `${k} ${v}`).join('、') + '、闪避（敏捷÷2）、母语（教育）';
 // AI 写的一张卡 → 存的卡；rolled：随机车卡时掷好的属性（不算档位）；r：团公告的规矩（购点 base 记在卡上）
@@ -288,7 +288,7 @@ export async function start(setup) {
 
 // AI 偶尔把台词连引号塞进旁白：拆出来放回台词，喇叭才有得念（以前存下的句子显示时也拆）
 export function splitSay(l) {
-  if (l.who === 'KP') return;
+  if (l.who === 'KP' || l.who === '战斗') return;   // 战斗里「能力名」的引号不是台词
   const re = /[“「]([^”」]+)[”」]/g, k = /[“「]/.test(l.say) ? 'say' : l.say ? '' : l.act ? 'act' : l.text ? 'text' : ''; if (!k) return;
   const q = [...l[k].matchAll(re)].map(m => m[1]); if (!q.length) return;
   const rest = l[k].replace(re, '').replace(/^[，。、：:\s]+/, '').replace(/[：:，\s]+$/, '').trim();
@@ -361,7 +361,7 @@ function apply(g, out, lines) {
   const w = str(out.where) || (g.place !== g.wp ? R.PLACES[R.placeOf(g.place)].split('（')[0] : ''), W = g.wheres || (g.wheres = []);
   if (w) { g.wp = g.place; if (!W.includes(w) && lines[0]) { W.push(w); lines[0].where = [w, str(out.time)]; } }
   if (out.bgm) g.bgm = str(out.bgm); if (out.amb) g.amb = str(out.amb);
-  for (const h of out.hurt || []) { const p = who(g, h.who); if (!p) continue; if (Number.isFinite(+h.hp)) p.hp = Math.max(0, Math.min(p.hpMax, p.hp + Math.round(+h.hp)));
+  for (const h of Array.isArray(out.hurt) ? out.hurt : []) { const p = who(g, h.who); if (!p) continue; if (Number.isFinite(+h.hp)) p.hp = Math.max(0, Math.min(p.hpMax, p.hp + Math.round(+h.hp)));
     if (+h.san > 0) p.san = Math.min(p.sanMax, p.san + Math.min(3, Math.round(+h.san))); }   // 精神分析治好回 1～3 理智（规则书 1D3）
   for (const p of [g.pc, ...g.party]) if (p.mad && --p.mad.left <= 0) p.mad = null;
   for (const x of Array.isArray(out.items) ? out.items : []) { const p = who(g, x.who) || g.pc, L = p.items || (p.items = []);
@@ -372,7 +372,7 @@ function apply(g, out, lines) {
   if (out.end && out.end.text) { g.done = { kind: endOf(out.end.kind), name: str(out.end.name), text: String(out.end.text), grow: out.end.grow, bg: out.end.bg, lost: (Array.isArray(out.end.lost) ? out.end.lost : []).map(nm => nm === '你' ? g.pc.name : str(nm)), wrap: true, at: Date.now() }; g.req = { type: 'free' }; }
 }
 const nextAct = g => { g.act++; g.roundIn = 0; g.place = g.sk.acts[g.act].place; for (const p of [g.pc, ...g.party]) if (p.mpMax) p.mp = Math.min(p.mpMax, p.mp + Math.ceil(p.mpMax / 2)); };   // 每过一幕回一半魔法（作者定的）
-const setReq = (g, q) => { g.req = q && q.type ? q : { type: 'free' }; if (g.req.type === 'fight') { joinFight(g, g.req.foes); g.req = { type: 'free' }; } };
+const setReq = (g, q) => { g.req = q && q.type ? q : { type: 'free' }; if (g.req.type === 'fight') { joinFight(g, g.req.foes); g.req = { type: 'free' }; if (g.fight && !g.fight.foes.some(f => f.hp > 0)) g.fight = null; } };   // AI 说要打却没写敌人：不开打，不然打斗那栏画不出来整局卡住
 /* ---------- 剧本模式（作者定的）：开局那次就把整局一段段写好，每段演到要掷骰，六种结果各接一段；掷完手机直接放写好的，不找 AI。
    失败也往下走；一起掷的有人成功就用成功那档（{谁} 换成掷成功的人）；自己打字才找一次 AI，接住你这一下再回到剧本 ---------- */
 const RUN = `【剧本模式】这局不是每回合现编：你现在就把整局的戏一段一段写好（segs），玩家掷骰后手机直接照结果放你写好的那段。

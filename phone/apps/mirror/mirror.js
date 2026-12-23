@@ -55,7 +55,7 @@ function shard(s, i, onTap) {
     svg('polygon', { points: P, class: 'mz-glow', fill: 'none', stroke: '#e8e2ff', 'stroke-width': 5, filter: `url(#b${u})` }),
     Object.assign(svg('image', { href: BG, x: 0, y: OY, width: 393, height: 1869 * K, 'clip-path': `url(#c${u})`, preserveAspectRatio: 'none' })), body,
     svg('polygon', { points: P, class: 'mz-rim', fill: 'none', stroke: '#fff', 'stroke-opacity': .85, 'stroke-width': 1, 'stroke-linejoin': 'round' }),
-    Object.assign(svg('polygon', { points: P, fill: 'transparent' }), { onclick: e => { e.stopPropagation(); onTap(i); }, get _pick() { return body.style.display === 'none' ? el.children[3] : img; } }));   // 吸管吸这片里的图
+    Object.defineProperty(Object.assign(svg('polygon', { points: P, fill: 'transparent' }), { onclick: e => { e.stopPropagation(); onTap(i); } }), '_pick', { get: () => body.style.display === 'none' ? el.children[3] : img }));   // 吸管吸这片里的图
   const d = Math.hypot(c[0] - lx, c[1] - ly) || 1;   // 第一次打开时从哪个方向飞进来
   el.style.cssText = `--i:${i};--ix:${(c[0] - lx) / d * 70}px;--iy:${(c[1] - ly) / d * 70}px;left:${x0 / 3.93}%;top:${y0 / 8.52}%;width:${W / 3.93}%;height:${H / 8.52}%`;
   // 透明度连暗底一起淡，露出底图的玻璃；清晰度往右是锐化、往左是柔一点
@@ -164,7 +164,7 @@ function rowsOf(i, c, x) {
   // 立绘：照相馆里做的；主图（碎片里映着的那张）可以用头像、立绘或者另传一张
   if (i === 3) return [
     ['立绘', { value: () => (PT.loaded(id) ? `${PT.versions(id).length} 张` : '还没有'), edit: () => h('div.mz-col',
-      PT.versions(id).length ? h('div.mz-strip', PT.versions(id).map((v, k) => h('button' + (k === PT.using(id) ? '.is-on' : ''), { onclick: e => PT.useVersion(id, k).then(() => e.currentTarget.parentNode.querySelectorAll('button').forEach((b, j) => b.classList.toggle('is-on', j === k))) }, thumb(v.base)))) : '',
+      PT.versions(id).length ? h('div.mz-strip', PT.versions(id).map((v, k) => h('button' + (k === PT.using(id) ? '.is-on' : ''), { onclick: e => { const b = e.currentTarget; PT.useVersion(id, k).then(() => b.parentNode.querySelectorAll('button').forEach((x, j) => x.classList.toggle('is-on', j === k))); } }, thumb(v.base)))) : '',
       btn('去照相馆', 'secondary', () => import('../street/studio.js').then(m => m.person(id)))) }],
   ];
   return [];

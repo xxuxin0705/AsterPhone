@@ -44,7 +44,7 @@ export function open() {
   p.el.prepend(stage);
   // TA 写的外文后面附着翻译：盖上去的页面一放进来就换成能切换的，顶栏放一个「译」（apps.js 的 trs、trBtn）
   // TA 说中文就只给中文；说的就是生成时那种语言给原文；换成别的语言给机翻的那版（gen.js 的 relangPeek）
-  setView((a, zh) => { const l = speakIn(c); return /^zh/.test(l) ? [zh, ''] : l === (D.lang || l) ? [a, zh] : [(D.mt?.[l] || {})[zh] || a, zh]; });
+  setView((a, zh) => { if (!c) return [a, zh]; const l = speakIn(c); return /^zh/.test(l) ? [zh, ''] : l === (D.lang || l) ? [a, zh] : [(D.mt?.[l] || {})[zh] || a, zh]; });
   new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => { if (!n.isConnected || !n.parentNode) return; const e = n.nodeType === 1 ? n : n.parentNode, L = e.closest('.pk-app'); trs(e); L && trBtn(L, stage); }))).observe(stage, { childList: true, subtree: true });
 
   // 看的是谁、TA 手机里现在有什么
@@ -106,7 +106,10 @@ export function open() {
   // 「跟随」时自己的手机换了日间 / 夜间（系统切了深色模式也会），TA 的手机马上跟着换
   const modeWatch = new MutationObserver(() => stage.classList.contains('is-near') && paintMode());
   requestAnimationFrame(() => { const ph = p.el.closest('.as-phone'); ph && modeWatch.observe(ph, { attributes: true, attributeFilter: ['data-mode'] }); });
-  p.el._onLeave = () => modeWatch.disconnect();
+  // 生成结束（gen.js 报的）：按钮变回「生成」；写好的填到现在开着的这页
+  const onPeek = e => { paintGen(); const got = e.detail; if (!got || !c || got.who !== c.id || D === got) return; D = got; layers.forEach(l => l._fill && l._fill()); };
+  document.addEventListener('as-peek', onPeek);
+  p.el._onLeave = () => { modeWatch.disconnect(); document.removeEventListener('as-peek', onPeek); setView((a, zh) => [a, zh]); };   // 退出就换回原样：你自己的短信、备忘录不按 TA 的语言显示
   // TA 的壁纸（每个人一张，没换过就是默认那张）：只改几个变量，锁屏和桌面一起换
   const paintWall = () => { const w = D.wall, st = stage.style; st.setProperty('--wall', w ? `url("${w.img}")` : ''); st.setProperty('--wo', w ? w.fx[0] : ''); st.setProperty('--wb', w ? w.fx[1] : ''); };
   async function wall() {

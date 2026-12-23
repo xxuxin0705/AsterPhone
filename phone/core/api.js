@@ -186,7 +186,7 @@ async function resumable(opts) {
   for (let n = 0; ; n++) {
     try { const more = await generateOnce(part ? { ...opts, prompt: opts.prompt + MORE(part), onPart: opts.onPart && (t => opts.onPart(part + t)) } : opts); return part ? join(part, bare(more)) : more; }
     catch (e) {
-      if (!e.part || n >= (opts.resume || 0)) throw e;
+      if (!e.part || n >= (opts.resume || 0)) { if (part) e.part = e.part ? join(part, bare(e.part)) : part; throw e; }   // 前几次收到的也带上，别只剩最后一小段
       part = join(part, bare(e.part)); log('warn', opts.app || '聊天', `写到一半断了（${e.message}），已经收到 ${part.length} 字，接着写`);
       if (document.hidden) await new Promise(ok => document.addEventListener('visibilitychange', function f() { if (!document.hidden) { document.removeEventListener('visibilitychange', f); ok(); } }));
       if (opts.stop && opts.stop.aborted) throw new Error('已中止');
@@ -223,6 +223,7 @@ async function generateOnce({ conn, system = '', prompt = '', keep = 0, temperat
   const P = conn.params || {};
   const temp = temperature ?? P.temperature ?? conn.temperature ?? 0.9;
   const think = THINK[P.thinking] || 0;
+  if (stop && stop.aborted) throw new Error('已中止');   // 等着重试的那一两秒里点了取消：别再发
   const stream = conn.stream !== false;   // 默认流式：边生成边收，长回复不容易超时
   const keys = keysOf(conn);
   let ki = Math.min(conn.keyIdx || 0, Math.max(0, keys.length - 1));
@@ -259,14 +260,17 @@ async function generateOnce({ conn, system = '', prompt = '', keep = 0, temperat
     } else if (OAI(conn.type)) {
       out = await withKey(async key => {
         // 接口不肯流式（400 / 422 还提到 stream）就一次性要；流式回来一个字没有（又没说为什么），一次性再问一遍——有的中转只认一次性的
+        let noTk = false;
         const send = async st => {
           const body = { model: conn.model, temperature: temp, stream: st, messages: [system && { role: 'system', content: system }, { role: 'user', content: images.length ? [{ type: 'text', text: prompt }, ...images.flatMap(i => [{ type: 'text', text: i.text }, { type: 'image_url', image_url: { url: i.url } }])] : prompt }].filter(Boolean) };
-          const tk = deaf(conn, conn.model) ? {} : P.thinking === 'none' ? quiet(conn.model) : think ? { reasoning_effort: P.thinking } : {};
+          const tk = noTk || deaf(conn, conn.model) ? {} : P.thinking === 'none' ? quiet(conn.model) : think ? { reasoning_effort: P.thinking } : {};
           Object.assign(body, tk); if (tk.reasoning_effort && P.thinking !== 'none') delete body.temperature;
           const res = await xf(oaiBase(conn.base) + '/chat/completions', { method: 'POST', signal, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify(body) });
           if (!res.ok) { const m = await readErr(res);
             if (st && /^(400|422)\b/.test(m) && /stream/i.test(m)) { log('warn', app, '接口不肯流式，改成一次性要'); return send(false); }
-            if (Object.keys(tk).length && /^400\b/.test(m)) { state.settings.noThink[conn.id + '|' + conn.model] = 1; commit('settings'); log('warn', app, `「${conn.model}」不认推理深度的设置（${m}），以后照默认发`); return send(st); }
+            if (Object.keys(tk).length && /^400\b/.test(m)) {   // 不带推理深度再发一遍；这样真的通了才记下来（400 也可能是别的原因：不认图、太长…）
+              noTk = true; const r = await send(st);
+              (state.settings.noThink ||= {})[conn.id + '|' + conn.model] = 1; commit('settings'); log('warn', app, `「${conn.model}」不认推理深度的设置（${m}），以后照默认发`); return r; }
             throw new Error(m); }
           return readOut(res, j => j.choices?.[0]?.delta?.content, j => j.choices?.[0]?.message?.content, part, halt);
         };
@@ -282,9 +286,15 @@ async function generateOnce({ conn, system = '', prompt = '', keep = 0, temperat
         const content = images.length ? [...[text].flat().map(t => (typeof t === 'string' ? { type: 'text', text: t } : t)), ...images.flatMap(i => [{ type: 'text', text: i.text }, { type: 'image', source: { type: 'base64', media_type: b64(i.url)[1], data: b64(i.url)[2] } }])] : text;
         const body = { model: conn.model, max_tokens: 64000, system: sys, stream, messages: [{ role: 'user', content }] };
         if (think) body.thinking = { type: 'enabled', budget_tokens: think }; else body.temperature = Math.min(1, temp);
-        const res = await xf(trim(conn.base || 'https://api.anthropic.com') + '/v1/messages', {
+        const post = () => xf(trim(conn.base || 'https://api.anthropic.com') + '/v1/messages', {
           method: 'POST', signal, headers: { 'Content-Type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' }, body: JSON.stringify(body) });
-        if (!res.ok) throw new Error(await readErr(res));
+        let res = await post();
+        if (!res.ok) {   // 有的模型一次写不了 64000 字（报 max_tokens: 64000 > 32000）：照它说的上限再发一遍
+          const m = await readErr(res), cap = /max_tokens\D+\d+\s*>\s*(\d+)/.exec(m);
+          if (!cap) throw new Error(m);
+          body.max_tokens = +cap[1]; if (body.thinking) body.thinking.budget_tokens = Math.min(body.thinking.budget_tokens, body.max_tokens - 1024);
+          res = await post(); if (!res.ok) throw new Error(await readErr(res));
+        }
         return readOut(res, j => j.type === 'content_block_delta' && j.delta?.type === 'text_delta' ? j.delta.text : '', j => (j.content || []).filter(p => p.type === 'text').map(p => p.text).join(''), part, halt);
       });
     } else if (conn.type === 'gemini') {
@@ -366,18 +376,18 @@ export async function listModels(conn, signal) {
 async function pullModels(conn, signal, how) {
   const get = async (url, o) => { const r = await xf(url, { ...o, signal }); how.via = r.via || '直连'; return r; };
   if (OAI(conn.type) || OAI_LIST.has(conn.type)) {
-    const res = await get(oaiBase(conn.base) + '/models', { headers: { Authorization: 'Bearer ' + (conn.key || '') } });
+    const res = await get(oaiBase(conn.base) + '/models', { headers: { Authorization: 'Bearer ' + (keysOf(conn)[0] || '') } });
     if (!res.ok) throw new Error(await readErr(res));
     const j = await res.json(), ids = (j.data || []).map(m => m.id).sort();
     return conn.type === 'openai-realtime' ? ids.filter(m => /realtime|live/i.test(m)) : ids;
   }
   if (conn.type === 'claude') {
-    const res = await get(trim(conn.base || 'https://api.anthropic.com') + '/v1/models', { headers: { 'x-api-key': conn.key || '', 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } });
+    const res = await get(trim(conn.base || 'https://api.anthropic.com') + '/v1/models', { headers: { 'x-api-key': keysOf(conn)[0] || '', 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' } });
     if (!res.ok) throw new Error(await readErr(res));
     const j = await res.json(); return (j.data || []).map(m => m.id);
   }
   if (/^gemini/.test(conn.type)) {   // Live 只列能实时对话（bidiGenerateContent）的，生图只列名字带 image 的
-    const res = await get(`${trim(conn.base || 'https://generativelanguage.googleapis.com')}/v1beta/models?key=${encodeURIComponent(conn.key || '')}`);
+    const res = await get(`${trim(conn.base || 'https://generativelanguage.googleapis.com')}/v1beta/models?key=${encodeURIComponent(keysOf(conn)[0] || '')}`);
     if (!res.ok) throw new Error(await readErr(res));
     const how = conn.type === 'gemini-live' ? 'bidiGenerateContent' : 'generateContent';
     const j = await res.json(); return (j.models || []).filter(m => (m.supportedGenerationMethods || []).includes(how) && (conn.type !== 'gemini-image' || /image/.test(m.name))).map(m => m.name.replace(/^models\//, ''));
@@ -403,9 +413,9 @@ const KNOWN_MODELS = {
 KNOWN_MODELS['minimax-intl'] = KNOWN_MODELS['minimax-cn'];
 
 /** 测试连接：发一句很短的话 */
-export async function testConn(conn) {
+export async function testConn(conn, stop) {
   // 测的就是这一个接口：不重试、不改插别的
-  const out = await generateOnce({ conn, system: '', prompt: '只回复两个字：在的', app: '设置' });
+  const out = await generateOnce({ conn, system: '', prompt: '只回复两个字：在的', app: '设置', stop });
   if (!out) throw new Error('连上了，但没有返回内容');
   return out;
 }
@@ -562,6 +572,7 @@ function imgPrompt(conn, prompt) {
 }
 /** 一次生图记成日志里的一条调用 */
 async function imageOnce(prompt, app, conn, stop, ref) {
+  if (stop && stop.aborted) throw new Error('已中止');
   if (/〔横〕/.test(prompt) && !(ref && ref.image)) conn = { ...conn, img: { ...conn.img, size: sizeOf(conn).split('x').sort((a, b) => b - a).join('x') } };   // 图生图要和原图一样大，不转
   prompt = await toEn(flat(prompt), conn, app);
   if (conn.img && conn.img.cast) conn = { ...conn, img: { ...conn.img, cast: await Promise.all(conn.img.cast.map(t => toEn(t, conn, app))) } };   // NAI 分人写的外貌也要英文
@@ -680,7 +691,7 @@ async function imageRaw(prompt, conn, ref) {
   }
 }
 /** 测生图接口：真画一张小图（Pollinations、本地的不花钱；付费的会花一张图的钱，所以先问） */
-export async function testImage(conn) { return generateImage('a small cute star, simple icon', '设置', conn); }
+export async function testImage(conn, stop) { return generateImage('a small cute star, simple icon', '设置', conn, stop); }
 
 /* ---------- 朗读：有语音连接就用它，没有就用浏览器自带的（免费） ---------- */
 let playing = null;
@@ -696,6 +707,7 @@ const audioOf = async res => {
 /** 用某个语音接口把一段文字变成声音，返回可以播放的地址 */
 /** 一次合成语音记成日志里的一条调用 */
 export async function synthesize(conn, text, opts = {}) {
+  if (opts.stop && opts.stop.aborted) throw new Error('已中止');
   if (opts.acted) ({ text, act: opts.act } = adapt(conn, text, opts.t));   // 带 [语气] 标签的（电台）：换成这个接口认的写法，见 core/act.js
   const call = startCall({ app: '语音', what: '合成语音', src: conn.name, model: conn.model || '', req: text + (opts.voice || (conn.tts || {}).voice ? `\n\n（音色：${opts.voice || conn.tts.voice}）` : '') });
   opts.stop && opts.stop.addEventListener('abort', () => abortCall(call.id), { once: true });
@@ -1027,7 +1039,7 @@ export function testLive(conn) {
 }
 /** 测 OpenAI 兼容的接口：拉一下模型列表，看密钥对不对、填的模型在不在 */
 export async function testCompat(conn) {
-  const models = await pullModels(conn);
+  const models = await pullModels(conn, undefined, {});
   return conn.model && models.length && !models.includes(conn.model) ? `没找到模型「${conn.model}」` : '';
 }
 /** 把几段话变成向量：回一组数组，顺序和 inputs 一样 */

@@ -113,6 +113,9 @@ async function thoughts(b, stop) {
   const out = segsOf(await ask(c, compose('radioAfter', { char: real(c), persona: personaOf(c) || '（没有更多资料）', title: b.title,
     tale: b.segs.map(s => s.t).join('\n').slice(0, 8000), lang: lname(b.lang), zh: zhLine(b.lang), act: hint(c) }), stop));
   if (!out.length) throw new Error('AI 回了空的');
+  // 感想换了：以前合成的声音、别的语言那版的感想都作废（不然放的还是旧感想）
+  const n0 = b.segs.length; for (const L of new Set([b.lang, ...Object.keys(b.vers || {})])) for (let i = n0; i < n0 + 40; i++) kvDel(`radio:a:${b.id}:${L}:${i}`).catch(() => {});
+  for (const k in b.vers || {}) b.vers[k].after = null;
   b.after = out; await save();
 }
 /** 这本换一种语言讲：翻过的语言存在 vers 里，换回去不再花钱 */
@@ -701,7 +704,7 @@ function openBook(b) {
     if (t !== talking) { talking = t; fig.pt.talk(t); }
     if (!c) return;
     if (j !== ci) {
-      ci = j; sayT.textContent = c.tr || c.t; sayTr.textContent = c.tr ? c.t : ''; sayTr.parentNode.hidden = !c.tr;   // 有中文翻译时中文当大字、原文小字（和幕间一样） row._fit();
+      ci = j; sayT.textContent = c.tr || c.t; sayTr.textContent = c.tr ? c.t : ''; sayTr.parentNode.hidden = !c.tr; row._fit();   // 有中文翻译时中文当大字、原文小字（和幕间一样）
       if (k != null && j) { row.classList.remove('is-turn'); void row.offsetWidth; row.classList.add('is-turn'); }
     }
     row.style.setProperty('--p', (k == null ? 100 : Math.min(100, Math.max(0, (k - c.a) / (c.b - c.a)) * 100)).toFixed(1) + '%');

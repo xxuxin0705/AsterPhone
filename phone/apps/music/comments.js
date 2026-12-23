@@ -125,7 +125,7 @@ export async function openComments(s, me) {
         prompt: compose('songTalk', { song: s.name, artist: s.artist, lyrics: P.lyricsNow().slice(0, 12).map(x => x.text).join('\n') || '（没有歌词）', contacts: people(), story: storyText(8) || '（暂无）' }) });
       const j = json(raw);
       if (!j || !Array.isArray(j.comments)) throw new Error('AI 回的不是乐评：' + String(raw).slice(0, 60));
-      d.list = [...d.list.filter(x => x.mine || x.real || x.fromList), ...j.comments.filter(x => x && x.text).map(x => ({ id: uid('c'), who: findWho(x.who, x.name), kind: x.kind || '', name: x.name || '网友', text: x.text,
+      d.list = [...d.list.filter(x => x.mine || x.real || x.fromList || (x.replies || []).some(r => r.mine)), ...j.comments.filter(x => x && x.text).map(x => ({ id: uid('c'), who: findWho(x.who, x.name), kind: x.kind || '', name: x.name || '网友', text: x.text,
         likes: +x.likes || 0, time: x.time || '', place: x.place || '', replies: (x.replies || []).filter(r => r && r.text).map(r => rep(r)) }))];
       d.ai = true; await save(); live[s.id].paint(); toast(`写好了，${j.comments.length} 条`);
     });

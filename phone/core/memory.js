@@ -409,7 +409,7 @@ const CUT = { time: /^(事件：|日子：|没完：|完成：|什么算值得�
 const only = (x, want) => { if (want) for (const k in LINES) if (!want.includes(k)) for (const f of LINES[k]) x[f] = []; return x; };
 /** 重新生成：勾上的这几样旧的不要了。勾了「时间」就是全部重来（作者定的：导入来的事也一起去掉）；自己手写的成长留着 */
 function clearParts(want) {
-  if (want.includes('time')) { D.ev = []; D.days = []; D.todo = []; D.wait = []; }
+  if (want.includes('time')) { D.ev = []; D.days = []; D.todo = []; D.wait = []; peeks.length = 0; }
   if (want.includes('rel')) { D.rel = []; D.facts = []; D.grow = D.grow.filter(g => g.src === '手动'); }
   if (want.includes('places')) { D.places = []; for (const e of D.ev) e.place = ''; }   // 作者定的：清空地点就是连每件事的「在哪」一起清，图上一颗钉都不留
 }
@@ -527,9 +527,9 @@ export async function regen(a, b, signal) {   // 回 [{ a, b, 新写的各格, o
 export async function useRel(r, pick) {
   await load(); let o = pairRel(r.a, r.b);
   if (!o) D.rel.push(o = { id: uid('r'), a: r.a, b: r.b, kind: '其他', hist: [], src: '单独生成' });
-  const v = same(o.a, r.a) ? r : { ...r, va: r.vb, vb: r.va, sa: r.sb, sb: r.sa };
-  if (pick.kind && v.kind && v.kind !== o.kind && o.kind !== '其他') o.hist.push({ kind: o.kind, since: o.since, lv: o.lv, va: o.va, vb: o.vb });
-  for (const k in pick) if (pick[k] && v[k] != null && v[k] !== '') o[k] = v[k];
+  const flip = same(o.a, r.a) ? {} : { va: 'vb', vb: 'va', sa: 'sb', sb: 'sa' };   // 存着的两个人顺序相反：勾的是「甲眼里的乙」，要落到存着的那一格
+  if (pick.kind && r.kind && r.kind !== o.kind && o.kind !== '其他') o.hist.push({ kind: o.kind, since: o.since, lv: o.lv, va: o.va, vb: o.vb });
+  for (const k in pick) if (pick[k] && r[k] != null && r[k] !== '') o[flip[k] || k] = r[k];
 }
 /** 已经知道的人、关系和最近的事，告诉 AI 别重复、名字照这个写 */
 function known() {
@@ -547,16 +547,16 @@ function known() {
 export async function clearSome(want) { await load(); if (want.length > 2) return wipe(); clearParts(want); await save(); }
 const TAIL = (t, todo) => `\n\n【补写】你对上面这条要求的回复写到一半断了。断之前写的都已经记下，不要重写。两条横线中间是那条回复的最后一段，最后一行没写完：从这一行的开头把它整行重新写一遍。${todo ? `\n关系和印象还缺下面这些（按已经记下的对出来的，没列的都写好了），一行不漏地写完：\n${todo}` : ''}\n然后照上面的要求把还没写的接着写完，最后单独一行写${END}。只输出这些行，不要加解释。\n————\n${t}\n————`;
 export async function startJob(label, list, done = 0, at = 0, opt = null) {
-  if (running()) throw new Error('已经在整理了');
+  if (running() || refilling) throw new Error('已经在整理了');   // 「补充 / 重新生成」在跑时也算
   await load();
-  const key = win.key, m = state.apps.memory;
+  const key = win.key, m = state.apps.memory, keep = label !== AUTO;   // 自动整理不占「接着整理」那一格：不然会把手动整理没跑完的冲掉
   job = { label, list, done, at, opt, ac: new AbortController(), error: '', added: 0, rel: 0, places: 0, grow: 0 };
   if (opt && opt.redo && !done && !at) { clearParts(opt.want); await save(); }   // 接着跑上次没跑完的就不再清了
   tell('start', job);
   try {
     let more = m.fill ? m.fillMax || 3 : 0;
     while (job.done < job.list.length) {
-      await kvSet('memjob:' + key, { label, list, done: job.done, at: job.at, opt });
+      if (keep) await kvSet('memjob:' + key, { label, list, done: job.done, at: job.at, opt });
       const full = list[job.done], from = job.at ? Math.max(0, full.lastIndexOf('\n【第 ', job.at) + 1) || job.at : 0, src = full.slice(from);   // 接着整理时从那一层开头接（楼层号才对得上）
       let raw;
       job.t0 = Date.now();
@@ -591,7 +591,7 @@ export async function startJob(label, list, done = 0, at = 0, opt = null) {
       if (!end) throw new Error(x.ev.length ? '回复写到一半断了，看不出写到了原文哪儿' : '回复写到一半断了，一件事都没记下');
       job.at = from + end; tell('step', job);
       if (more-- > 0) { log('info', '岁岁砂', `回复写到一半断了，记下了这部分，接着整理（还能补 ${more} 次）`); continue; }
-      await kvSet('memjob:' + key, { label, list, done: job.done, at: job.at, opt });
+      if (keep) await kvSet('memjob:' + key, { label, list, done: job.done, at: job.at, opt });
       throw new Error('回复写到一半断了，写出来的已经记下，点「接着整理」从断的地方接着');
     }
     // 事都记完了，可印象排在最后、常常轮不到（作者：总是漏看法和一句话）：还有没写全的几对，就当没写完，接着把它们写完（算一次补写）
@@ -601,7 +601,7 @@ export async function startJob(label, list, done = 0, at = 0, opt = null) {
     }
     job.miss = opt && opt.want.includes('rel') ? lacking().length : 0;
     job.rel = D.rel.length; job.said = D.rel.filter(r => r.sa || r.sb).length;
-    await kvDel('memjob:' + key);
+    if (keep) await kvDel('memjob:' + key);
   } catch (e) {
     job = { ...job, ac: null, error: e.message }; tell('fail', job); return;
   }
@@ -613,7 +613,7 @@ const hold = (x, text) => { x.ev.forEach(e => cutOrig(e, text, true)); if (Objec
 let autoBusy = false;
 export async function autoSort(now) {
   const m = state.apps.memory;
-  if (autoBusy || running() || (!now && (!m.on || m.story !== 'n'))) return false;
+  if (autoBusy || running() || refilling || (!now && (!m.on || m.story !== 'n'))) return false;
   autoBusy = true;
   try { return await autoRun(now, m); } finally { autoBusy = false; }
 }
@@ -626,7 +626,7 @@ async function autoRun(now, m) {
   const from = d.autoAt + 1;
   if (ms.slice(from).filter(turn).length < (now ? 1 : m.n || 10)) return false;
   await startJob(now ? '现在整理' : AUTO, batches(floorsText(ms, { from, to: last, keep: m.keep, drop: m.drop, keepOff: m.keepOff })));
-  if (job) { if (!now) { job = null; await dropJob(); } return true; }   // 没成：自动的不留「接着整理」，下次从同一楼重来
+  if (job) { if (!now) job = null; return true; }   // 没成：自动的不留「接着整理」，下次从同一楼重来
   D.autoAt = last; await save();
   return true;
 }
@@ -786,7 +786,8 @@ function vecLater() {
   vecs().then(v => stale(v, conn) || !D.ev.some(e => !v.v[e.id]) ? 0 : vecFill()).catch(e => log('warn', '岁岁砂', '没补上向量：' + e.message));
 }
 /** 清空这个聊天窗口记下的全部（设置和标签不动） */
-export async function wipe() { await load(); D = blank(); V = { model: '', v: {} }; Vkey = Dkey; await kvDel('memvec:' + Dkey); await kvDel('memjob:' + Dkey); await save(); }
+export async function wipe() { await load(); D = Object.assign(blank(), D.show && { show: D.show }, D.order && { order: D.order }, { neat: 1 }); peeks.length = 0;   // 人物页的开关和顺序是设置，留着；neat：新记的事不再收拾一遍
+  V = { model: '', v: {} }; Vkey = Dkey; await kvDel('memvec:' + Dkey); await kvDel('memjob:' + Dkey); await save(); }
 /** 小标签改名（改成已有的名字就是合并，to 空着就是删掉） */
 export async function retag(from, to) { for (const e of D.ev) if (e.tags.includes(from)) e.tags = [...new Set(e.tags.map(t => t === from ? to : t).filter(Boolean))]; await save(); }
 /** 大标签改名 / 删掉（to 空着）/ 加一个（from 空着） */

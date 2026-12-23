@@ -117,7 +117,7 @@ export function openGroupSettings(chat, redrawRoom) {
       item({ title: '导出群聊记录', chevron: true, onClick: () => import('./transfer.js').then(m => m.exportChats([chat])) }),
       item({ title: '清空聊天记录', danger: true, onClick: async () => {
         if (!(await dialog({ title: '清空群聊记录？', text: '此操作无法撤销。', confirm: '清空', danger: true }))) return;
-        await clearMsgs(chat.id); chat.lastText = ''; chat.unread = 0; save(); toast('已清空');
+        await clearMsgs(chat.id); chat.lastText = ''; chat.unread = 0; save(); E.emit('reload', chat.id); toast('已清空');
       } }),
       item({ title: '退出并删除群聊', danger: true, onClick: async () => {
         if (!(await dialog({ title: `退出「${chat.name}」？`, text: '群和聊天记录都会删掉。', confirm: '退出', danger: true }))) return;

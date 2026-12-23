@@ -180,6 +180,8 @@ export function openUserMoments(cid) {
   const draw = () => { relinkMoments(); feed.innerHTML = ''; feedInto(feed, state.moments.filter(m => m.author === cid), draw); };
   p.body.append(cover(cid), c.sign ? h('p.as-muted', { style: { padding: '0 16px 10px', textAlign: 'right' } }, c.sign) : null, feed);
   draw(); p.el._onShow = draw;
+  const unsub = subscribe(what => { if (what === 'moments' || what === 'all') draw(); });
+  p.el._onLeave = unsub;
   nav.push(p.el);
 }
 void $;

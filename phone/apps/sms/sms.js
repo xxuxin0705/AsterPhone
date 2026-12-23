@@ -88,7 +88,7 @@ function thread(t) {
   const ask = () => {
     if (jobs[t.id]) { jobs[t.id].abort(); return; }
     const ac = jobs[t.id] = new AbortController(); paint();
-    waiting(`等 ${title(t)} 回…`, s => reply(t, s), ac).then(n => { views.get(t.id)?.(); n != null && toast(n ? 'TA 回你了' : 'TA 没回你'); }, e => toast(e.message)).finally(() => { delete jobs[t.id]; paint(); });
+    waiting(`等 ${title(t)} 回…`, s => reply(t, s), ac).then(n => { views.get(t.id)?.(); n != null && toast(n ? 'TA 回你了' : 'TA 没回你'); }, e => toast(e.message)).finally(() => { delete jobs[t.id]; paint(); views.get(t.id)?.paint(); });   // 中途退出再进来过：现在开着的那页的按钮也要复位
   };
   // 右下那个键：打了字是发送；没打字是「让 TA 回」（点一次找一次 AI），在等的时候是取消
   const act = h('button.pk-glass.is-round.pk-ask', { onclick: () => (input.value.trim() && !jobs[t.id] ? send() : ask()) });
@@ -98,7 +98,7 @@ function thread(t) {
     act.classList.toggle('is-busy', busy); act.setAttribute('aria-label', busy ? '取消' : typed ? '发送' : '让 TA 回');
     act.replaceChildren(...(busy ? [h('span.as-spin'), aiCount()] : [icon(typed ? 'send' : 'sparkle', 22, 2)])); }
   body.append(top, h('small.pk-meta', '信息 · 短信', h('br'), when(at(t.list[0]), true)), float);
-  views.set(t.id, add); shell.activeChat = t.id;
+  add.paint = paint; views.set(t.id, add); shell.activeChat = t.id;
   const leave = el._onLeave; el._onLeave = () => { leave(); views.delete(t.id); if (shell.activeChat === t.id) shell.activeChat = null; };
   nav.push(el); add(); paint();
 }

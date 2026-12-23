@@ -26,12 +26,12 @@ async function install(id, blob) {
   document.fonts.add(f); faces.set(id, f);
 }
 const has = f => (f || '').startsWith('u:') && list.some(x => x.id === f.slice(2));
-let baseUi = '';
+let baseUi = '', ready = false;   // ready：字体库读出来了。没读完之前不能当成「选中的被删了」
 /** 把选中的字体接到 CSS 变量上；选中的已经被删了就换回默认 */
 export function applyFonts() {
   const s = state.settings, c = s.clock, root = document.documentElement.style;
-  if ((c.font || '').startsWith('u:') && !has(c.font)) c.font = 'sf';
-  if (s.uiFont && !has(s.uiFont)) s.uiFont = '';
+  if (ready && (c.font || '').startsWith('u:') && !has(c.font)) c.font = 'sf';
+  if (ready && s.uiFont && !has(s.uiFont)) s.uiFont = '';
   root.setProperty('--font-clock-user', c.font.startsWith('u:') ? `"${family(c.font.slice(2))}"` : '"AsterClockBuiltin"');
   if (!baseUi) baseUi = getComputedStyle(document.documentElement).getPropertyValue('--font-ui');
   if (s.uiFont) root.setProperty('--font-ui', `"${family(s.uiFont.slice(2))}", ${baseUi}`); else root.removeProperty('--font-ui');
@@ -39,7 +39,8 @@ export function applyFonts() {
 export const fontName = f => has(f) ? list.find(x => x.id === f.slice(2)).name : '';
 /** 启动时调用：装上所有导入过的字体（旧版只存一个，顺手搬过来，并且继续用它） */
 export async function loadClockFonts() {
-  const recs = (await kvGet('fonts:clock').catch(() => null)) || [];
+  let ok = true;
+  const recs = (await kvGet('fonts:clock').catch(() => { ok = false; return null; })) || [];
   const old = await kvGet('font:clock').catch(() => null);
   if (old && old.blob) {
     const id = Date.now().toString(36);
@@ -51,7 +52,7 @@ export async function loadClockFonts() {
   for (const r of recs) {
     try { await install(r.id, r.blob); list.push({ id: r.id, name: r.name }); } catch (e) { console.warn('[AsterPhone] 时钟字体读取失败', r.name, e); }
   }
-  applyFonts();
+  ready = ok; applyFonts();
   return list.length;
 }
 /** 导入字体文件（.otf / .ttf / .woff / .woff2），返回 { id, name } */

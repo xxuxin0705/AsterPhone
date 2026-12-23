@@ -469,6 +469,7 @@ let toastEl = null, toastT = 0;
 /* 要等的事都要能取消（作者定的规矩，以后新加的也一样）。点了取消就不等了：提示「已取消」，返回 undefined；
  * fn 拿到 signal，能断的断掉（找 AI 的传给 generate 的 stop）。只把「要等的那一步」放进 fn，拿到结果后再动页面，取消了就不会再动 */
 const run = (ac, fn) => new Promise((ok, no) => {
+  if (ac.signal.aborted) return ok();   // 早就取消了的：监听不会再响，直接算取消
   ac.signal.addEventListener('abort', () => { toast('已取消'); ok(); }, { once: true });
   Promise.resolve().then(() => fn(ac.signal)).then(v => ac.signal.aborted || ok(v), e => ac.signal.aborted || no(e));
 });

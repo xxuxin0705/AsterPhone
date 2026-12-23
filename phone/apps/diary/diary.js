@@ -268,7 +268,7 @@ function openBook(c, v, p, table, gone) {
     if (v !== 'gen') return;
     const ac = new AbortController(); drawing.set(x.id, ac); fill(x, ph);
     try { await Dy.draw(x, ac.signal); toast('配好图了'); } catch (e) { toast(ac.signal.aborted ? '已取消' : '生图失败：' + e.message); }
-    drawing.delete(x.id); fill(x, ph);
+    drawing.delete(x.id); if (ph.isConnected) fill(x, ph); else commit('diary');   // 途中合上再翻开过：拍立得是新的，叫开着的那本重画
   }
   async function leafMenu(x) {
     const v = await actionSheet(ymd(x.at), [{ value: 'edit', label: '改' }, { value: 'lay', label: '换排版' }, { value: 'pal', label: '换主题色' },

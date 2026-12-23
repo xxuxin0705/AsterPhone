@@ -223,7 +223,7 @@ const CR = '信用评级';
 const shownName = o => o === 'me' ? '你' : ownerName(o);   // 给人看的：你自己写「你」
 // 属性填得太低时的提醒（自己填卡时实时显示）
 const LOW = { STR: '搬东西、打架都吃亏', CON: '血少、容易病倒', SIZ: '血少、一推就倒', DEX: '跑得慢、躲不开', APP: '第一印象差，社交难', INT: '难想通线索，兴趣点也少', POW: '理智低、容易发疯', EDU: '本职点少' };
-const ownerFace = (o, size) => o === 'me' ? avatar(myAvatar(), myName(), size, size > 60 ? 'square' : 'round') : avatar(contact(o).avatar, nameOf(contact(o)), size, size > 60 ? 'square' : 'round');
+const ownerFace = (o, size) => o === 'me' ? avatar(myAvatar(), myName(), size, size > 60 ? 'square' : 'round') : avatar((contact(o) || {}).avatar, nameOf(contact(o)), size, size > 60 ? 'square' : 'round');
 
 /* ---------- 成卡：三页（卡面 / 背景 / 关系），上面一排头像换人；车完自动弹出，车卡页、车卡会、游戏里随时点开 ----------
    ps [{ o 'me' | 联系人 id, c 卡（局里的带着现在的血、理智、东西） }]；rel、npcs 关系图（局里的，或者照卡上的认识谁）；now 这回合变的标「新」 */
@@ -421,11 +421,11 @@ function cardPage(back, resume) {
     });
     give.hidden = !self() && !cur.me; bad.hidden = true;
     // 演完：团公告钉在墙上；回顾（到现在为止的整场对话）点开是单子，和改卡 / 交卡排一行；过了就是回顾 / 开局
-    const log = () => sheet({ title: '回顾', content: h('div.as-int-log', seen.map(l => h('div', h('b', l.who === 'KP' && kpc ? `${nameOf(kpc)} · KP` : idOf(l.who) === 'me' ? '你' : l.who),
+    const recap = () => sheet({ title: '回顾', content: h('div.as-int-log', seen.map(l => h('div', h('b', l.who === 'KP' && kpc ? `${nameOf(kpc)} · KP` : idOf(l.who) === 'me' ? '你' : l.who),
       l.act ? h('small', plain(l.act)) : null, l.say ? h('p', plain(l.say)) : null, l.zh ? h('small', plain(l.zh)) : null))) });
-    const rules = h('div.as-int-end.is-bare', bad, h('div.as-int-row', btn('回顾', 'secondary', log), editB, give));
+    const rules = h('div.as-int-end.is-bare', bad, h('div.as-int-row', btn('回顾', 'secondary', recap), editB, give));
     const end = () => { act.hidden = false; paperOk.then(() => { pin.hidden = passed; });
-      act.replaceChildren(passed ? h('div.as-int-end.is-bare', h('div.as-int-row', btn('回顾', 'secondary', log), btn('看卡', 'secondary', () => showAll('me')), btn('开局', 'primary', e => begin(e.currentTarget, q.el)))) : rules);
+      act.replaceChildren(passed ? h('div.as-int-end.is-bare', h('div.as-int-row', btn('回顾', 'secondary', recap), btn('看卡', 'secondary', () => showAll('me')), btn('开局', 'primary', e => begin(e.currentTarget, q.el)))) : rules);
       if (passed && !shown) { shown = true; showAll('me'); } };
     const gls = glass(box, q.el, BASE + (document.querySelector('.as-phone')?.dataset.mode === 'night' ? 'desk-night' : 'desk-day') + '.webp', ['rgba(10,14,24,.2)', 'rgba(10,14,24,.65)']);
     q.el._onLeave = () => { hush(); gls.dispose(); };

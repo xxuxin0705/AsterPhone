@@ -93,7 +93,9 @@ const tipOf = r => `下次和 ${r[3]} 私聊时，新画的会一起给 TA 看�
 function edit(r, tick) {
   if (binned(r)) return;
   const { el, body } = iosPage('memo', 'memo-edit', '.pk-nt.is-doc'), off = el._onLeave, shared = r[0] === '共用', me = shared ? myName() + '：' : '';
-  const was = new Map([[cn(r[1], r), r[1]], ...r[4].split('//').map(x => [vis(x, r), x])]);
+  // 看到的字 → 存着的原文。两行看着一样（你和 TA 都写了同一句）时按顺序各认各的，不互相顶
+  const olds = new Map(); for (const [k, v] of [[cn(r[1], r), r[1]], ...r[4].split('//').map(x => [vis(x, r), x])]) olds.set(k, [...(olds.get(k) || []), v]);
+  const was = { get: k => (olds.get(k) || [])[0], take: k => { const q = olds.get(k) || []; return q.length > 1 ? q.shift() : q[0]; } };
   const t = h('input.pk-nt__t', { value: cn(r[1], r), placeholder: '标题', 'aria-label': '标题' }), list = h('div.pk-nt__blocks');
   // 这一条要不要翻成我说的语言（映像里「我说的语言」不是中文才有这个勾）：第十一格 0 是不翻，没勾过的照翻；改了勾，存的时候我写的行（连标题）跟着翻过去或换回中文
   let want = r[10] !== 0, last = null;
@@ -136,11 +138,11 @@ function edit(r, tick) {
     const go = want && myLang(), mine = o => !shared || o.startsWith(me);
     const tr1 = async x => { const p = pre(x, r), [o, z] = await myOut(x.slice(p.length)); return z ? `${p}${o}[翻译：${z}]` : x; };
     // 没动过的行原样留着（别人写的永远不动）；我写的、翻没翻和勾的对不上的，换过去；新写的照勾的来
-    const out = async (x, add, own) => { const o = was.get(x); if (o != null && (!myLang() || !own && !mine(o) || TR.test(o) === !!go)) return o;
+    const out = async (x, add, own) => { const o = was.take(x); if (o != null && (!myLang() || !own && !mine(o) || TR.test(o) === !!go)) return o;
       const zh = o != null ? cn(o, r) : add + x; return go ? tr1(zh) : zh; };
     const title = t.value.trim();   // 标题框空着就是没有标题（列表里拿第一行当标题，和 iPhone 一样）
     r[10] = want ? 1 : 0; r[1] = title && await out(title, '', true);
-    r[4] = (await Promise.all(items.map(([k, v]) => (k === 'ink' ? was.get('✎' + v) ?? me + '✎' + v : out(v, me))))).join('//');
+    r[4] = (await Promise.all(items.map(([k, v]) => (k === 'ink' ? was.take('✎' + v) ?? me + '✎' + v : out(v, me))))).join('//');
     if (!shared) r[0] = kind(r[4]);
     if (!r[1] && !r[4]) N().splice(N().indexOf(r), 1); else if (old !== r[1] + '|' + r[4]) r[2] = time.stampText(time.stamp());
     save(); fresh(); };

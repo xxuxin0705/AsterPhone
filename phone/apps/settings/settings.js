@@ -15,7 +15,7 @@ import { themeName } from '../../core/skin.js';
 import { LANGS, langName, relang } from '../../core/translate.js';
 import { tavernRegex, regexed, myRegex } from '../../core/regex.js';
 
-export const VERSION = '0.8.806';
+export const VERSION = '0.8.807';
 export const FABS = [['forest', '森林小芽'], ['candy', '糖果'], ['ocean', '海洋'], ['sunflower', '向日葵'], ['neon', '霓虹'], ['iphone', 'iPhone'],
   ['ancient', '古风'], ['xianxia', '仙侠'], ['magic', '魔法'], ['steampunk', '蒸汽朋克'], ['retro', '复古游戏机'], ['autumn', '秋日']];
 const MODE_LABEL = { day: '日间', night: '夜间', auto: '跟随系统' };
@@ -99,7 +99,7 @@ function openConnList() {
   // 音色库只在「语音」那一栏出现
   const mic = navBtn('mic', '音色库', async () => {
     const [v, m] = await Promise.all([import('./voices.js'), import('./board.js')]);
-    v.openVoicePage({ onChange: () => p.el._onShow(), openConn: c => m.openDetail(c, 'tts', false, hooks()) });
+    v.openVoicePage({ onChange: () => p.el._onShow(), openConn: (c, after) => m.openDetail(c, 'tts', false, { ...hooks(), refresh: () => { hooks().refresh(); after(); } }) });
   });
   const p = sub('connections', '连接 · 列表', (body, re) => {
     const list = state.connections[connKind];
@@ -784,11 +784,10 @@ function openData() {
       const sz = CLEAN.map(() => 0), u = await usage((k, n, v) => CLEAN.forEach((c, i) => { const m = c[2](k, v); if (m) sz[i] += m === true ? n : Object.keys(m).length ? JSON.stringify(m).length * 2 : 0; })), total = Object.values(u).reduce((a, b) => a + b, 0) || 1;
       if (state.notes.length) sz[CLEAN.findIndex(c => c[0] === '备忘录')] += JSON.stringify(state.notes).length * 2;
       const fo = [state.forum.hot || [], Object.keys(state.forum.npc || {})].flat(); if (fo.length) sz[0] += JSON.stringify(fo).length * 2;
-      const cols = { 聊天: '#f0a067', 动态: '#9b87d8', 设置: '#6d8fd8' };
+      const cols = { 聊天: '#f0a067', 语音: '#6fc3a0', 音乐: '#e58aa6', 动态: '#9b87d8', 壁纸: '#e3c05a', 设置: '#6d8fd8' };
       box.replaceChildren(h('div.as-settings-usage__total', fmt(total)),
         h('div.as-settings-usage__bar', Object.entries(u).map(([k, v]) => h('i', { style: { width: (v / total * 100) + '%', background: cols[k] } }))),
         h('div.as-settings-usage__legend', Object.entries(u).map(([k, v]) => h('span', { style: { '--c': cols[k] } }, `${k} ${fmt(v)}`))));
-      box.querySelectorAll('.as-settings-usage__legend span').forEach((s, i) => s.style.setProperty('--c', Object.values(cols)[i]));
       sz.forEach((n, i) => { sizes[i] = n; rows[i].querySelector('.as-list-item__value').textContent = n ? fmt(n) : '空'; });
     };
     body.append(group('存储占用', [box]),

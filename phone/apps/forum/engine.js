@@ -19,21 +19,21 @@ export const A = () => state.apps.forum;
 export const BOARDS = ['follow', 'local', 'global'];   // 匿名区去掉了（作者定的：想匿名就用小号）；以前的匿名帖挪到全球，还是显示匿名
 
 /* ---------- 帖子存在 kv ---------- */
-let D = null, Dkey = null;
+let D = null, Dkey = null, unread = false;   // unread：这次没读出来，手里是一份空的——能看能点，但不存回去（不然把原来的盖掉），下次再读
 export async function load() {
   await loadSets();   // 列表画出来就要用到装扮（头像框、卡片背景）
-  if (D && Dkey === win.key) return D;
+  if (D && Dkey === win.key && !unread) return D;
   const k = win.key; let d = null;
-  try { d = await kvGet('forum:' + k); } catch (e) { log('warn', '论坛', '读不到帖子：' + e.message); }
+  try { d = await kvGet('forum:' + k); unread = false; } catch (e) { log('warn', '论坛', '读不到帖子：' + e.message); unread = true; }
   Dkey = k; D = d || { posts: [], dms: {} };
   D.posts.forEach(p => { if (p.board === 'anon') p.board = 'global'; });
   return D;
 }
 let lent = false;
 /** 查手机：借一份换了身份的帖子给论坛看（d 空 = 还回去，下次重新读真的）；借着的时候不存盘 */
-export function lend(d) { lent = !!d; D = d || null; if (d) Dkey = win.key; }
+export function lend(d) { lent = !!d; D = d || null; unread = false; if (d) Dkey = win.key; }
 export const isLent = () => lent;
-export async function save() { if (!D) return;   // 查手机里出评论、生图还没回来就退出了：借的那份已经还了，别拿空的去存
+export async function save() { if (!D || unread) return;   // 查手机里出评论、生图还没回来就退出了：借的那份已经还了，别拿空的去存
   if (!lent) await kvSet('forum:' + Dkey, D); else await D.persist?.().catch(e => log('error', '查手机', '论坛没存上：' + e.message, e)); commit('forum'); }   // 借着时：TA 那份存到查手机里（as.js）
 export const isReal = id => lent && !!D.real?.has(id);   // 查手机里：这条是你论坛里本来就有的
 // 查手机里「我」是 TA：提示词里说「我」的地方换成 TA；你的号是别人，不能替你写
@@ -364,13 +364,14 @@ function floorOf(l, p, all, mine) {
 const VISN = { fans: '这条只有关注了楼主的人看得到，来评论的只会是楼主的粉丝。', friends: '这条发在好友圈：只有和楼主互相关注的熟人看得到，路人看不到、不会来评论。' };
 /** 给这条帖出几层楼（自己发的帖、以前没带评论的帖第一次点开，或者「再来一些」） */
 export async function thread(p, stop, { focus = '', count } = {}) {
-  await load();
+  const d0 = await load();
   const st = story(), anon = p.board === 'anon' || !!p.by.anon, first = !(p.floors || []).length;
   const raw = await generate({ conn: resolveConn('text', 'forum'), system: '', app: '论坛', stop,
     prompt: compose('forumThread', { thread: threadText(p), platform: platform(), story: st, time: time.forPrompt(), count: count || (first ? '10～15' : '5～8'),
       world: (await worldBlock(st, anon ? [] : crowd(), '', '', false, 'forum')).world, people: anon ? '（匿名区：名字都写「匿名 几号」，同一个人编号不变，楼主写「楼主」）' : posters('local'),
       lang: langRule(p.board, trHow('')), focus: [mineNote(p), VISN[p.vis], focus].filter(Boolean).join('\n'),
       atme: atMe(p.board), likes: anon ? '' : likesAsk(p) }) });
+  if (D !== d0) throw new Error('等的时候进出了查手机，这次没放进去');
   const list = p.floors || [], add = [], rps = [], mine = new Set([...myNames(), ...yours()]), likes = [];
   for (const l of clean(raw).split('\n').map(x => x.trim()).filter(Boolean)) {
     const lk = /^赞\s*(\d*)\s*楼?\s*[:：]\s*(.+)$/.exec(l);
@@ -428,6 +429,7 @@ export async function dmSubmit(d) {
 }
 /** 让 TA 回私信：只在我点了才找 AI，点一下调一次 */
 export async function dmReply(d, stop) {
+  const d0 = D;
   const w = who(d.by), c = d.by.k === 'c' && contact(d.by.id), st = story();
   const l = langFor('forum', c && chatForContact(c.id, false)?.cfg.speak);
   const raw = await generate({ conn: resolveConn('text', 'forum'), system: '', app: '论坛', stop,
@@ -435,6 +437,7 @@ export async function dmReply(d, stop) {
       me: accName(curAcc()), platform: platform(), story: st, time: time.forPrompt(), world: (await worldBlock(st, c ? [c] : [], '', '', false, 'forum')).world,
       history: d.list.slice(-30).map(m => `${m.me ? accName(curAcc()) : w.name}：${m.text || '[图片]'}`).join('\n'),
       lang: (F().cur !== 'main' && d.by.k !== 'bot' ? `\n- 「${accName(curAcc())}」是个小号：TA 并不知道这个号背后是谁，只把对方当网友；就算起了疑也只是猜，要对方在私信里自己认了才算知道。` : '') + (isZh(l) ? '' : `\n- TA 用${langName(l)}发，每条${trHow(langName(l))}。`) }) });
+  if (D !== d0) throw new Error('等的时候进出了查手机，这次没放进去');
   const got = clean(raw).split('\n').map(x => x.trim()).map(x => [w.name + '：', w.name + ':'].some(n => x.startsWith(n)) ? x.slice(w.name.length + 1).trim() : x).filter(x => x && !/^[（(]?不回[）)]?$/.test(x)).slice(0, 6);
   const L = got.map(x => { const [text, tr] = takeTr(x); return { text, tr }; }); if (!isZh(l)) await fillZh(L);
   L.forEach(x => say(d, x.text, { tr: x.tr }));

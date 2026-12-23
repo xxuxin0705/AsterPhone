@@ -18,7 +18,7 @@ const seen = new Set();
 
 export function startSync() {
   if (!inTavern()) return;
-  const onMsg = id => { try { readMessage(Number(id)); } catch (e) { log('warn', '酒馆联动', '读取正文暗号失败', e); } };
+  const onMsg = id => readMessage(Number(id)).catch(e => log('warn', '酒馆联动', '读取正文暗号失败', e));
   onTavern('MESSAGE_RECEIVED', onMsg);
   onTavern('MESSAGE_SWIPED', onMsg);
   onTavern('MESSAGE_UPDATED', id => { onMsg(id); hideTagsIn(id, tag()); });

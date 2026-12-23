@@ -216,6 +216,7 @@ export async function load(c) {
   const d = (await kvGet('peek:' + c.id).catch(() => null)) || { apps: {} };
   d.id = c.id; d.name = nameOf(c); d.avatar = c.avatar;
   if (!d.lang) d.lang = guess(d.apps);   // 以前生成的没记是什么语言
+  for (const k in d.apps) if (!d.apps[k]) delete d.apps[k];
   for (const a of Object.values(d.apps)) { a.rows = a.rows.map(r => r.map(c => perLine(parenTr(c)))); if (a.base) a.base = a.base.map(r => r.map(c => perLine(parenTr(c)))); }   // base 也换成一样的写法：勾清单时认得出是同一条
   d.pairs = (await Promise.all(friends().filter(x => x.id !== c.id).map(async x => [x, await kvGet(pairKey(c.id, x.id)).catch(() => null)]))).filter(x => x[1])
     .map(([x, L]) => ({ title: nameOf(x), avatar: x.avatar, msgs: L.map(m => ({ ...m, me: m.from === c.id, who: nameOf(contact(m.from)) })) }));
@@ -457,9 +458,9 @@ export async function make(c, names, done) {
     if (miss.length) log('warn', '查手机', `这几个应用 AI 没写：${miss.join('、')}`);
     const D = await load(c); await namesPeek(c, D, ac).catch(e => log('warn', '查手机', '名字没翻成：' + e.message, e));   // 先翻名字，最后再说写好了（翻名字那条提示不会一直挂着）
     toast(miss.length ? `写好 ${ok.length} 个，${miss.join('、')}没写出来` : `写好了，${ok.length} 个应用`);
-    done({ ...D, who: c.id });
+    const fin = { ...D, who: c.id }; done(fin); document.dispatchEvent(new CustomEvent('as-peek', { detail: fin }));
   } catch (e) { log('error', '查手机', '生成失败：' + e.message, e); toast('没写成：' + e.message); }
-  finally { job = null; if (undo) { undo.forEach(([r, v]) => { r[9] = v; }); commit('notes'); } }
+  finally { job = null; document.dispatchEvent(new CustomEvent('as-peek')); if (undo) { undo.forEach(([r, v]) => { r[9] = v; }); commit('notes'); } }
 }
 
 /** 勾选要生成哪些应用（默认全勾） */

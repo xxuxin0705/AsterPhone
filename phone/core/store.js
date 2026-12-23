@@ -203,7 +203,8 @@ export function saveMsgs(chatId) {
   listeners.forEach(f => { try { f('msgs:' + chatId); } catch (e) { console.error(e); } });
 }
 export async function clearMsgs(chatId) {
-  msgCache.set(chatId, []); await kvDel('msgs:' + chatId); saveMsgs(chatId);
+  const old = msgCache.get(chatId); if (old) old.length = 0; else msgCache.set(chatId, []);   // 原地清：开着的聊天页手里拿的是同一个数组
+  await kvDel('msgs:' + chatId); saveMsgs(chatId);
   (await import('./memory.js')).dropChatAll(chatId).catch(e => console.warn('[AsterPhone] 岁岁砂没收回这个聊天记下的', e));   // 聊天删了，岁岁砂里从这个聊天记下的也删
   for (const k of await kvKeys()) if (String(k).startsWith(`tts:${chatId}:`)) await kvDel(k);   // 合成好存着的语音
 }
@@ -236,7 +237,7 @@ export function chatForContact(cid, create = true) {
 /* ---------- 导出 / 导入 / 清空 ---------- */
 export async function exportAll({ withKeys = false, apps = null } = {}) {
   const s = JSON.parse(JSON.stringify({ ...state, ...shadow }));
-  if (!withKeys) for (const kind of ['text', 'image', 'tts']) s.connections[kind].forEach(c => { if (c.key) c.key = ''; });
+  if (!withKeys) for (const kind of ['text', 'image', 'tts', 'embed']) (s.connections[kind] || []).forEach(c => { if (c.key) c.key = ''; if (c.keys) c.keys = []; if (c.secretId) c.secretId = ''; });   // 多填的几把密钥、「其他」线也不带
   const msgs = {};
   for (const c of state.chats) msgs[c.id] = await getMsgs(c.id);
   return { app: 'AsterPhone', version: 1, exportedAt: new Date().toISOString(), apps: apps || 'all', state: s, msgs };
@@ -246,8 +247,11 @@ export async function importAll(data) {
   const keep = state.connections;
   Object.assign(state, merge(defaults(), data.state));
   // 备份里没带密钥的连接，保留本机原来的密钥
-  for (const kind of ['text', 'image', 'tts']) state.connections[kind].forEach(c => {
-    if (!c.key) { const old = keep[kind].find(o => o.id === c.id); if (old && old.key) c.key = old.key; }
+  for (const kind of ['text', 'image', 'tts', 'embed']) (state.connections[kind] || []).forEach(c => {
+    const old = (keep[kind] || []).find(o => o.id === c.id); if (!old) return;
+    if (!c.key && old.key) c.key = old.key;
+    if (!(c.keys || []).length && (old.keys || []).length) c.keys = old.keys;
+    if (!c.secretId && old.secretId) c.secretId = old.secretId;
   });
   for (const [id, list] of Object.entries(data.msgs || {})) { msgCache.set(id, list); await kvSet('msgs:' + id, list); }
   commit('all');

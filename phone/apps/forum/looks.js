@@ -74,7 +74,7 @@ export function cleanLook(d, keepId) {
   const blocks = v => (Array.isArray(v) ? v.filter(b => BLOCKS.includes(b)) : []);
   return { id: keepId || uid('fl'), name: str(d.name, 20) || '我的样子', swatch: (Array.isArray(d.swatch) ? d.swatch : []).slice(0, 2).map(x => str(x, 30)),
     layout: { tabs, home: home.length ? home : [{ feed: 'global', text: '推荐' }], discover: blocks(L.discover), groups: blocks(L.groups),
-      inbox: (Array.isArray(L.inbox) ? L.inbox : []).filter(k => INBOX.includes(k)), icons: Object.fromEntries(['repost', 'comment', 'like'].filter(k => L.icons?.[k]).map(k => [k, str(L.icons[k], 30)])) },
+      inbox: (Array.isArray(L.inbox) ? L.inbox : []).filter(k => INBOX.includes(k)), ...(L.nest && { nest: true }), icons: Object.fromEntries(['repost', 'comment', 'like'].filter(k => L.icons?.[k]).map(k => [k, str(L.icons[k], 30)])) },
     texts: Object.fromEntries(Object.entries(d.texts || {}).filter(([k, v]) => /^forum\./.test(k) && typeof v === 'string').map(([k, v]) => [k, v.slice(0, 40)])),
     css: str(d.css, 400000), imgs: Object.fromEntries(Object.entries(d.imgs || {}).filter(([k, v]) => /^[\w-]{1,30}$/.test(k) && /^data:image\//.test(str(v, 3e6))).map(([k, v]) => [k, v])) };
 }

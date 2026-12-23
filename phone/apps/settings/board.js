@@ -413,7 +413,7 @@ export function openBoard({ list }) {
     return best;
   }
   async function landed(pl) {
-    const id = pl.target, t = tileOf(id), again = pl.back && C().defaults[pl.use] === id;
+    const id = pl.target, t = tileOf(id), again = C().defaults[pl.use] === id;   // 本来就插在这格（点了一下、拎起来又插回去）：接法没变
     pl.mode = 'plugged'; pl.prev = null; pl.back = false; pl.shake = 1; vib(18);
     const huh = t && t.c && needSetup(t.c, t.kind);
     burst(pl.x, pl.y, huh ? 8 : 20, huh ? 'dust' : 'spark'); layoutLabels(); ocean.kick(huh ? .4 : 1);
@@ -632,7 +632,7 @@ export function openBoard({ list }) {
   const addNew = (kind, tag) => newConn(kind || cur().kind, hooks(), tag);
   /* ================= 右上角菜单 ================= */
   const menu = () => connMenu({ mode: 'board', kind: cur().kind, schemes, add: () => addNew(), switchMode: list });
-  const voicePage = (conn, tab) => openVoicePage({ conn, tab, onChange: () => { paintVoices(); paintMode(); forceDraw = true; }, openConn: c => detail(c, 'tts') });
+  const voicePage = (conn, tab) => openVoicePage({ conn, tab, onChange: () => { paintVoices(); paintMode(); forceDraw = true; }, openConn: (c, after) => openDetail(c, 'tts', false, { ...hooks(), refresh: () => { hooks().refresh(); after(); } }) });
   const schemes = () => schemesSheet({ onChange: syncUses, onApply: () => {
     // 线一根根换过去：先拔下来，再飞到新接口
     plugs.forEach((pl, i) => { setTimeout(() => { const id = C().defaults[pl.use]; if (id && tileOf(id)) snapTo(pl, id, true); else { pl.mode = 'rest'; pl.target = null; } layoutLabels(); syncUses(); }, i * 140); });
@@ -729,10 +729,11 @@ const subOf = c => c.type === 'tavern' ? (c.pf ? [c.cur, c.model].filter(Boolean
   : c.type === 'tavern-profile' ? (c.gone ? '酒馆里没有了' : c.model || c.api || '')
   : (!keysOf(c).length && !((CHANNELS.image.find(x => x.v === c.type) || CHANNELS.tts.find(x => x.v === c.type) || {}).noKey) && c.type !== 'tavern' ? '还没填密钥' : c.model || '');
 
-async function doTest(c, kind) {
+const testing = new Set();   // 正在测的接口：关掉抽屉再打开也不能再发一个
+async function doTest(c, kind, stop) {
   const chs = CHANNELS[kind] || [], ch = chs.find(x => x.v === c.type) || {};
   if (kind !== 'text' && !ch.noKey && !keysOf(c).length) throw new Error('还没填密钥');
-  if (kind === 'text') { await testConn(c); return {}; }
+  if (kind === 'text') { await testConn(c, stop); return {}; }
   if (c.type === 'gemini-live') { await testLive(c); return { note: '能开实时对话' }; }
   if (kind === 'embed' && tagOf(c) === '重排') { const r = await rerank(c, '喝醉了', ['一起拍大头贴', '喝了一口梅酒就睡着了']); return { note: r[0] && r[0][0] === 1 ? '排对了' : '但排得不对' }; }
   if (kind === 'embed' && tagOf(c) === '听写') { await testStt(c); return { note: '能听写' }; }
@@ -740,7 +741,7 @@ async function doTest(c, kind) {
   if (kind === 'embed') { const n = await testEmbed(c); return { note: `返回了 ${n} 维向量` }; }
   if (kind === 'tts') { await testVoice(c); return {}; }
   if (!ch.noKey && !(await dialog({ title: '真画一张试试？', text: '会画一张很小的图，付费渠道会扣一张图的钱。', confirm: '画' }))) return { cancel: true };
-  return { img: await testImage(c) };
+  return { img: await testImage(c, stop) };
 }
 function togglePinData(id) {
   const pin = C().pinned || (C().pinned = []), i = pin.indexOf(id);
@@ -777,7 +778,7 @@ export function openDetail(orig, kind, isNew, { status = {}, tileOf = () => null
     if (!(await dialog({ title: `删掉「${orig.name}」？`, text: '插在它上面的线会被拔下来。', confirm: '删除', danger: true }))) return;
     const list = C()[kind]; list.splice(list.indexOf(orig), 1);
     for (const k of Object.keys(C().defaults)) if (C().defaults[k] === orig.id) C().defaults[k] = '';
-    commit('connections'); s.close(); refresh();
+    commit('connections'); dirty = false; s.close(); refresh();
   } }, '删除');
   let dirty = !!isNew;
   // 置顶 · 复制一份 · 删除 放在同一排
@@ -800,9 +801,11 @@ export function openDetail(orig, kind, isNew, { status = {}, tileOf = () => null
   // 测试用的是现在填的内容（不用先保存）；测好了觉得行再保存
   const testBtn = h('button.as-pbd__test', { onclick: async () => {
     if (testBtn._ac) { testBtn._ac.abort(); return; }   // 测试中再点一下：取消
-    status[orig.id] = 'test'; paintSt();
+    if (testing.has(orig.id)) { toast('这个接口正在测试'); return; }
+    status[orig.id] = 'test'; paintSt(); testing.add(orig.id);
     let r = {}, err = '', logId;
-    try { r = await busy(testBtn, () => doTest(d, kind)); } catch (e) { err = e.message === 'Failed to fetch' ? '连不上这个地址（可能是网络或跨域限制）' : e.message || '连不上'; logId = e.logId; }
+    try { r = await busy(testBtn, sig => doTest(d, kind, sig)); } catch (e) { err = e.message === 'Failed to fetch' ? '连不上这个地址（可能是网络或跨域限制）' : e.message || '连不上'; logId = e.logId; }
+    testing.delete(orig.id);
     if (!r || r.cancel) { delete status[orig.id]; paintSt(); return; }
     status[orig.id] = err ? 'bad' : 'ok';
     if (!isNew) { orig.ok = !err; orig.okAt = Date.now(); if (!dirty) commit('connections'); }
@@ -815,6 +818,7 @@ export function openDetail(orig, kind, isNew, { status = {}, tileOf = () => null
   const card = h('div.as-pbd__card', faceEl, h('div.as-pbd__info', nameEl, subEl, stText), testBtn);
 
   // 可以折起来的一组：标题右边写着现在的值
+  const folds = [];   // 换了类型 / 接口格式：展开过的每一组都重建（画风、声音里的行跟着类型走）
   const fold = (title, ic, summary, build, open = false) => {
     const sum = h('span.as-pbd__sum', summary());
     const body = h('div.as-pbd__fbody'); let built = false;
@@ -823,6 +827,7 @@ export function openDetail(orig, kind, isNew, { status = {}, tileOf = () => null
     const rebuild = () => { body.replaceChildren(); build(body, re, rebuild); re(); };   // 只重画这一组（比如换了渠道，要多填的东西不一样）
     const toggle = () => { if (!built) { build(body, re, rebuild); built = true; } box.classList.toggle('is-open'); };
     if (open) { build(body, re, rebuild); built = true; }
+    folds.push(() => built && rebuild());
     box.append(h('button.as-pbd__fhead', { onclick: toggle, 'aria-expanded': String(open) }, icon(ic, 18, 1.8), h('span.as-pbd__ftitle', title), sum, h('span.as-pbd__chev', icon('chevron', 16, 2))), body);
     return box;
   };
@@ -856,7 +861,7 @@ export function openDetail(orig, kind, isNew, { status = {}, tileOf = () => null
         if (kind === 'tts' && (!d.tts.voice || CHANNELS.tts.some(x => x.voice === d.tts.voice))) d.tts.voice = ch.voice || '';
         // 名字还是原来渠道的名字（没自己改过）就跟着换
         if (!d.name || CHANNELS[kind].some(x => x.label === d.name)) { d.name = ch.label; nameEl.textContent = ch.label; }
-        d.type = v; paintSub(); touch(); rebuild();
+        d.type = v; paintSub(); touch(); folds.forEach(f => f());
       } }, h('span', (CHANNELS[kind].find(x => x.v === d.type) || {}).label || d.type), icon('chevron', 14, 2));
       // 「其他」线：标签自己写（格子上显示它，App 设置里按它挑），空着就用这一类默认的
       // 点选，不让打字（作者遇到的：把密钥贴进了这一格，接口就归到一个不存在的类里，测试也测错了）
@@ -918,7 +923,7 @@ export function openDetail(orig, kind, isNew, { status = {}, tileOf = () => null
         const FMT = [['', 'OpenAI 格式'], ['minimax-cn', 'MiniMax 格式'], ['fish', 'Fish 格式'], ['elevenlabs', 'ElevenLabs 格式']];
         const fb = h('button.as-pbd__select', { onclick: async () => {
           const v = await actionSheet('接口格式', FMT.map(([k, l]) => ({ value: k || '-', label: l, active: (d.fmt || '') === k })));
-          if (v == null) return; d.fmt = v === '-' ? '' : v; fb.firstChild.textContent = FMT.find(x => x[0] === d.fmt)[1]; touch(); rebuild();
+          if (v == null) return; d.fmt = v === '-' ? '' : v; fb.firstChild.textContent = FMT.find(x => x[0] === d.fmt)[1]; touch(); folds.forEach(f => f());
         } }, h('span', (FMT.find(x => x[0] === (d.fmt || '')) || FMT[0])[1]), icon('chevron', 14, 2));
         extraRows.push(row('接口格式', fb));
       }
@@ -991,7 +996,7 @@ export function openDetail(orig, kind, isNew, { status = {}, tileOf = () => null
         ...(isNew ? [] : [h('button.as-pbd__dash', { onclick: () => { s.close(); openVoicePage({ conn: orig, onChange: paintVoices }); } }, icon('mic', 15, 2), '音色库')]));
     }));
     if (!isNew) groups.push(h('div.as-pbd__danger', setDefault ? defBtn() : pinBtn(),
-      h('button', { onclick: () => { const cp = { ...JSON.parse(JSON.stringify(d)), id: uid('conn'), name: (d.name || orig.name) + ' 副本', ok: undefined }; C()[kind].push(cp); commit('connections'); s.close(); toast('复制好了'); } }, '复制一份'),
+      h('button', { onclick: () => { const cp = { ...JSON.parse(JSON.stringify(d)), id: uid('conn'), name: (d.name || orig.name) + ' 副本', ok: undefined }; C()[kind].push(cp); commit('connections'); dirty = false; s.close(); refresh(); toast('复制好了'); } }, '复制一份'),
       delB()));
   }
   const save = h('button.as-pbd__save', { onclick: () => {

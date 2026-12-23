@@ -57,6 +57,7 @@ const SEP = /[、,，](?![^[\]［］【】]*[\]］】])/;
 const moods = s => { const [a, z] = untr(s), A = a.split(SEP), Z = z.split(SEP);
   return (z && (s.match(/翻译[:：]/g) || []).length === 1 && A.length > 1 && A.length === Z.length ? A.map((x, i) => `${x.trim()}[翻译：${Z[i].trim()}]`) : s.split(SEP)).map(x => x.trim()).filter(Boolean); };
 const untr = s => { const m = TR.exec(s || ''); return m ? [s.slice(0, m.index) + s.slice(m.index + m[0].length), m[1]] : [s || '', '']; };
+const painting = new Set();   // 相册里正在画的那几张（退出大图再进来也不能再画一次）
 let view = (a, zh) => [a, zh];   // 显示哪一版：peek.js 按 TA 现在说的语言换（setView）
 export const setView = f => { view = f; };
 // 整个 TA 的手机共用一个「译」：点一下所有页面都换中文，再点一下全换回原文；新打开的页面跟着现在这个
@@ -65,7 +66,7 @@ const trOn = () => zh;
 export function trs(root) {
   const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), hit = [];
   while (w.nextNode()) if (TR.test(w.currentNode.data)) hit.push(w.currentNode);
-  for (const n of hit) { const p = n.data.split(TR); n.replaceWith(...p.flatMap((x, i) => i % 2 ? [] : i + 1 < p.length ? (([a, z]) => z ? [x.match(/^\s*/)[0], Object.assign(h('bdi.pk-trs', zh ? z : a), { _a: a, _z: z })] : [x])(view(x.trim(), p[i + 1])) : x ? [x] : [])); }
+  for (const n of hit) { const p = n.data.split(TR); n.replaceWith(...p.flatMap((x, i) => i % 2 ? [] : i + 1 < p.length ? (([a, z]) => z ? [x.match(/^\s*/)[0], Object.assign(h('bdi.pk-trs', zh ? z : a), { _a: a, _z: z })] : [x.match(/^\s*/)[0] + a])(view(x.trim(), p[i + 1])) : x ? [x] : [])); }
 }
 function flipAll(root) {
   zh = !zh;
@@ -303,8 +304,9 @@ export const VIEWS = {
         if (!L.length) return pop(); i = Math.min(i, L.length - 1); pager.scrollLeft = i * pager.clientWidth; paint(); } }, '删除照片'));
       const trash = h('button.pk-glass.is-round', { 'aria-label': '删除', onclick: e => { e.stopPropagation(); ask.hidden = !ask.hidden; } }, icon('trash', 22, 2));
       // 画笔：还没画的点一下就画（转圈时再点一下取消）；画过的先问一句，免得手滑又花一次钱
-      const more = h('button.pk-glass.is-round', { 'aria-label': '画出来', onclick: () => (more._ac || !PICS.has(picKey(L[i])) ? Promise.resolve(1) : actionSheet('', [{ value: 'draw', label: '重画一张' }])).then(v => v && busy(more, async s => {
-        const p = L[i], [pr, ref, cn] = lookOf(contact(D.id), `${p.what}，手机随手拍的照片${p.wide ? '〔横〕' : ''}`, p.en, resolveConn('image', 'peek'), p.who), u = await generateImage(pr, '查手机', cn, s, ref);
+      const more = h('button.pk-glass.is-round', { 'aria-label': '画出来', onclick: () => !more._ac && painting.has(picKey(L[i])) ? toast('这张正在画') : (more._ac || !PICS.has(picKey(L[i])) ? Promise.resolve(1) : actionSheet('', [{ value: 'draw', label: '重画一张' }])).then(v => v && busy(more, async s => {
+        const p = L[i], [pr, ref, cn] = lookOf(contact(D.id), `${p.what}，手机随手拍的照片${p.wide ? '〔横〕' : ''}`, p.en, resolveConn('image', 'peek'), p.who); painting.add(picKey(p));
+        const u = await generateImage(pr, '查手机', cn, s, ref).finally(() => painting.delete(picKey(p)));
         if (!u) return; await kvSet(picKey(p), u); PICS.set(picKey(p), u); const j = L.indexOf(p); if (j >= 0) { slides[j].firstChild._show(u); strip.children[j].firstChild._show(u); } again(); toast('画好了');   // 画的时候可能划到别张、删了几张：按这张现在在哪贴
       }).catch(e => toast(e.message))) }, ink('brush', 22, 1.9));
       const wrap = h('div.pk-ph__view', { onclick: e => { if (!ask.contains(e.target)) ask.hidden = true; } }, pager, card);
@@ -436,7 +438,7 @@ export const VIEWS = {
       return ago < 7 ? '过去 7 天' : ago < 30 ? '过去 30 天' : d.getFullYear() === now.getFullYear() ? d.toLocaleDateString('zh-CN', { month: 'long' }) : d.getFullYear() + ' 年'; };
     const back = () => h('button.pk-glass.is-round', { 'aria-label': '返回', onclick: pop }, icon('back', 24, 2.4));
     // TA 手机里的清单也能勾：改的是查手机存的那份（重新生成才换掉）
-    const keep = () => (D.keep ? D.keep() : edit(D.id, d => { d.apps.备忘录 = D.apps.备忘录; }).catch(e => toast('没存上：' + e.message)));
+    const keep = () => (D.keep ? D.keep() : edit(D.id, d => { if (D.apps.备忘录) d.apps.备忘录 = D.apps.备忘录; }).catch(e => toast('没存上：' + e.message)));
     const tick = (r, i, dot) => { const L = r[4].split('//').map(x => x.trim()).filter(Boolean), on = !dot.classList.contains('is-done'), was = r[4], b = (D.apps.备忘录?.base || []).find(x => x[0] === r[0] && x[1] === r[1] && x[4] === was);
       L[i] = L[i].replace(/[√✓✔☑○◯□☐]/, on ? '√' : '○'); r[4] = L.join('//'); if (b) b[4] = r[4]; dot.classList.toggle('is-done', on); keep(); };   // 这层之前就有的那条（base 里也有）一起勾上：同一层楼再生成时勾不会丢
     // TA 的手机上点这些（写、分享、更多、清单…）：不让动，只说一句（你自己的备忘录照常用）
@@ -487,14 +489,15 @@ export const VIEWS = {
           h('button.is-ink', { 'aria-label': '画画', onclick: () => D.draw(n.r, body, '', null, x => wire(x, n)) }, ink('pen', 22, 1.9)))
           : no(h('div.pk-glass.pk-nt__pill', ink('todo', 22, 1.9), ink('clip', 22, 1.9), ink('pen', 22, 1.9))), h('i'), write(n.r))]; }, 'is-raw.pk-nt.is-doc');
     // 这是 TA 的手机：左滑能看到删除，点了不让删（你自己的备忘录才真的删）
+    const inBase = r => (D.apps.备忘录?.base || []).find(x => x[0] === r[0] && x[1] === r[1] && x[4] === r[4]);
     const nope = () => toast(`这是${D.name}的手机，不可以乱动哦 (>﹏<)`);
     // TA 手机里翻到不想要的能删（删的是查手机存的那份，重新生成时只加新的、不会再写回来）；和你共用的那几张在你自己的备忘录里删
     const drop = D.drop || (async rs => { const src = D.apps?.备忘录?.rows || [], mine = rs.filter(r => src.includes(r));
       if (!mine.length) { toast('共用的去你自己的备忘录里删'); return false; }
       if (!await dialog({ title: mine.length > 1 ? `删除 ${mine.length} 条备忘录？` : '删除这条备忘录？', confirm: '删除', danger: true })) return false;
-      mine.forEach(r => { src.splice(src.indexOf(r), 1); R.splice(R.indexOf(r), 1); }); keep(); });
+      mine.forEach(r => { const b = inBase(r); if (b) D.apps.备忘录.base.splice(D.apps.备忘录.base.indexOf(b), 1); src.splice(src.indexOf(r), 1); R.splice(R.indexOf(r), 1); }); keep(); });
     const del = D.del || ((r, w) => drop([r]).then(ok => { if (ok !== false && w) gone(w); }));
-    const pin = (r, w) => { r[7] = r[7] ? 0 : 1; keep(); w.closest('.pk-nt__cards')?._paint(); };
+    const pin = (r, w) => { const b = inBase(r); r[7] = r[7] ? 0 : 1; if (b) b[7] = r[7]; keep(); w.closest('.pk-nt__cards')?._paint(); };
     // 长按一条：后面变暗，这一条放大给你看，底下一组菜单（照 iPhone）；TA 的手机上只有置顶、复制能用
     const menu = (n, w) => { const L = w.closest('.pk-app'), close = () => ov.remove();
       const act = (ic, label, fn, red) => h('button' + (red ? '.is-red' : ''), { onclick: () => { close(); fn(); } }, icon(ic, 20, 2), h('small', label));

@@ -566,7 +566,7 @@ const listPic = l => l.pic || firstPic(l.songs);
 // 「我喜欢的音乐」的封面、背景、介绍、标签（M().likedInfo，名字不能改）
 const likedInfo = () => M().likedInfo || (M().likedInfo = { name: '我喜欢的音乐' });
 function openLiked() {
-  const v = openList('我喜欢的音乐', M().liked, { info: likedInfo(), onRemove: s => P.like(s),
+  const v = openList('我喜欢的音乐', M().liked, { info: likedInfo(), onRemove: s => { if (P.liked(s)) P.like(s); },   // like 是开关：刚点过「已喜欢」取消了的，别又加回来
     actions: h('div.as-mu-lp__acts', h('button', { onclick: () => editList(likedInfo(), () => v.head(), M().liked) }, icon('edit', 17, 2), '编辑')) });
 }
 function editList(l, after, songs = l.songs) {
@@ -811,7 +811,7 @@ async function openRemote(name, id, l, pic) {
   try {
     const got = old ? await P.playlist(id) : await waiting('正在读歌单…', () => P.playlist(id)); if (!got) return;
     if (got.length) songs = got;
-    if (l) { l.songs = got; commit('music'); }
+    if (l && got.length) { l.songs = got; commit('music'); }   // 这次读回来是空的（音源出错、歌单设了私密）：留着本地那份
     if (!view) { toast(`${got.length} 首`); view = openList(name, got, opts); return; }
     if (got.length && (got.length !== old.length || got.some((s, i) => s.id !== old[i].id))) view.fill(got);
   } catch (e) {

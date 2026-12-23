@@ -44,9 +44,8 @@ export function buildBubble(m, ctx) {
         e.stopPropagation();
         if (drawing.has(m.id)) { drawing.get(m.id).abort(); return; }
         const ac = new AbortController(); drawing.set(m.id, ac); gen.replaceChildren(h('i.as-spin'), ' 取消');
-        try { const conn = resolveConn('image', 'chat'), [pr, ref, cn] = lookOf(mine ? state.me : contact(m.who || (ctx.c && ctx.c.id)), m.text || '一张生活照', m.en, conn); m.src = await generateImage(pr, '聊天', cn, ac.signal, ref); saveMsgs(ctx.chat.id); if (m.pk) kvSet(m.pk, m.src).catch(() => {}); ctx.redraw(true); }
-        catch (err) { toast(ac.signal.aborted ? '已取消' : err.message); idle(); }
-        drawing.delete(m.id);
+        try { const conn = resolveConn('image', 'chat'), [pr, ref, cn] = lookOf(mine ? state.me : contact(m.who || (ctx.c && ctx.c.id)), m.text || '一张生活照', m.en, conn); m.src = await generateImage(pr, '聊天', cn, ac.signal, ref); drawing.delete(m.id); saveMsgs(ctx.chat.id); if (m.pk) kvSet(m.pk, m.src).catch(() => {}); E.emit('reload', ctx.chat.id); }
+        catch (err) { drawing.delete(m.id); toast(ac.signal.aborted ? '已取消' : err.message); if (gen.isConnected) idle(); else E.emit('reload', ctx.chat.id); }   // 中途退出再进来过：让现在开着的这页重画
       } });
       if (drawing.has(m.id)) gen.replaceChildren(h('i.as-spin'), ' 取消'); else idle();
       return h('div.as-chat-bubble.as-chat-imgcard', quote, h('div.as-chat-imgcard__art', icon('image', 26, 1.5)), h('div.as-chat-imgcard__desc', flat(m.text) || '一张图片'), gen);

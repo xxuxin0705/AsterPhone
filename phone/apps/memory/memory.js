@@ -475,7 +475,7 @@ async function editEvent(e) {
       field('小标签', input({ value: x.tags, onInput: v => { x.tags = v; } }))]),
     group(withInfo('想起', '高光：聊到沾边的事时更容易想起来。噪声：留着，但不会自己想起来，只记得有过这件事。拿不准：TA 提起时会留余地，不说死。噪声和拿不准整理时 AI 会自己标，可以改。'), [h('div.as-mem-imp', segmented([['', '一般'], ['hi', '高光'], ['no', '噪声'], ['doubt', '拿不准']], x.mark || '', v => { x.mark = v; }))]),
     group(withInfo('钉住和撤回', '钉住：每次聊天都带上这件事，聊什么 TA 都不会忘。撤回：这件事留着，但 TA 先不记得，点「恢复」就又记得了。'), [h('div.as-mem-imp', h('div.as-mem-acts', flag('pin', '取消钉住', '钉住'), flag('off', '恢复', '撤回'),
-      btn('删除', 'danger', async () => { if (!(await dialog({ title: '删除这件事？', confirm: '删除', danger: true }))) return; d.ev.splice(d.ev.indexOf(e), 1); await M.save(); nav.pop(); })))]),
+      btn('删除', 'danger', async () => { if (!(await dialog({ title: '删除这件事？', confirm: '删除', danger: true }))) return; const i = d.ev.indexOf(e); if (i >= 0) d.ev.splice(i, 1); await M.save(); nav.pop(); })))]),
     h('div.as-prompt-bar', btn('取消', 'secondary', () => nav.pop()), btn('保存', 'primary', async () => {
       if (!x.title) { toast('标题不能空着'); return; }
       Object.assign(e, { ...x, who: split(x.who), tags: split(x.tags), know: split(x.know), imp: x.big.includes('重要') ? Math.max(4, x.imp) : Math.min(3, x.imp) });

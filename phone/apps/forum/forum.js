@@ -244,8 +244,10 @@ function picEl(p) {
   return h('div.as-fo-post__img', { onclick: e => e.stopPropagation() }, h('span', flat(p.img)), jobBtn('pic:' + p.id, () => [icon('image', 15, 1.8), '生成图片'], () => {
     const conn = resolveConn('image', 'forum'); if (!conn) { toast('还没配生图接口'); return; }
     if (E.isReal(p.id)) { toast('这条在你自己的论坛里生图'); return; }   // 查手机里生的图存不回你的论坛
+    const lent0 = E.isLent();
     go('pic:' + p.id, '正在生图…', s => { const [pr, ref, cn] = lookOf(p.by && p.by.k === 'c' ? contact(p.by.id) : null, p.img, p.imgEn, conn); return generateImage(pr, '论坛', cn, s, ref); }).then(async u => {
       if (!u) return;
+      if (E.isLent() !== lent0) { toast('画的时候进出了查手机，这张没存上'); return; }
       p.pic = u; await E.save(); if (p.pk) kvSet(p.pk, u).catch(() => {});   // 照片库里的那张（相册里的）也一起有图
       document.querySelectorAll(`[data-job="pic:${p.id}"]`).forEach(x => x.parentNode.replaceWith(picEl(p))); toast('图好了');
     });
@@ -278,7 +280,7 @@ function accChip() {
   const b = h('button.as-fo-acc.as-fo-who', { 'aria-label': '换号', onclick: async e => {
     e.stopPropagation();
     const v = await actionSheet('用哪个号', E.F().accounts.map(a => ({ value: a.id, label: E.accName(a), active: a.id === E.F().cur }))); if (!v) return;
-    E.F().cur = v; commit('forum'); document.querySelectorAll('.as-fo-who').forEach(paint);
+    E.F().cur = v; commit('forum'); document.querySelectorAll('.as-fo-who').forEach(paint); R?.meSwitch?.();
   } });
   paint(b); return b;
 }
@@ -315,7 +317,7 @@ function writePage(o) {
     lb].filter(Boolean);
   const who = h('button.as-fo-cp__acc', { onclick: async () => {
     const v = await actionSheet('用哪个号', E.F().accounts.map(a => ({ value: a.id, label: E.accName(a), active: a.id === E.F().cur }))); if (!v) return;
-    E.F().cur = v; commit('forum'); who.textContent = E.accName(E.curAcc());
+    E.F().cur = v; commit('forum'); who.textContent = E.accName(E.curAcc()); R?.meSwitch?.();
   } }, E.accName(E.curAcc()));
   const send = h('button.as-fo-cp__send', { disabled: !o.empty, onclick: () => busy(send, async signal => {
     const text = body.value.trim(); if (!text && !o.empty) return;
@@ -996,7 +998,7 @@ function openAccounts() {
       const v = await actionSheet(E.accName(a), [{ value: 'use', label: '用这个号', icon: 'check' }, { value: 'edit', label: '编辑', icon: 'edit' }, a.id !== 'main' && { value: 'del', label: '删除', icon: 'trash', danger: true }].filter(Boolean));
       if (v === 'use') { F.cur = a.id; commit('forum'); draw(); document.querySelectorAll('.as-fo-who').forEach(b => b.replaceWith(accChip())); R?.meSwitch?.(); }
       if (v === 'edit') editAcc(a, draw);
-      if (v === 'del' && await dialog({ title: `删除「${E.accName(a)}」？`, confirm: '删除', danger: true })) { F.accounts.splice(F.accounts.indexOf(a), 1); if (F.cur === a.id) F.cur = 'main'; commit('forum'); draw(); }
+      if (v === 'del' && await dialog({ title: `删除「${E.accName(a)}」？`, confirm: '删除', danger: true })) { F.accounts.splice(F.accounts.indexOf(a), 1); const was = F.cur === a.id; if (was) F.cur = 'main'; commit('forum'); draw(); if (was) R?.meSwitch?.(); }
     } })), item({ icon: 'plus', title: '新建小号', onClick: () => editAcc(null, draw) })]));
   draw(); pg.body.append(box); nav.push(pg.el);
 }
@@ -1034,7 +1036,7 @@ function editUser(by, v) {
   });
 }
 function accFields(d, onChange = () => {}) {
-  const me = d.id && E.who({ k: 'me', id: d.id });   // 大号没单独设过头像 / 网名时，用的是聊天里我的
+  const me = d.id && E.F().accounts.some(a => a.id === d.id) && E.who({ k: 'me', id: d.id });   // 大号没单独设过头像 / 网名时，用的是聊天里我的
   const name = input({ value: d.name || me?.name || '', placeholder: '网名' }), bio = input({ value: d.bio, placeholder: '简介' });
   // 粉丝 / 关注 / 转评赞：能写「3.3万」「1.04亿」，空着就照原来的算
   const num = (k, ph) => input({ value: d[k] == null ? '' : d[k] >= 1e8 ? d[k] / 1e8 + '亿' : d[k] >= 1e4 ? d[k] / 1e4 + '万' : String(d[k]), placeholder: ph, inputmode: 'decimal' }), nums = [['fans', '粉丝'], ['follows', '关注'], ['likes', '转评赞']].map(([k, ph]) => [k, num(k, ph)]);

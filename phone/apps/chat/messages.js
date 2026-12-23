@@ -34,9 +34,10 @@ export function renderMessages(ctx) {
   function draw() {
     listBox.innerHTML = '';
     const titleOf = c => c.type === 'group' ? c.name : nameOf(contact(c.contactId));
-    const list = state.chats.filter(c => (c.type === 'group' || contact(c.contactId)) && (filter === 'all' || (filter === 'dm' ? c.type === 'dm' : c.type === 'group')))
+    const list = state.chats.filter(c => (c.type === 'group' || contact(c.contactId) && (c.lastAt || contact(c.contactId).friend !== false)) && (filter === 'all' || (filter === 'dm' ? c.type === 'dm' : c.type === 'group')))
       .filter(c => !query || titleOf(c).includes(query) || (c.lastText || '').includes(query))
       .sort((a, b) => (b.pinned - a.pinned) || (b.lastAt - a.lastAt));
+    listBox._shown = list;   // 多选的「全选」只选现在筛出来的这些
     if (!list.length && filter === 'group') { listBox.appendChild(empty('还没有群聊', btn('发起群聊', 'primary', newGroup))); return; }
     if (!list.length) {
       listBox.appendChild(query ? empty('没有找到相关的聊天') : empty('还没有聊天', h('div', { style: { display: 'grid', gap: '10px' } },
@@ -103,7 +104,7 @@ export function renderMessages(ctx) {
   let selecting = false;
   const sel = new Set(), tabbar = ctx.el.querySelector('.as-chat-tabbar');
   const allBtn = h('button', { onclick: () => {   // 全选 / 全不选：只改勾，不重画
-    const all = sel.size < state.chats.length; sel.clear(); if (all) state.chats.forEach(c => sel.add(c));
+    const shown = listBox._shown || [], all = sel.size < shown.length; sel.clear(); if (all) shown.forEach(c => sel.add(c));
     listBox.querySelectorAll('.as-chat-conv__check').forEach(x => x.classList.toggle('is-active', all)); syncBar();
   } }, icon('check', 22, 1.7), h('span', '全选'));
   const bar = h('div.as-chat-selectbar', { hidden: true }, allBtn,
@@ -116,7 +117,7 @@ export function renderMessages(ctx) {
     bar.hidden = !on; tabbar.hidden = on;
     listBox.querySelectorAll('.as-chat-conv__check.is-active').forEach(x => x.classList.remove('is-active')); syncBar();
   }
-  function syncBar() { [...bar.children].slice(1, 3).forEach(b => { b.disabled = !sel.size; }); allBtn.lastChild.textContent = sel.size && sel.size === state.chats.length ? '全不选' : '全选'; }
+  function syncBar() { [...bar.children].slice(1, 3).forEach(b => { b.disabled = !sel.size; }); allBtn.lastChild.textContent = sel.size && sel.size === (listBox._shown || []).length ? '全不选' : '全选'; }
   async function delSelected() {
     if (!(await dialog({ title: `删除 ${sel.size} 个聊天？`, text: '聊天记录会一起删掉，联系人还在。', confirm: '删除', danger: true }))) return;
     for (const c of sel) { await clearMsgs(c.id); state.chats.splice(state.chats.indexOf(c), 1); }

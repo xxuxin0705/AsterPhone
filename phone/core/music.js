@@ -639,7 +639,7 @@ function blocked(e) {
   log('warn', '音乐', `浏览器没让《${(current() || {}).name}》开始放（${document.hidden ? '在后台' : '在前台'}）`, `${e && e.name}: ${e && e.message}`);
 }
 const again = () => { if (!stuck || !audio.src) return; stuck = false; audio.play().catch(blocked); };
-document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); else if (current()) { M().pos = now(); commit('music'); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) again(); else if (current() && restored) { M().pos = now(); commit('music'); } });   // 还没放过：别把上次听到哪儿冲成 0
 addEventListener('focus', again);
 document.addEventListener('pointerdown', again, true);
 
@@ -709,7 +709,7 @@ export async function charPickMany(cs, onStep, stop) {
     if (stop && stop.aborted) break;
     if (!parts[c.id]) { out.push({ c, err: 'AI 没写 TA 的' }); continue; }
     try { out.push({ c, ...await charPick(c, (n, all, sp) => onStep && onStep(c, i, n, all, sp), stop, parts[c.id]) }); }
-    catch (e) { out.push({ c, err: e.message }); }
+    catch (e) { if (stop && stop.aborted) break; out.push({ c, err: e.message }); }
   }
   return out;
 }
@@ -738,10 +738,12 @@ export async function charPick(c, onStep, stop, raw) {   // raw：一起挑时�
   const put = async (x, s) => { if (!addToChar(c, s, x.name, x.intro)) return false; got.push(s); await songThought(c, s, x.thought, x.others); return true; };
   // 先搜正选：四首一起搜（一首一首搜太慢），搜完按 AI 给的顺序放进歌单；没搜到的、重复的记下这个歌单还差几首
   const go = main.filter(x => has(x) ? (dup++, lack(x), false) : true), found = []; let k = 0;
-  await Promise.all(Array.from({ length: 4 }, async () => { while (k < go.length) { const i = k++; found[i] = await find(go[i].song); onStep && onStep(++n, go.length); } }));
+  await Promise.all(Array.from({ length: 4 }, async () => { while (k < go.length && !(stop && stop.aborted)) { const i = k++; found[i] = await find(go[i].song); onStep && onStep(++n, go.length); } }));
+  if (stop && stop.aborted) throw new Error('已中止');   // 找歌找到一半点了取消：不再往歌单里加
   for (const [i, x] of go.entries()) { if (!found[i]) { miss.push(x.song); lack(x); } else if (!(await put(x, found[i]))) { dup++; lack(x); } }
   // 再用备选补：哪个歌单差几首，就按顺序拿它的备选去搜，补够为止
   for (const x of spare) {
+    if (stop && stop.aborted) break;
     if (!need[x.name] || has(x)) continue;
     onStep && onStep(n, go.length, true);
     const s = await find(x.song);

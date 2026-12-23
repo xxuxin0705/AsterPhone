@@ -19,9 +19,9 @@ export const BTNS = ['btn', 'btn2', 'btn3', 'btn4'], COVERS = ['cover', ...'2345
 // 背景图的透明度、亮度（*fx）存成「不透明度,亮度」；底栏、置顶不用图时的纯色 / 渐变（*fill）存成「#颜色」或「#左,#右」
 export const keep = (k, x) => typeof x === 'string' && (/size$/.test(k) ? /^\d+$/ : k === 'tabx' || k === 'taby' ? /^-?\d+$/ : k === 'tabmark' ? /^(bar|dots|none)$/ : /color$/.test(k) ? /^#[\da-f]{6}$/i : /fx$/.test(k) ? /^[\d.]+,[\d.]+$/ : /fill$/.test(k) ? /^#[\da-f]{6}(,#[\da-f]{6})?$/i : /box$/.test(k) ? /^\d+,\d+,\d+$/ : /cut$/.test(k) ? /^1$/ : /^data:image\//).test(x);
 export const covers = dr => COVERS.map(k => dr[k]).filter(Boolean);
-let SETS = null;
-export const loadSets = async () => SETS ??= (await kvGet('forumSets').catch(e => { log('warn', '论坛', '读不到装扮：' + e.message); return null; })) || [];
-const saveSets = () => kvSet('forumSets', SETS).catch(e => { toast('装扮没存上'); log('error', '论坛', '装扮没存上：' + e.message); });
+let SETS = null, setsBad = false;   // setsBad：这次没读出来，手里是空的——不存回去（不然把原来的套装盖掉），下次再读
+export const loadSets = async () => { if (!SETS || setsBad) try { SETS = (await kvGet('forumSets')) || []; setsBad = false; } catch (e) { log('warn', '论坛', '读不到装扮：' + e.message); SETS ||= []; setsBad = true; } return SETS; };
+const saveSets = () => setsBad ? Promise.resolve(toast('装扮没读出来，这次没存')) : kvSet('forumSets', SETS).catch(e => { toast('装扮没存上'); log('error', '论坛', '装扮没存上：' + e.message); });
 export const sets = () => (SETS || []).filter(s => !s.own);
 const setOf = id => id && (SETS || []).find(s => s.id === id);
 const D = key => (state.forum.decos = state.forum.decos || {})[key] || {};

@@ -252,7 +252,7 @@ function drawThemes(box, redraw) {
   const rows = ['day', 'night'].map(w => item({ title: w === 'day' ? '白天用' : '晚上用', value: '', chevron: true, onClick: () => pick(w) }));
   const paintPair = () => { const P = lib().pair; rows.forEach((r, i) => { r.hidden = !P; if (P) r.querySelector('.as-list-item__value').textContent = themeOf(P[i ? 'night' : 'day'])?.name || '没选'; }); };
   paintPair();
-  box.append(group('', [toggleItem({ title: '日夜各一套' }, !!lib().pair, v => { if (v) lib().pair = { day: cur, night: cur }; else delete lib().pair; commit('library'); paintPair(); }), ...rows]),
+  box.append(group('', [toggleItem({ title: '日夜各一套' }, !!lib().pair, v => { if (v) lib().pair = { day: lib().theme, night: lib().theme }; else delete lib().pair; commit('library'); paintPair(); }), ...rows]),
     h('div.as-lib-actions.is-two', btn('导入', 'secondary', () => importTheme(redraw)), btn('存成主题', 'secondary', () => saveTheme(redraw))),
     h('div.as-lib-themes', ...Object.entries(THEMES).map(([k, t]) => card(k, t, false)), ...userThemes().map(t => card(t.id, t, true))));
 }
@@ -421,7 +421,8 @@ function editSkin(sk, scope, redraw, tpl) {
   const d = sk ? { ...sk } : { id: uid('sk'), name: '我的皮肤', scope, css: tpl || '/* 在这里写 CSS，「教程」里有门牌号和例子 */\n', on: true };
   const ta = textarea({ value: d.css, rows: 16, onInput: v => { d.css = v; } }); ta.classList.add('as-settings-prompt-text');
   const p = page({ app: 'library', id: 'library-edit', title: sk ? '编辑皮肤' : '新建皮肤', back: true, right: navText('保存', () => {
-    if (sk) Object.assign(sk, d); else lib().skins.push(d);
+    const old = sk || lib().skins.find(x => x.id === d.id);   // 试用时点过「保留」的，已经在列表里了
+    if (old) Object.assign(old, d); else lib().skins.push(d);
     commit('library'); endTrial(); applySkins(); toast('已保存'); nav.pop(); redraw();
   }, true) });
   p.body.append(group(scopeName(scope), [field('名字', input({ value: d.name, onInput: v => { d.name = v.trim() || '我的皮肤'; } }))]),

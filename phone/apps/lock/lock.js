@@ -170,6 +170,7 @@ function unlock(fromEl) {
 
 /** 锁上（手机收起时调用）。没开锁屏就什么都不做 */
 export function lock() {
+  if (setup) endSetup(false);   // 设密码设到一半就收起手机：先退出设置，不然再打开会把解锁当成设密码
   if (!lockOn()) { locked = false; lockEl.classList.add('is-hidden'); return false; }
   locked = true; pendingOpen = null;
   lockEl.classList.remove('is-hidden'); finger.classList.remove('is-success'); ringTo(0);

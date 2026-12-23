@@ -17,6 +17,7 @@ import * as Mu from '../../core/music.js';
 
 const EMOJI = ['❤️', '😂', '😮', '😢', '👍', '🙏'];
 
+const verifying = new Set();   // 正在等朋友验证回应的聊天（放在模块里：退出再进来也不能再发一个）
 /** 头像怎么显示：谁显示、多大、多圆。旧数据里的 showAvatar / avatarShape 也认 */
 export function avatarCfg(cfg) {
   const who = cfg.avatarWho || (cfg.showAvatar === false ? 'none' : 'both');
@@ -71,7 +72,7 @@ export async function openRoom(chat) {
   const plusBtn = h('button.as-chat-iconbtn', { 'aria-label': '更多', onclick: () => { const open = plus.hidden; closePanels(); plus.hidden = !open; plusBtn.classList.toggle('is-active', open); } }, icon('plus', 22, 1.8));
   const quoteBar = h('div.as-chat-quotebar', { hidden: true });
   const closePanels = () => { plus.hidden = true; stick.el.hidden = true; plusBtn.classList.remove('is-active'); };
-  const plus = h('div.as-chat-plus', { hidden: true }, PLUS.map(([k, label, ic]) => h('button', { onclick: () => { closePanels(); plusAction(k); } }, h('span', icon(ic, 24, 1.7)), h('span', label))));
+  const plus = h('div.as-chat-plus', { hidden: true }, PLUS.filter(([k]) => !g || !/call$/.test(k)).map(([k, label, ic]) => h('button', { onclick: () => { closePanels(); plusAction(k); } }, h('span', icon(ic, 24, 1.7)), h('span', label))));
   const stick = stickerPanel(chat, () => {}); stick.el.hidden = true;
   const tool = (ic, label, fn) => h('button.as-chat-iconbtn', { 'aria-label': label, onclick: fn }, icon(ic, 21, 1.7));
   const tr = liveTr(inputEl, () => E.sendLang(chat)); tr.run();   // 我的话要翻成外语：打字时就在输入框上面翻给你对照
@@ -106,7 +107,8 @@ export async function openRoom(chat) {
         m.recalled && mine && m.text ? h('button', { onclick: () => { inputEl.value = m.text; syncBtn(); inputEl.focus(); } }, '重新编辑') : null,
         m.verify && E.cutOf(chat) === 'deleted' ? h('button', { onclick: async () => {
           const t = await dialog({ title: '发送朋友验证', input: { value: `我是${state.me.nick || '我'}` }, confirm: '发送' }); if (t == null) return;
-          try { await E.sendVerify(chat, t.trim() || `我是${state.me.nick || '我'}`); } catch (e) { toast('发送失败：' + e.message); }
+          if (verifying.has(chat.id)) return; verifying.add(chat.id);
+          try { await waiting('等 TA 回应…', sig => E.sendVerify(chat, t.trim() || `我是${state.me.nick || '我'}`, sig)); } catch (e) { toast('发送失败：' + e.message); } finally { verifying.delete(chat.id); }
         } }, '发送朋友验证') : null))));
       return frag;
     }
@@ -252,7 +254,7 @@ export async function openRoom(chat) {
         act(m.tr ? '收起翻译' : '翻译', 'note', async () => {
           if (m.tr) { delete m.tr; saveMsgs(chat.id); redraw(true); return; }
           if (!m.text) { toast('这条没有文字可以翻译'); return; }
-          try { const r = await waiting('正在翻译…', async () => [await E.translateMsg(chat, m)]); if (r) toast(r[0] ? '翻译好了' : '本来就是这个语言'); } catch (e) { toast(e.message); }
+          try { const r = await waiting('正在翻译…', async () => [await E.translateMsg(chat, m)]); if (r) toast(r[0] ? '翻译好了' : r[0] === false ? '本来就是这个语言' : '这条没有文字可以翻译'); } catch (e) { toast(e.message); }
         }),
         act('收藏', 'bookmark', () => fav([m])),
         act(m.pinned ? '取消注入' : '注入正文', 'link', () => { m.pinned = !m.pinned; saveMsgs(chat.id); commit('inject'); redraw(true); toast(m.pinned ? '已钉住，会一直注入正文' : '已取消注入'); }),
@@ -434,7 +436,7 @@ function openSettings(chat, redrawRoom) {
         item({ title: '导出聊天记录', chevron: true, onClick: () => import('./transfer.js').then(m => m.exportChats([chat])) }),
         item({ title: '清空聊天记录', danger: true, onClick: async () => {
           if (!(await dialog({ title: '清空和 TA 的聊天记录？', text: '此操作无法撤销。', confirm: '清空', danger: true }))) return;
-          await clearMsgs(chat.id); chat.lastText = ''; chat.unread = 0; chat.streak = null; save(); toast('已清空'); nav.pop();
+          await clearMsgs(chat.id); chat.lastText = ''; chat.unread = 0; chat.streak = null; save(); E.emit('reload', chat.id); toast('已清空'); nav.pop();
         } }),
       ]));
   }

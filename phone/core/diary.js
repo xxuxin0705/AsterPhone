@@ -20,6 +20,8 @@ export async function load() {
   return D;
 }
 export const save = async () => { ver++; await kvSet('diary:' + Dkey, D); commit('diary'); };
+// 等 AI 的时候酒馆换了聊天窗口：存回当初那个窗口，不存进现在这个
+const saveTo = (d, k) => k === Dkey ? save() : kvSet('diary:' + k, d);
 /** 清掉这个窗口写过的日记（日记本、封面不动） */
 export async function wipe() { await load(); D.pages = []; await save(); }
 // 主题色：作者挑的淡色（中国传统色 · 春季篇 + Vainny 的色卡，见 docs/credits.md）。AI 写日记时按剧情挑一个，胶带、蕾丝、邮票框、便签都换成它的淡色
@@ -73,18 +75,19 @@ export async function write(c, { events = [], floors = null, photos = [] }, stop
   }
   const scan = floors || events.length ? about : story;
   const w = await worldText(scan, [c], 'diary').catch(() => ''), mem = await memoryFor([c], scan).then(x => x.join(''), () => '');
+  const d = await load(), dk = Dkey;
   const raw = await generate({ conn: resolveConn('text', 'diary'), system: '', app: '日记', stop,
     prompt: compose('diaryWrite', { palettes: themeNames(), char: name, persona: (ctxCfg().charPersona && personaOf(c)) || '（没有更多资料）', world: (w ? `\n【世界书】\n${w}\n` : '') + mem, about, time: time.forPrompt() }) });
   const body = String(raw).replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
   if (!body) throw new Error('AI 回了空的');
-  const d = await load(), p = Object.assign(page(c.id, 'hand', body), photos.length ? { pic: photos[0], more: photos.slice(1) } : {});
-  d.pages.push(p); await save();
+  const p = Object.assign(page(c.id, 'hand', body), photos.length ? { pic: photos[0], more: photos.slice(1) } : {});
+  d.pages.push(p); await saveTo(d, dk);
   return p;
 }
 
 /** 给一篇配图：用它的生图提示词（没有就用画面描述） */
 export async function draw(p, stop) {
   const conn = resolveConn('image', 'diary'), [pr, ref, cn] = lookOf(contact(p.who), p.desc || p.text.slice(0, 80), p.prompt, conn);
-  const src = await generateImage(pr, '日记', cn, stop, ref);
-  p.pic = src; await save();
+  const d = await load(), dk = Dkey, src = await generateImage(pr, '日记', cn, stop, ref);
+  p.pic = src; await saveTo(d, dk);
 }

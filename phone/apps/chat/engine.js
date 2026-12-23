@@ -44,10 +44,10 @@ async function bounce(chat, m) {
   else await addSystem(chat, '消息已发出，但被对方拒收了。');
 }
 /** 被删了以后发朋友验证：AI 按人设和剧情决定通不通过 */
-export async function sendVerify(chat, text) {
+export async function sendVerify(chat, text, stop) {
   const c = contact(chat.contactId);
   await addSystem(chat, `你发送了朋友验证：${text}`);
-  const raw = await generate({ conn: resolveConn('text', 'chat', chat.cfg.conn), system: '', app: '好友验证',
+  const raw = await generate({ conn: resolveConn('text', 'chat', chat.cfg.conn), system: '', app: '好友验证', stop,
     prompt: compose('verify', { char: c.name || nameOf(c), persona: charPersona(c), story: storyNow(), text }) });
   if (/不通过|拒绝/.test(raw) || !/通过/.test(raw)) { await addSystem(chat, `「${nameOf(c)}」暂时没有通过你的朋友验证`); return false; }
   c.cut = ''; commit('contacts');
@@ -618,7 +618,8 @@ export async function regenerate(chat, msgId) {
   const i = msgs.findIndex(m => m.id === msgId); if (i < 0) return;
   const batch = msgs[i].batch;
   if (batch) { dropChat(chat.id, batch).catch(e => log('warn', '岁岁砂', '收不回这批记下的：' + e.message)); unsayBatch(chat, batch); }
-  for (let j = msgs.length - 1; j >= i; j--) if (msgs[j].from === 'them' && (!batch || msgs[j].batch === batch || j === i)) msgs.splice(j, 1);
+  let end = i; while (!batch && msgs[end + 1] && msgs[end + 1].from === 'them' && !msgs[end + 1].batch) end++;   // 没有批次号的（剧情来的、导入的）：只到紧跟着的那几条为止，不碰隔着我的话之后的
+  for (let j = msgs.length - 1; j >= i; j--) if (msgs[j].from === 'them' && (batch ? msgs[j].batch === batch || j === i : j <= end)) msgs.splice(j, 1);
   const last = msgs[msgs.length - 1]; if (last) touch(chat, last); else chat.lastText = '';
   saveMsgs(chat.id); commit('chats'); emit('reload', chat.id);
   return requestReply(chat);

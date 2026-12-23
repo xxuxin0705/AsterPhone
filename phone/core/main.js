@@ -125,7 +125,7 @@ function closePhone() {
     document.body.appendChild(fakeFab);
   }
   fakeFab.innerHTML = '';
-  fakeFab.appendChild(h('img', { src: `assets/fab/${state.settings.device.fab || 'iphone'}.png`, alt: '', style: { height: (state.settings.device.fabSize || 52) + 'px', filter: 'drop-shadow(0 6px 14px rgba(0,0,0,.3))' } }));
+  fakeFab.appendChild(h('img', { src: `assets/fab/${state.settings.device.fab || 'iphone'}.webp`, alt: '', style: { height: (state.settings.device.fabSize || 52) + 'px', filter: 'drop-shadow(0 6px 14px rgba(0,0,0,.3))' } }));
   setTimeout(() => { fakeFab.hidden = false; }, 300);
 }
 function onVisible(v) {
@@ -245,7 +245,7 @@ async function boot() {
 
   phone.addEventListener('as-back', () => nav.back());
   addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || $('.as-dialog-mask, .as-sheet.is-open, .as-chat-menu') || $('#pin').classList.contains('is-open')) return;
+    if (e.key !== 'Escape' || $('.as-dialog-mask, .as-sheet.is-open, .as-chat-menu') || $('#pin.is-open, .as-pattern.is-open')) return;
     if (nav.depth() > 0) nav.back();
   });
   $('#closeBtn').addEventListener('click', closePhone);
