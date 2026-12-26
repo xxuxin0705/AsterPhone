@@ -4,7 +4,7 @@
 
 ## 一、照搬进来的代码（发布时必须标注）
 
-`phone/lib/three.min.js`（日记开屏的 3D 书桌用）：three.js 0.170.0，MIT，https://github.com/mrdoob/three.js ，协议在旁边的 `three.LICENSE.txt`。
+`phone/lib/three.min.js`、`phone/lib/three-gtao.min.js`（后一个是它自带的接触阴影 GTAOPass；日记开屏的 3D 书桌用）：three.js 0.170.0，MIT，https://github.com/mrdoob/three.js ，协议在旁边的 `three.LICENSE.txt`。
 
 （别的没有照搬进来的代码。以前的 `server-plugin/qrcode.js`（qrcode-generator，MIT）在 v0.8.6 删掉了。）
 
@@ -35,7 +35,6 @@
 |---|---|---|
 | `phone/assets/fonts/SFProDisplay-Bold.woff2` | 苹果 SF Pro Display Bold（锁屏时钟） | 苹果的字体，许可只让在苹果设备上用，**不允许拿去分发**。作者决定放进来、自己承担风险（`design-system.md` 里也记了）。公开发布前最好换成免费可商用的字体 |
 | `phone/assets/fonts/mz-rain-300.woff2`、`mz-rain-500.woff2` | 思源宋体（Noto Serif CJK SC）Light / Medium，只抠了映像「雨天玻璃」用的 14 个字 | SIL OFL 1.1，可以嵌进来、可以分发；改字要重新抠（字见 apps/mirror/mirror.js 的 SH 和「装扮」）。Adobe / Google |
-| `phone/assets/fonts/diary-hand.woff2` | 龙藏体（Long Cang），只抠了日记书桌那本手帐上用到的字 | SIL OFL 1.1，可以嵌进来、可以分发；改字要重新抠（字见 apps/diary/desk.js 的 pageT）。The Long Cang Project Authors，https://github.com/googlefonts/longcang |
 | `phone/assets/mirror/glare.webp` | 映像「雨天玻璃」上那层窗户反光 | 作者用生图模型生成的 |
 | `phone/assets/music/rain-day.webp`、`rain-night.webp` | 下雨天皮肤的背景 | 作者给的图（v0.8.98 换成新的日间 / 夜间两张）。发布前确认是谁画的、能不能用 |
 | `phone/assets/music/together-l.webp`、`together-r.webp` | 一起听的有线耳机 | 作者让 GPT 画的，去掉了黑底、切成两半 |

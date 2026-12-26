@@ -4,12 +4,12 @@
 // 写日记、配图在 core/diary.js 里跑，退出这页也接着跑；同一个人同一时间只写一篇，回来按钮还是「取消」。
 import { h, fileToDataURL, debounce } from '../../core/util.js';
 import { state, contact, commit, subscribe, friends } from '../../core/store.js';
-import { page, navBtn, sheet, actionSheet, dialog, toast, btn, segmented, textarea, input, field, group, item, toggleItem, icon, empty, pickImage, colorWheel, wheelField } from '../../core/ui.js';
+import { page, navBtn, sheet, actionSheet, dialog, toast, btn, segmented, textarea, input, field, group, item, toggleItem, icon, empty, pickImage, colorWheel, wheelField, colorFor } from '../../core/ui.js';
 import * as nav from '../../core/nav.js';
 import { shell } from '../../core/shell.js';
 import * as Dy from '../../core/diary.js';
 import * as M from '../../core/memory.js';
-import { nameOf } from '../chat/engine.js';
+import { nameOf, avatarOf } from '../chat/engine.js';
 import { userFonts, hanFonts } from '../../core/fonts.js';
 import { log } from '../../core/log.js';
 import { flat } from '../../core/api.js';
@@ -97,17 +97,36 @@ function stick(o, done, tap) {
 /* ---------- 书桌：每本日记躺在桌上；点一本，它立起来、封面翻开，一页一篇，左右拖着翻页 ---------- */
 // 第几本放在桌上哪：离正中横着、竖着几 %（按桌子的宽高），转几度
 const SPOTS = [[0, 12, -5], [-22, -16, 8], [22, -20, -9], [-20, -44, 4], [20, -46, -3]];
-/* 开屏：窗边书桌。点桌上的手帐推近，再进到日记本那一页；3D 开不起来就直接是日记本 */
+/* 开屏：窗边书桌。点相框换谁的本子，点手帐推近、进到 TA 的本子；3D 开不起来就直接是日记本 */
+// 摊开的手帐露出来的那圈封面、书签、页上小花胶带的颜色：跟着这本选的封面走（比封面图淡一档，和桌子配）
+const DESK = { navy: ['#8ea9d8', '#5f7fbb'], sky: ['#9fd0ee', '#5fa9d6'], linen: ['#e6d3b3', '#c9a878'], 'frost-blue': ['#b5d3ea', '#7fabd0'], 'frost-pink': ['#f8a8b8', '#e78aa2'], 'lace-blue': ['#a9c3ea', '#7596cc'], 'lace-pink': ['#f6b6c6', '#e391a8'], traveler: ['#cfa583', '#a87750'] };
+const DECO = [['#c6b8ea', '#f3a184', '#ffd98a', '#a9d6d2'], ['#f2a7b8', '#8fb2e2', '#ffd98a', '#f6b7a8'], ['#a9d6d2', '#f0b3a2', '#c6b8ea', '#ffd98a']];
+const newest = id => { const x = Dy.pagesOf(id).at(-1); return x ? x.ts : 0; };
+const mine = () => books().filter(b => contact(b.who));
+// 最多等 1.5 秒，先用名字顶着；后来才加载好的交给 late 换上
+const loadPic = (url, late) => new Promise(res => { if (!url) { res(null); return; } let over = false; const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => (over ? late(i) : res(i)); i.onerror = () => res(null); i.src = url; setTimeout(() => { over = true; res(null); }, 1500); });
+async function lookOfBook(b, late) {
+  const [cv, ribbon] = DESK[b ? b.cover : 'frost-pink'] || DESK['frost-pink'], c = b && contact(b.who), name = c ? nameOf(c) : '';
+  return { cover: cv, ribbon, deco: DECO[b ? hash(b.who) % DECO.length : 0], img: c && await loadPic(avatarOf(c), late), name, col: colorFor(name) };
+}
 export function open() {
   const canvas = h('canvas.as-dy-win__live'), el = h('section.as-page.as-dy-win', { dataset: { asApp: 'diary', asPage: 'diary-window' } }, h('img', { src: BASE + 'window.webp', alt: '' }), canvas);
-  let desk = null, left = false, going = false;
+  let desk = null, left = false, going = false, cur = null;
+  const now = () => mine().find(b => b.who === state.diary.desk) || mine()[0] || null;
+  const sign = b => b ? b.who + b.cover + avatarOf(contact(b.who)).slice(-48) : '';
+  async function show(b, fast) { const k = sign(b); if (k === cur) return; cur = k; const l = await lookOfBook(b, i => late(k, b, i)); if (cur === k && !left) desk.setBook(l, fast); }
+  const late = (k, b, img) => setTimeout(async () => { if (cur === k && !left && desk) desk.setBook({ ...await lookOfBook(b, () => {}), img }, true); }, 1200);   // 等翻书那一下翻完再换照片
+  const choose = who => { state.diary.desk = who; commit('diary'); show(now()); };
   // 等打开的动画放完再搭场景（加载失败也等），不然会卡；这之前先放同一个画面的图
   const load = import('./desk.js'); load.catch(() => {});
   new Promise(r => setTimeout(r, 620)).then(() => load).then(async m => {
-    await m.ready;
+    await Dy.load();
+    let fresh = 0; books().forEach(b => { if (b.seen == null) { b.seen = newest(b.who); fresh++; } }); if (fresh) commit('diary');   // 以前就有的都算看过，从现在起写的才有红点
+    const b = now(), k = cur = sign(b), look = await lookOfBook(b, i => late(k, b, i));
     if (left) return;
-    desk = m.mountDesk(canvas, () => shell.visible && !document.hidden && nav.top()?.el === el && !el.closest('.is-locked'));
+    desk = m.mountDesk(canvas, () => shell.visible && !document.hidden && nav.top()?.el === el && !el.closest('.is-locked'), look);
     canvas.classList.add('is-on');
+    if (!state.diary.framed) setTimeout(() => desk.wag(), 900);   // 还没点过相框的，晃一下提醒能点
     // 切到后台久了，手机会收走 3D 画面：先露出垫着的图，还回来画好了再盖上
     canvas.addEventListener('webglcontextlost', () => canvas.classList.remove('is-on'));
     canvas.addEventListener('webglcontextrestored', () => setTimeout(() => canvas.classList.add('is-on'), 300));
@@ -118,21 +137,39 @@ export function open() {
     const s = shelf(); await Promise.all([...s.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
     if (!left) nav.swap(el, s);
   });
-  el.addEventListener('click', e => {
-    const r = canvas.getBoundingClientRect();
-    if (going || !desk || !desk.onBook((e.clientX - r.left) * canvas.clientWidth / r.width, (e.clientY - r.top) * canvas.clientHeight / r.height)) return;
-    going = true; desk.zoomIn(() => nav.push(shelf()));
+  canvas.addEventListener('click', e => {
+    if (going || !desk) return;
+    const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) * canvas.clientWidth / r.width, y = (e.clientY - r.top) * canvas.clientHeight / r.height;
+    if (desk.onFrame(x, y)) { if (!state.diary.framed) { state.diary.framed = true; commit('diary'); } photos(el, x, y, now(), choose); return; }
+    if (!desk.onBook(x, y)) return;
+    const b = now(); if (!b) { addBook(choose); return; }
+    going = true; desk.zoomIn(() => nav.push(shelf(b.who)));
   });
-  el._onShow = () => { going = false; desk.zoomOut(); };
+  el._onShow = () => { going = false; if (!desk) return; desk.zoomOut(); show(now(), true); };
   el._onLeave = () => { left = true; if (desk) setTimeout(desk.stop, 450); };
   return el;
 }
-function shelf() {
-  const add = navBtn('plus', '加一本', () => { const list = free(); if (!list.length) { toast('每个人都有一本了'); return; }
-    actionSheet('给谁一本日记', list.map(c => ({ value: c.id, label: nameOf(c) }))).then(id => id && bookSheet(null, id, draw)); });
-  const p = page({ app: 'diary', id: 'diary-desk', title: '日记', large: true, back: true, cls: 'as-dy-desk', right: [add], onBack: () => (reading ? reading.close() : nav.pop()) });
+/* 照片摊在桌上：一人一张，点一张就换成 TA 的本子；最后一张空白的是加一本 */
+function photos(el, x, y, on, choose) {
+  if (!mine().length) { addBook(choose); return; }
+  const born = Date.now(), early = () => Date.now() - born < 350;   // 双击相框时，第二下不算
+  const shut = who => { box.classList.remove('is-out'); setTimeout(() => box.remove(), 260); if (who) choose(who); };
+  const card = (i, inner, label, fn, cls = '') => h('button.as-dy-ph' + cls, { style: `--r:${(i * 37) % 11 - 5}deg;--d:${Math.min(i, 9) * 22}ms`, 'aria-label': label, onclick: e => { e.stopPropagation(); if (!early()) fn(); } }, h('span.as-dy-ph__pic', inner), h('span.as-dy-ph__name', label));
+  const list = mine(), cards = list.map((b, i) => { const c = contact(b.who), u = avatarOf(c), n = nameOf(c);
+    const k = card(i, u ? h('img', { src: u, alt: '' }) : h('i', { style: `background:${colorFor(n)}` }, [...n].at(-1)), n, () => shut(b !== on && b.who), b === on ? '.is-on' : '');
+    if (newest(b.who) > b.seen) k.append(h('em', { 'aria-label': '有新的' })); return k; });
+  if (free().length) cards.push(card(cards.length, icon('plus', 26), '加一本', () => { shut(); addBook(choose); }, '.is-add'));
+  const box = h('div.as-dy-photos', { style: `--x:${x}px;--y:${y}px`, dataset: { noSwipe: '' }, onclick: () => early() || shut() }, h('div.as-dy-photos__in', cards));
+  el.append(box); box.offsetWidth; box.classList.add('is-out');
+}
+const addBook = done => !free().length ? toast('还没有联系人') : actionSheet('给谁一本日记', free().map(c => ({ value: c.id, label: nameOf(c) }))).then(id => id && bookSheet(null, id, x => { x.seen = 0; done(id); }));
+
+/* 日记本那一页：不带 only 是大家的本子都躺在桌上（3D 开不起来时用）；带 only 是从书桌点进来，直接翻开这个人的，返回就回书桌 */
+function shelf(only) {
+  const add = navBtn('plus', '加一本', () => { if (!free().length) { toast('每个人都有一本了'); return; } addBook(draw); });
+  const p = page({ app: 'diary', id: 'diary-desk', title: '日记', large: true, back: true, cls: 'as-dy-desk' + (only ? '.is-one' : ''), right: only ? [] : [add], onBack: () => (reading && !only ? reading.close() : nav.pop()) });
   // 白天 / 夜里的桌子跟着手机的深色模式走（只靠 CSS，不用再判断）
-  p.el.prepend(h('div.as-dy-bg', h('img', { src: BASE + 'desk-day.webp', alt: '' }), h('img.is-night', { src: BASE + 'desk-night.webp', alt: '' })));
+  p.el.prepend(h('div.as-dy-bg', only ? h('img', { src: BASE + 'window.webp', alt: '' }) : [h('img', { src: BASE + 'desk-day.webp', alt: '' }), h('img.is-night', { src: BASE + 'desk-night.webp', alt: '' })]));
   const table = h('div.as-dy-table'), vols = new Map(), none = empty('还没有日记本');
   // 书的大小、躺在桌上的位置按桌子的宽高算成 px（不用容器单位：有些手机的浏览器不认）
   new ResizeObserver(() => { const W = table.clientWidth, H = table.clientHeight; table.style.setProperty('--w', Math.min(W - 28, (H - 24) * .734) + 'px'); table.style.setProperty('--W', W + 'px'); table.style.setProperty('--H', H + 'px'); }).observe(table);
@@ -140,12 +177,12 @@ function shelf() {
   const volOf = b => {
     const c = contact(b.who), img = h('img', { src: cover(b.cover), alt: '' }), plate = h('span.as-dy-plate', nameOf(c));
     const v = { b, img, plate, cover: h('div.as-dy-sheet.is-cover', h('div.as-dy-face', img, plate), h('div.as-dy-face.is-back')) };
-    v.el = h('div.as-dy-vol', { role: 'button', 'aria-label': nameOf(c) + '的日记', onclick: () => { if (!reading) reading = openBook(c, v, p, table, () => { reading = null; draw(); }); } }, v.cover);
+    v.el = h('div.as-dy-vol', { role: 'button', 'aria-label': nameOf(c) + '的日记', onclick: () => { if (!reading && !only) reading = openBook(c, v, p, table, () => { reading = null; draw(); }); } }, v.cover);
     return v;
   };
   function draw() {
     if (reading) return;
-    const list = books().filter(b => contact(b.who));
+    const list = only ? books().filter(b => b.who === only) : mine();
     vols.forEach((v, who) => { if (!list.some(b => b.who === who)) { v.el.remove(); vols.delete(who); } });
     list.forEach((b, i) => {
       const v = vols.get(b.who) || vols.set(b.who, volOf(b)).get(b.who), [dx, dy, rz] = SPOTS[i % SPOTS.length];
@@ -158,6 +195,10 @@ function shelf() {
   }
   p.body.append(table, none);
   draw(); p.el._onShow = draw;
+  if (only) {
+    const v = vols.get(only), b = v.b, timer = setTimeout(() => { reading = openBook(contact(only), v, p, table, () => nav.top()?.el === p.el && nav.pop()); }, 300);   // 等这页滑进来再翻开
+    p.el._onLeave = () => { clearTimeout(timer); if (reading) reading.off(); b.seen = newest(only); commit('diary'); };
+  }
   return p.el;
 }
 
@@ -335,7 +376,7 @@ function openBook(c, v, p, table, gone) {
   const off = subscribe(w => { if (w === 'diary') show(); });
   show();
   setTimeout(() => v.cover.classList.add('is-turned'), 260);   // 封面先翻开，不等里面的页
-  return { close };
+  return { close, off };
 }
 
 /* ---------- 写一篇：最近的事 / 从岁岁砂挑几件事 / 选楼层；能先放几张自己的照片 ---------- */

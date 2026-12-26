@@ -5,6 +5,26 @@
 .as-dy-win > canvas { opacity: 0; transition: opacity .5s; -webkit-tap-highlight-color: transparent; }
 .as-dy-win > canvas.is-on { opacity: 1; }
 
+/* 从书桌点进来的那一页：背景就是虚掉的书桌 */
+.as-dy-desk.is-one .as-dy-bg img { inset: -24px; width: calc(100% + 48px); height: calc(100% + 48px); object-position: center; filter: blur(12px); }
+.as-phone[data-mode="night"] .as-dy-desk.is-one .as-dy-bg img { filter: blur(12px) brightness(.55); }
+
+/* 照片摊在桌上：从相框那里飞出来，散开 */
+.as-dy-photos { position: absolute; inset: 0; z-index: 5; overflow-y: auto; background: rgba(214, 235, 246, 0); transition: background .22s; }
+.as-dy-photos.is-out { background: rgba(214, 235, 246, .62); }
+.as-dy-photos__in { min-height: 100%; box-sizing: border-box; padding: calc(var(--as-sb-h, 44px) + 24px) 16px 40px; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 20px 14px; }
+.as-dy-ph { position: relative; width: 100px; padding: 8px 8px 0; border: 0; border-radius: 3px; background: #fffdf8; box-shadow: 0 6px 16px rgba(52, 92, 130, .24), 0 1px 2px rgba(52, 92, 130, .2); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  opacity: 0; transform: translateY(40px) rotate(0) scale(.5); transition: transform .32s cubic-bezier(.2, .9, .3, 1.15) var(--d), opacity .16s var(--d); }
+.as-dy-photos.is-out .as-dy-ph { opacity: 1; transform: rotate(var(--r)); }
+.as-dy-photos.is-out .as-dy-ph:active { transform: rotate(var(--r)) scale(.95); }
+.as-dy-ph__pic { display: grid; place-items: center; width: 84px; height: 84px; background: #eef3f7; overflow: hidden; }
+.as-dy-ph__pic img { width: 100%; height: 100%; object-fit: contain; }
+.as-dy-ph__pic i { display: grid; place-items: center; width: 100%; height: 100%; color: #fff; font: 600 34px/1 system-ui, sans-serif; }
+.as-dy-ph__name { display: block; height: 32px; line-height: 32px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 13px; color: #45597a; }
+.as-dy-ph.is-on { box-shadow: 0 0 0 2.5px #e78aa2, 0 6px 16px rgba(52, 92, 130, .24); }
+.as-dy-ph.is-add { background: rgba(255, 253, 248, .8); } .as-dy-ph.is-add .as-dy-ph__pic { background: none; border: 1.5px dashed #9fb4cb; box-sizing: border-box; color: #6f8aa8; }
+.as-dy-ph em { position: absolute; top: -5px; right: -5px; width: 13px; height: 13px; border: 2px solid #fffdf8; border-radius: 50%; background: #f0506a; }
+
 /* 书桌铺满整页（顶栏也在上面），顶栏透明 */
 .as-dy-desk { background: #e9e6e1; }
 .as-dy-desk .as-navbar { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; position: relative; z-index: 1; }

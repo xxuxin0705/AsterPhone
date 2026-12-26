@@ -196,7 +196,7 @@ function sendUnread() { postToParent({ aster: 'unread', n: state.chats.reduce((s
 addEventListener('message', e => {
   const d = e.data; if (!d || typeof d !== 'object') return;
   if (d.aster === 'visible') { if (!booted) pendingVis = !!d.v; else onVisible(!!d.v); }
-  if (d.aster === 'back') { const x = [...document.querySelectorAll('.as-dialog-mask, .as-sheet-mask.is-open')].pop(); if (x) x.click(); else nav.back(); }   // 返回键：先关最上面的弹窗，没有就退一层
+  if (d.aster === 'back') { const x = [...document.querySelectorAll('.as-dialog-mask, .as-sheet-mask.is-open, .as-dy-photos.is-out')].pop(); if (x) x.click(); else nav.back(); }   // 返回键：先关最上面的弹窗，没有就退一层
   if (d.aster === 'reset' && d.what === 'lock') { resetLock(); toast('锁屏已关闭，密码已清除'); }
   if (d.aster === 'reset' && d.what === 'look') { Object.assign(state.settings, { mode: 'auto', fontScale: 1, clockColor: 'auto', statusbar: { global: true, apps: {} }, clock: { lang: 'zh', h12: false, font: 'sf' } });
     Object.assign(state.settings.walls, { lock: 'water', home: 'water', lockRandom: false, homeRandom: false, live: 'press', liveWake: true }); commit('look'); applyLook(); setNight(wantNight(), null, false); }
@@ -246,6 +246,7 @@ async function boot() {
   phone.addEventListener('as-back', () => nav.back());
   addEventListener('keydown', e => {
     if (e.key !== 'Escape' || $('.as-dialog-mask, .as-sheet.is-open, .as-chat-menu') || $('#pin.is-open, .as-pattern.is-open')) return;
+    const ph = $('.as-dy-photos.is-out'); if (ph) { ph.click(); return; }
     if (nav.depth() > 0) nav.back();
   });
   $('#closeBtn').addEventListener('click', closePhone);
