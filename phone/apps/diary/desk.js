@@ -9,6 +9,8 @@ export function mountDesk(canvas, active) {
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   let seed = 7; const R = (a = 1, b) => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; const r = ((t ^ t >>> 14) >>> 0) / 4294967296; return b === undefined ? r * a : a + r * (b - a); };
   const pick = a => a[R(a.length) | 0];
+  // 细节用自己的随机数，画完还原：以后加减细节，别的东西不会跟着换位置
+  const own = (n, f) => { const k = seed; seed = n; const v = f(); seed = k; return v; };
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: 'high-performance'});
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -45,13 +47,28 @@ export function mountDesk(canvas, active) {
     const shore = (px, k) => h * k + Math.sin(px * .006) * 16 + Math.sin(px * .017 + 2) * 7;
     x.fillStyle = '#e6d0ad'; x.beginPath(); x.moveTo(0, h); for (let px = 0; px <= w; px += 16) x.lineTo(px, shore(px, .468)); x.lineTo(w, h); x.fill();
     x.fillStyle = '#f7e6c9'; x.beginPath(); x.moveTo(0, h); for (let px = 0; px <= w; px += 16) x.lineTo(px, shore(px, .5)); x.lineTo(w, h); x.fill();
-    for (const [k, n, a] of [[.40, 60, .55], [.435, 90, .75], [.465, 170, .95]]) for (let i = 0; i < n; i++){ const px = R(w); dab(x, px, shore(px, k) + R(-7, 7), R(18, 52), R(4, 9), 0, '#ffffff', a); }
+    for (const [k, n, a] of [[.40, 60, .3], [.435, 90, .35], [.465, 170, .8]]) for (let i = 0; i < n; i++){ const px = R(w); dab(x, px, shore(px, k) + R(-7, 7), R(18, 52), R(4, 9), 0, '#ffffff', a); }
     for (let i = 0; i < 170; i++) dab(x, R(w), h * R(.52, .68), R(20, 90), R(4, 11), R(-.1, .1), pick(['#edd3ab', '#fcf0dc', '#f1dcbb', '#e7c99e']), .45);
     const top = px => h * .655 + 34 * Math.sin(px * .011) + 20 * Math.sin(px * .029);
     for (let i = 0; i < 2300; i++){ const px = R(w), py = top(px) + R() ** 1.3 * h * .3; dab(x, px, py, R(8, 30), R(5, 13), R(3), pick(['#6da85a', '#8fc168', '#4d8c5a', '#b4d67c', '#5e9e78', '#a2cf77']), .8); }
     for (let i = 0; i < 330; i++){ const px = R(w), py = top(px) - 8 + R(h * .22); const c = pick(['#f58f6c', '#ffc552', '#ffffff', '#f2a7b8', '#a7a3e6', '#ffffff']); for (let k = 0; k < 4; k++) dab(x, px + R(-9, 9), py + R(-9, 9), R(5, 10), R(5, 10), 0, c, .95); }
+    own(11, () => {
+      const petals = (px, py, r, c) => { for (let k = 0; k < 5; k++) dab(x, px + Math.cos(k * 1.256) * r, py + Math.sin(k * 1.256) * r * .8, r * .72, r * .6, k * 1.256, c, .95); dab(x, px, py, r * .42, r * .36, 0, '#f6b93b'); };
+      for (let i = 0; i < 260; i++){ const t = R(); dab(x, R(w), h * (.1 + t * .34), R(4, 14) * (.6 + t), 1.4 + t * 1.6, 0, '#ffffff', .8); }
+      for (let i = 0; i < 90; i++){ const px = R(w); dab(x, px, shore(px, .486) + R(-6, 6), R(30, 80), R(3, 6), 0, '#cfe3e4', .3); }
+      for (let i = 0; i < 46; i++){ const px = R(w), py = h * R(.52, .64); dab(x, px + 3, py + 3, 6, 4, R(3), '#d3b487', .7); dab(x, px, py, R(4, 6), R(3, 5), R(3), pick(['#fffaf0', '#f3b79c', '#fff1dc', '#d9c2e6'])); }
+      x.lineCap = 'round'; for (let i = 0; i < 420; i++){ const px = R(w), py = top(px) + R(-6, h * .2); x.strokeStyle = pick(['#4d8c5a', '#8fc168', '#c3de8a', '#5e9e78']); x.lineWidth = R(2, 4.5); x.beginPath(); x.moveTo(px, py + 24); x.quadraticCurveTo(px + R(-6, 6), py, px + R(-18, 18), py - R(10, 26)); x.stroke(); }
+      for (let i = 0; i < 230; i++){ const px = R(w); petals(px, top(px) - 12 + R(h * .22), R(7, 13), pick(['#f58f6c', '#ffffff', '#f2a7b8', '#a7a3e6', '#ffffff', '#f7785e', '#ffd76e'])); }
+    });
   });
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(24, 34), new THREE.MeshBasicMaterial({map: view})); sea.position.set(.5, 4, -22); scene.add(sea);
+  /* 一道一道推上沙滩、又退回去的浪 */
+  const foam = own(12, () => tex(1024, 200, (x, w) => { const y = px => 128 + Math.sin(px * .006) * 16 + Math.sin(px * .017 + 2) * 7;
+    for (let i = 0; i < 150; i++){ const px = R(w); dab(x, px, y(px) - R(10, 90), R(30, 90), R(6, 14), 0, '#a9e2ec', .1); }
+    for (let i = 0; i < 90; i++){ const px = R(w); dab(x, px, y(px) - R(14, 80), R(10, 44), R(2, 5), 0, '#ffffff', .6); }
+    for (let i = 0; i < 260; i++){ const px = R(w); dab(x, px, y(px) + R(-9, 6), R(14, 44), R(5, 11), 0, '#ffffff', .95); } }));
+  const waves = [0, 1, 2].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(24, 4.7), new THREE.MeshBasicMaterial({map: foam, transparent: true, depthWrite: false})); m.position.set(.5, 0, -21.9 + i * .02); m.renderOrder = -1; scene.add(m); return m; });
+  const surf = t => waves.forEach((m, i) => { const p = (t / 11 + i / 3) % 1, go = Math.sin(Math.min(1, p / .72) * PI / 2), back = Math.max(0, p - .72) / .28; m.position.y = 21 - 34 * (.36 + go * .122 - back * back * .022); m.material.opacity = Math.min(1, p / .22) * (1 - back); });
 
   /* 镜头是低头看的，竖线会往里斜；左窗框按镜头反着收一点，看上去才是直的 */
   const far = (y, z) => (22.2 - y) * Math.sin(.6) + (16.7 - z) * Math.cos(.6);
@@ -68,10 +85,12 @@ export function mountDesk(canvas, active) {
     [ww + 2.2, .42, 2, wx, W.y0 - .15, .6], [ww + 1.4, .7, .3, wx, W.y0 - .7, .15],
     [ww, .4, .4, wx, W.y0 + .2, -.4], [.4, wh, .4, W.x0 + .15, W.y0 + wh / 2, -.4], [.4, wh, .4, W.x1 - .15, W.y0 + wh / 2, -.4], [ww, .3, .4, wx, W.y1 - .1, -.4]]) { const o = box(w, h, d, FR, x, y, z); o.castShadow = false; if (x < -3 && h > 5) upright(o); }
 
+  for (const [w, h, d, x, y, z] of [[.07, wh, .06, W.x0 - .12, W.y0 + wh / 2, .46], [.05, wh, .06, W.x0 - .56, W.y0 + wh / 2, .46]]){ const o = box(w, h, d, mat('#b9cbe6', .4), x, y, z); o.castShadow = false; if (h > 5) upright(o); }
+
   /* ── 阳光：挡光的是一层看不见的窗框和叶子 ── */
   const sun = new THREE.DirectionalLight('#fff0d2', 3.1); const SD = V(.25, -1, .55); sun.position.copy(SD).multiplyScalar(-32).add(V(0, 8, 4)); sun.target.position.set(0, 8, 4);
   sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -10, right: 10, top: 11, bottom: -10, near: 1, far: 60}); sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; sun.shadow.radius = 2;
-  scene.add(sun, sun.target, new THREE.HemisphereLight('#edf3ff', '#d3def2', 2.95));
+  scene.add(sun, sun.target, new THREE.HemisphereLight('#e6eeff', '#c9d7f4', 2.95));
   const fill = new THREE.DirectionalLight('#fff0e4', .55); fill.position.set(-8, 14, 30); scene.add(fill);
   const ghost = new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false, side: THREE.DoubleSide});
   { const s = new THREE.Shape([[-40, -2], [40, -2], [40, 60], [-40, 60]].map(a => new THREE.Vector2(...a))), T = 32;
@@ -79,30 +98,42 @@ export function mountDesk(canvas, active) {
     const m = add(new THREE.ShapeGeometry(s), ghost, 0, 0, -.6); m.receiveShadow = false; }
 
   /* ── 叶子和花瓣：都是成批的小片 ── */
-  const leafG = (() => { const g = new THREE.PlaneGeometry(1, 1, 4, 6), p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++){ const u = p.getX(i) * 2, v = p.getY(i) + .5, w = Math.sin(PI * Math.min(1, v * .94 + .03) ** .8) * .5; p.setXYZ(i, u * w, v, -.28 * v * v + Math.abs(u) * w * .35); n.setXYZ(i, u * .2, .75, .6); } return g; })();
-  const petalG = new THREE.SphereGeometry(.5, 8, 6);
+  // 每一片自己就有深浅：叶子中间一道浅的脉、根上深；花瓣根上深、尖上浅
+  const shade = (g, f) => { const n = g.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.fill(f(i), i * 3, i * 3 + 3); return g.setAttribute('color', new THREE.BufferAttribute(c, 3)); };
+  const leafG = (() => { const g = new THREE.PlaneGeometry(1, 1, 4, 6), p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++){ const u = p.getX(i) * 2, v = p.getY(i) + .5, w = Math.sin(PI * Math.min(1, v * .94 + .03) ** .8) * .5; p.setXYZ(i, u * w, v, -.28 * v * v + Math.abs(u) * w * .35); n.setXYZ(i, u * .2, .75, .6); } return shade(g, i => { const u = Math.abs((i % 5) - 2) / 2, v = 1 - (i / 5 | 0) / 6; return (u ? .86 + u * .06 : 1.2) * (.78 + v * .3); }); })();
+  const petalG = new THREE.SphereGeometry(.5, 12, 8); shade(petalG, i => .84 + (petalG.attributes.position.getY(i) + .5) * .26);
   const batch = {leaf: [], petal: [], vine: []};
   const put = (kind, p, dir, roll, sx, sy, col) => { const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir.clone().normalize()); q.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), roll)); batch[kind].push([new THREE.Matrix4().compose(p, q, V(sx, sy, kind === 'petal' ? sx * .35 : sy)), col]); };
   const G1 = ['#9ccb6c', '#7fb765', '#bddd84', '#6aa468', '#a9d274'], G2 = ['#6fae7c', '#5b9c74', '#93c583', '#acd598'];
-  const flower = (p, dir, s, col, heart = '#f7c64a') => { const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), dir.clone().normalize()), n = 6; for (let k = 0; k < n; k++){ const a = k / n * 2 * PI + R(.3), d = V(Math.cos(a), Math.sin(a), .3).applyQuaternion(q); put('petal', p.clone().addScaledVector(d, s * .42), d, R(3), s * .62, s * .8, pick(col)); } put('petal', p.clone().addScaledVector(dir, s * .2), dir, 0, s * .4, s * .4, heart); };
-  const rose = (p, s, col) => { for (let k = 0; k < 15; k++){ const a = R(2 * PI), e = R(-.2, 1), d = V(Math.cos(a), e, Math.sin(a) + .3).normalize(); put('petal', p.clone().addScaledVector(d, s * .32), d, R(3), s * R(.45, .7), s * R(.4, .6), pick(col)); } };
-  const vine = (p, len, dx, s, kind = 'leaf') => { let q = p.clone(); const n = len / .34 | 0; for (let i = 0; i < n; i++){ q = q.clone().add(V(dx * .1 + R(-.13, .13), -.34, R(-.05, .06))); for (let k = 0; k < 2; k++) put(kind, q, V(R(-1, 1), -R(.2, .9), R(.1, .8)), R(-.6, .6), s * R(.7, 1.1), s * R(.8, 1.15), pick(G1)); } };
+  // 一片花瓣：朝 d 伸出去，扁的那面对着 n
+  const petal = (p, d, n, sx, sy, col) => { const y = d.clone().normalize(), x = new THREE.Vector3().crossVectors(y, n).normalize(), z = new THREE.Vector3().crossVectors(x, y); batch.petal.push([new THREE.Matrix4().makeBasis(x.multiplyScalar(sx), y.multiplyScalar(sy), z.multiplyScalar(sx * .26)).setPosition(p), col]); };
+  const facing = dir => { const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), dir.clone().normalize()); return (x, y, z) => V(x, y, z).applyQuaternion(q); };
+  const flower = (p, dir, s, col, heart = '#f7c64a', n = 6) => { const to = facing(dir), a0 = R(1); for (let k = 0; k < n; k++){ const a = a0 + k / n * 2 * PI + R(-.08, .08), d = to(Math.cos(a), Math.sin(a), .28); petal(p.clone().addScaledVector(d, s * .42), d, to(-Math.cos(a) * .3, -Math.sin(a) * .3, 1), s * R(.52, .6), s * R(.74, .84), pick(col)); }
+    petal(p.clone().addScaledVector(dir, s * .16), to(0, 1, 0), to(0, 0, 1), s * .34, s * .34, heart); for (let k = 0; k < 6; k++) petal(p.clone().add(to(Math.cos(k * 1.047) * s * .17, Math.sin(k * 1.047) * s * .17, s * .2)), to(0, 1, 0), to(0, 0, 1), s * .1, s * .1, '#c97a35'); };
+  // 重瓣的：从芯里往外一圈圈绕，里面的小、深、竖着，外面的大、浅、摊开
+  const rose = (p, s, col) => { const to = facing(V(R(-.35, .35), R(.25, .5), 1)); for (let k = 0; k < 24; k++){ const t = (k + 1) / 24, a = k * 2.4, d = to(Math.cos(a), Math.sin(a), 1.3 - t * 1.25); petal(p.clone().add(to(Math.cos(a) * t * .4 * s, Math.sin(a) * t * .4 * s, (1 - t) * .3 * s)), d, to(-Math.cos(a), -Math.sin(a), .25 + t * 1.1), s * (.2 + t * .38), s * (.24 + t * .3), t < .35 ? col[2] : col[k % 2]); } };
+  const vine = (p, len, dx, s, kind = 'leaf') => { let q = p.clone(); const n = len / .34 | 0, line = [q]; for (let i = 0; i < n; i++){ q = q.clone().add(V(dx * .1 + R(-.13, .13), -.34, R(-.05, .06))); line.push(q); for (let k = 0; k < 2; k++) put(kind, q, V(R(-1, 1), -R(.2, .9), R(.1, .8)), R(-.6, .6), s * R(.7, 1.1), s * R(.8, 1.15), pick(G1)); } tube(line, .022, '#6f9c5e').castShadow = false; };
   const blades = (p, n, len, w, cols, up = 1.2) => { for (let i = 0; i < n; i++){ const a = i / n * 2 * PI + R(.5), d = V(Math.cos(a), up * R(.6, 1.7), Math.sin(a)).normalize(); const L = len * R(.7, 1.1); put('leaf', p, d, Math.atan2(d.x, d.z) + R(-.3, .3), w * R(.8, 1.2), L, pick(cols)); } };
 
   /* ── 纱帘 ── */
   const lace = tex(512, 1024, (x, w, h) => { x.fillStyle = 'rgba(255,255,255,.66)'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; for (let i = 0; i < 260; i++){ const px = R(w), py = R(h), r = R(3, 8); for (let k = 0; k < 5; k++){ x.beginPath(); x.arc(px + Math.cos(k * 1.256) * r, py + Math.sin(k * 1.256) * r, r * .6, 0, 7); x.fill(); } } x.fillRect(0, h - 60, w, 60); for (let i = 0; i < 22; i++){ x.beginPath(); x.arc(i * 24, h - 60, 13, 0, 7); x.fill(); } });
   const curtain = (side, x0, w, open) => { const nx = 60, ny = 40, g = new THREE.PlaneGeometry(1, 1, nx, ny), p = g.attributes.position; for (let i = 0; i < p.count; i++){ const u = p.getX(i) + .5, v = .5 - p.getY(i), sq = 1 - open * Math.sin(PI * Math.min(1, v * 1.02)) ** 1.4 * .62; p.setXYZ(i, side * u * w * sq, -v * 15.2, .9 + Math.sin(u * 34 + Math.sin(v * 3) * .8) * .2 * (.6 + v * .5)); } g.computeVertexNormals();
-    const m = wash(new THREE.MeshLambertMaterial({map: lace, color: '#fbfdff', emissive: '#8fa6c8', emissiveIntensity: .35, transparent: true, side: THREE.DoubleSide, depthWrite: false}), .5, `float kv=-position.y/15.2; float ku=abs(position.x)/${w.toFixed(1)}; transformed.x+=sin(uT*.8+kv*3.)*kv*kv*.28; transformed.z+=(sin(uT*1.1+kv*4.+ku*3.)*.5+.5)*kv*kv*(.4+ku)*1.3;`);
+    const m = wash(new THREE.MeshLambertMaterial({map: lace, color: '#fbfdff', emissive: '#8fa6c8', emissiveIntensity: .35, transparent: true, side: THREE.DoubleSide, depthWrite: false}), .5, `float kv=-position.y/15.2; float ku=abs(position.x)/${w.toFixed(1)}; transformed.x+=sin(uT*.8+kv*3.)*kv*kv*.28; transformed.z+=(sin(uT*1.1+kv*4.+ku*3.)*.5+.5)*kv*kv*(.4+ku)*.4;`);
     const o = add(g, m, x0, 23.9, .1); o.castShadow = false; o.receiveShadow = false; o.renderOrder = 3; if (side > 0) upright(o); };
   curtain(1, -5.9, 4.2, 1); curtain(-1, 7.4, 3.6, 1);
   /* ── 书桌 ── */
   const TOP = 7.6;
-  box(18, .5, 9.6, mat('#a3c3d0', .9), 0, TOP - .25, 4.8);
+  const wood = own(13, () => tex(1024, 640, (x, w, h) => { x.fillStyle = '#a3c3d0'; x.fillRect(0, 0, w, h); for (let i = 0; i < 460; i++) dab(x, R(w), R(h), R(60, 240), R(1.5, 7), R(-.012, .012), pick(['#93b6c6', '#b3d0da', '#9bbdcb', '#bfd8e0', '#8cafc1']), .28);
+    for (let i = 0; i < 5; i++){ const a = R(w), b = R(h); x.strokeStyle = 'rgba(110,150,172,.4)'; x.lineWidth = 2; for (let k = 1; k < 5; k++){ x.beginPath(); x.ellipse(a, b, k * 15, k * 4, 0, 0, 7); x.stroke(); } }
+    for (const y of [.29, .53, .79]){ dab(x, w / 2, h * y, w, 2, 0, '#7097ae', .8); dab(x, w / 2, h * y + 4, w, 1.6, 0, '#cfe3ea', .7); } }));
+  box(18, .5, 9.6, wash(new THREE.MeshLambertMaterial({map: wood}), .7), 0, TOP - .25, 4.8);
   /* 蕾丝边的桌布 */
   const cloth = tex(1024, 820, (x, w, h) => { const m = 46; x.fillStyle = '#fbf8f2'; for (let i = 0; i < 26; i++) for (const y of [m, h - m]){ x.beginPath(); x.arc(m + i * (w - 2 * m) / 25, y, 24, 0, 7); x.fill(); } for (let i = 0; i < 20; i++) for (const y of [m, w - m]){ x.beginPath(); x.arc(y, m + i * (h - 2 * m) / 19, 24, 0, 7); x.fill(); } x.fillRect(m, m, w - 2 * m, h - 2 * m);
     x.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 52; i++) for (const y of [m + 14, h - m - 14]){ x.beginPath(); x.arc(m + 8 + i * (w - 2 * m - 16) / 51, y, 5, 0, 7); x.fill(); } for (let i = 0; i < 40; i++) for (const y of [m + 14, w - m - 14]){ x.beginPath(); x.arc(y, m + 8 + i * (h - 2 * m - 16) / 39, 5, 0, 7); x.fill(); } x.globalCompositeOperation = 'source-over';
-    x.strokeStyle = '#c5d6e8'; x.lineWidth = 5; x.strokeRect(m + 40, m + 40, w - 2 * m - 80, h - 2 * m - 80); });
-  { const m = add(new THREE.PlaneGeometry(6.6, 5.2), wash(new THREE.MeshLambertMaterial({map: cloth, color: '#d9d6d4', alphaTest: .4}), .5), -.1, TOP + .02, 5.5); m.rotation.set(-PI / 2, 0, -.05); }
+    x.strokeStyle = '#b4cae6'; x.lineWidth = 5; x.strokeRect(m + 40, m + 40, w - 2 * m - 80, h - 2 * m - 80); x.lineWidth = 2.5; x.setLineDash([12, 9]); x.strokeRect(m + 54, m + 54, w - 2 * m - 108, h - 2 * m - 108); x.setLineDash([]);
+    own(14, () => { for (const [a, b, u, v] of [[0, 0, 1, 1], [w, 0, -1, 1], [0, h, 1, -1], [w, h, -1, -1]]){ const bud = (px, py, c, z) => { for (let k = 0; k < 5; k++) dab(x, a + u * px + Math.cos(k * 1.256) * z, b + v * py + Math.sin(k * 1.256) * z, z * .72, z * .6, k * 1.256, c, .95); dab(x, a + u * px, b + v * py, z * .4, z * .4, 0, '#f2c25a'); };
+      for (const [px, py, t] of [[185, 118, .1], [118, 185, 1.4], [230, 140, -.2], [140, 225, 1.7], [165, 165, .8]]) dab(x, a + u * px, b + v * py, 22, 8, t * u * v, '#a9cba0', .9); bud(128, 128, '#8fb2e2', 17); bud(200, 122, '#f0b3a2', 12); bud(122, 196, '#f0b3a2', 12); } }); });
+  { const m = add(new THREE.PlaneGeometry(6.6, 5.2), wash(new THREE.MeshLambertMaterial({map: cloth, color: '#d9d6d4', alphaTest: .4}), .4, '', .5), -.1, TOP + .02, 5.5); m.rotation.set(-PI / 2, 0, -.05); }
 
   /* ── 手帐：画面的主角 ── */
   const pageT = s => tex(1024, 1450, (x, W2) => { const w = 768, h = 1088; x.scale(W2 / w, W2 / w); x.fillStyle = '#fffbf2'; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) dab(x, R(w), R(h), R(60, 160), R(40, 120), R(3), '#fdf1e0', .2);
@@ -132,33 +163,48 @@ export function mountDesk(canvas, active) {
 
   seed = 1708686037;   // 手帐上画了多少笔都不影响后面花草的随机摆法
   /* ── 桌上的小东西 ── */
-  const tapeT = (c, f) => { const t = tex(256, 64, (x, w, h) => { x.fillStyle = c; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; f(x, w, h); }); t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1); return t; };
-  const dots = (x, w, h) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++){ x.beginPath(); x.arc(i * 32 + j * 16, 16 + j * 32, 7, 0, 7); x.fill(); } }, bars = (x, w, h) => { for (let i = 0; i < 8; i++) x.fillRect(i * 32, 0, 13, h); }, grid = (x, w, h) => { x.globalAlpha = .6; for (let i = 0; i < 8; i++) x.fillRect(i * 32, 0, 11, h); x.fillRect(0, 10, w, 11); x.fillRect(0, 42, w, 11); };
-  const roll = (x, y, z, c, f, up) => { const g = group(x, y, z), r = .44, h = .34, T = tapeT(c, f); add(new THREE.CylinderGeometry(r, r, h, 28, 1, true), wash(new THREE.MeshLambertMaterial({map: T}), .4), 0, h / 2, 0, g); const ring = new THREE.RingGeometry(.27, r, 28); add(ring, mat(c, .5), 0, h, 0, g).rotation.x = -PI / 2; add(new THREE.CylinderGeometry(.27, .27, h, 24, 1, true), mat('#d9b98c', .5, {side: THREE.DoubleSide}), 0, h / 2, 0, g); if (up){ g.rotation.set(PI / 2, 0, -.5); g.position.y += r; } return T; };
-  roll(2.75, TOP, 3.9, '#f6a58f', dots); roll(2.79, TOP + .34, 3.88, '#ffd27a', bars); roll(2.72, TOP + .68, 3.92, '#8fcfc9', grid); roll(2.85, TOP + .02, 5.3, '#a9b9ee', dots);
-  { const T = tapeT('#a9b9ee', dots); T.repeat.set(1, 1); const s = add(new THREE.PlaneGeometry(1.25, .34), wash(new THREE.MeshLambertMaterial({map: T}), .3), 2.6, TOP + .05, 5.8); s.rotation.set(-PI / 2, 0, .12); }
-  const pen = (x, z, a, c, cap) => { const g = group(x, TOP + .09, z, a); add(new THREE.CylinderGeometry(.075, .075, 1.5, 10), c, 0, 0, 0, g).rotation.z = PI / 2; add(new THREE.ConeGeometry(.075, .26, 10), cap, .87, 0, 0, g).rotation.z = -PI / 2; add(new THREE.CylinderGeometry(.09, .09, .5, 10), cap, -.6, 0, 0, g).rotation.z = PI / 2; };
+  const fine = (o, soft = .3) => wash(new THREE.MeshLambertMaterial(o), .3, '', soft);
+  const tapeT = (c, f, n) => { const t = own(15, () => tex(512, 128, (x, w, h) => { x.fillStyle = c; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; f(x, w, h); })); t.wrapS = THREE.RepeatWrapping; t.repeat.set(n, 1); return t; };
+  const dots = (x, w) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++){ x.beginPath(); x.arc(16 + i * 64 + j * 32, 34 + j * 60, 13, 0, 7); x.fill(); } }, bars = (x, w, h) => { for (let i = 0; i < 8; i++) x.fillRect(i * 64, 0, 26, h); },
+    grid = (x, w, h) => { x.globalAlpha = .55; for (let i = 0; i < 8; i++) x.fillRect(i * 64, 0, 22, h); x.fillRect(0, 20, w, 22); x.fillRect(0, 84, w, 22); }, posy = x => { for (let i = 0; i < 6; i++){ const a = 42 + i * 85, b = i % 2 ? 84 : 44; for (let k = 0; k < 5; k++) dab(x, a + Math.cos(k * 1.256) * 17, b + Math.sin(k * 1.256) * 17, 13, 11, 0, '#fff'); dab(x, a, b, 9, 9, 0, '#f7c64a'); } };
+  const coil = tex(256, 256, x => { x.fillStyle = '#f2f4f8'; x.fillRect(0, 0, 256, 256); for (let r = 80; r < 128; r += 7){ x.strokeStyle = 'rgba(120,140,185,.5)'; x.lineWidth = 2; x.beginPath(); x.arc(128, 128, r, 0, 7); x.stroke(); } });
+  const roll = (x, y, z, c, f, ry = 0) => { const g = group(x, y, z, ry), r = .46, h = .35; add(new THREE.CylinderGeometry(r, r, h, 36, 1, true), fine({map: tapeT(c, f, 2)}), 0, h / 2, 0, g); add(new THREE.RingGeometry(.3, r, 36), fine({map: coil, color: c}), 0, h, 0, g).rotation.x = -PI / 2; add(new THREE.RingGeometry(.255, .31, 36), mat('#c79a6c', .5), 0, h + .005, 0, g).rotation.x = -PI / 2; add(new THREE.CylinderGeometry(.255, .255, h, 24, 1, true), mat('#d9b98c', .5, {side: THREE.DoubleSide}), 0, h / 2, 0, g); };
+  roll(2.75, TOP, 3.9, '#f29b84', dots); roll(2.79, TOP + .35, 3.88, '#fbc968', bars, 1); roll(2.72, TOP + .7, 3.92, '#83c5c0', grid, 2); roll(2.85, TOP + .02, 5.3, '#9fb1ea', posy, 1.4);
+  add(new THREE.PlaneGeometry(1.25, .35), fine({map: tapeT('#9fb1ea', posy, .7)}), 2.6, TOP + .05, 5.8).rotation.set(-PI / 2, 0, .12);
+  const pen = (x, z, a, c, cap) => { const g = group(x, TOP + .1, z, a), rod = (r, l, m, at) => { add(new THREE.CylinderGeometry(r, r, l, 14), m, at, 0, 0, g).rotation.z = PI / 2; };
+    const body = fine({color: c}, .45), dark = fine({color: cap}, .45), steel = fine({color: '#f3ead6'}, .45); rod(.08, 1.15, body, .12); rod(.095, .62, dark, -.6); rod(.1, .06, steel, -.27); rod(.085, .05, steel, .5); rod(.07, .1, dark, -.95); box(.5, .03, .05, steel, -.62, .105, 0, g);
+    const tip = add(new THREE.ConeGeometry(.08, .28, 14), steel, .83, 0, 0, g); tip.rotation.z = -PI / 2; const nib = add(new THREE.ConeGeometry(.026, .1, 8), dark, .97, 0, 0, g); nib.rotation.z = -PI / 2; };
   pen(-3.15, 4.6, 1.15, '#f2b84e', '#e08a4a'); pen(-2.85, 5.0, 1.3, '#6fa6d8', '#3f74ae');
   /* 台灯 */
-  { const g = group(-2.75, TOP, 1.8); g.scale.setScalar(.86); lathe([[0, 0], [.72, 0], [.7, .12], [.3, .24], [.12, .4], [.1, 1.2], [.17, 1.35], [.09, 1.5], [.08, 3]], '#b98f52', 0, 0, 0, g);
-    const s = new THREE.CylinderGeometry(.72, 1.36, 1.55, 72, 1, true), p = s.attributes.position; for (let i = 0; i < p.count; i++){ const k = 1 + (i % 2 ? .035 : -.03); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } s.computeVertexNormals(); add(s, wash(new THREE.MeshLambertMaterial({color: '#7fb9dc', side: THREE.DoubleSide, emissive: '#3f78a8', emissiveIntensity: .25})), 0, 3.2, 0, g); }
-  /* 玻璃：很淡的一层加两道白边 */
-  const glass = mat('#d5ebf2', .6, {transparent: true, opacity: .42, side: THREE.DoubleSide, depthWrite: false});
-  { const x = 2.55, z = 1.9, g = group(x, TOP, z); const v = lathe([[0, 0], [.6, 0], [.72, .3], [.78, 1], [.62, 1.7], [.55, 2], [.68, 2.25]], glass, 0, 0, 0, g); v.castShadow = false; lathe([[0, .08], [.62, .08], [.72, .9], [0, .9]], mat('#a5d3da', .6, {transparent: true, opacity: .6}), 0, 0, 0, g).castShadow = false; add(new THREE.TorusGeometry(.68, .05, 6, 28), '#f7fdff', 0, 2.25, 0, g).rotation.x = PI / 2;
+  { const g = group(-2.75, TOP, 1.8); g.scale.setScalar(.86); lathe([[0, 0], [.76, 0], [.78, .08], [.72, .13], [.7, .2], [.42, .28], [.3, .36], [.16, .5], [.1, .7], [.1, 1.15], [.19, 1.25], [.21, 1.36], [.19, 1.47], [.09, 1.58], [.08, 4]], '#c79f5c', 0, 0, 0, g);
+    const s = new THREE.CylinderGeometry(.72, 1.36, 1.55, 96, 1, true), p = s.attributes.position; for (let i = 0; i < p.count; i++){ const k = 1 + (i % 97 % 2 ? .035 : -.03); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } s.computeVertexNormals(); add(s, wash(new THREE.MeshLambertMaterial({color: '#7fb9dc', side: THREE.DoubleSide, emissive: '#3f78a8', emissiveIntensity: .25}), .8, '', .5), 0, 3.2, 0, g);
+    for (const [r2, y] of [[.73, 3.97], [1.38, 2.43]]) add(new THREE.TorusGeometry(r2, .05, 8, 56), fine({color: '#f6f1e4'}, .5), 0, y, 0, g).rotation.x = PI / 2;
+    for (const a of [0, PI / 3, -PI / 3]){ const o = add(new THREE.CylinderGeometry(.02, .02, 1.42, 6), '#c79f5c', 0, 3.95, 0, g); o.rotation.set(0, a, PI / 2); } lathe([[0, 0], [.1, .02], [.07, .1], [.12, .2], [.08, .3], [0, .34]], '#d9b26c', 0, 3.96, 0, g); }
+  /* 玻璃：正对着看几乎全透，越到边上越实，左边一道亮光 */
+  const glass = new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec3 n,e; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }',
+    fragmentShader: 'varying vec3 n,e; void main(){ vec3 N=normalize(n); float r=pow(max(0.,1.-abs(dot(N,normalize(e)))),1.7), s=(1.-smoothstep(0.,.09,abs(N.x+.62)))*.85; gl_FragColor=vec4(mix(vec3(.62,.83,.9),vec3(1.),s),clamp(.1+r*.95+s,0.,.95)); }'});
+  const clear = o => { o.castShadow = o.receiveShadow = false; o.renderOrder = 2; return o; };
+  { const x = 2.55, z = 1.9, g = group(x, TOP, z); clear(lathe([[0, 0], [.6, 0], [.72, .3], [.78, 1], [.62, 1.7], [.55, 2], [.68, 2.25]], glass, 0, 0, 0, g));
+    const water = mat('#6fb4cb', .8, {transparent: true, opacity: .72, depthWrite: false}); clear(lathe([[0, .08], [.57, .08], [.69, .32], [.74, 1.0]], water, 0, 0, 0, g)).renderOrder = 1; clear(add(new THREE.CircleGeometry(.74, 36), mat('#b5e0ea', .5, {transparent: true, opacity: .85, depthWrite: false}), 0, 1.0, 0, g)).rotation.x = -PI / 2;
+    for (const [r2, y, k] of [[.68, 2.25, .045], [.74, 1.0, .018], [.6, .04, .035]]) add(new THREE.TorusGeometry(r2, k, 8, 40), fine({color: '#f4fcff'}, .5), 0, y, 0, g).rotation.x = PI / 2;
     const C = [['#f6a184', '#f9b89a', '#ee8468'], ['#ffd9c0', '#fff0e0', '#fbc4a8'], ['#ffce6b', '#ffe09a', '#f7b64e'], ['#f7f4ff', '#ffffff', '#dfe6fb']];
     const hs = [[-.95, 3.5, .3], [.05, 4.15, .2], [1.0, 3.55, .3], [-.45, 2.95, .75], [.55, 2.9, .8], [-.5, 4.5, -.2], [.75, 4.6, -.2], [1.5, 2.95, 0], [-1.5, 2.8, .1]];
-    hs.forEach(([a, b, c], i) => { tube([V(x + a * .1, TOP + .3, z), V(x + a * .3, TOP + 1.9, z), V(x + a, TOP + b, z + c)], .04, '#6b9c5c'); (i % 3 === 2 ? (p => flower(p, V(a * .3, .35, 1), .95, C[2], '#e8894a')) : (p => rose(p, i < 5 ? 1.15 : .9, C[i % 4])))(V(x + a, TOP + b, z + c)); });
-    for (let i = 0; i < 34; i++){ const a = R(2 * PI), r = R(.4, 1.5); put('leaf', V(x + Math.cos(a) * r * .5, TOP + R(2.1, 3.4), z + Math.sin(a) * .4), V(Math.cos(a), R(-.1, .9), Math.sin(a) + .3), R(3), R(.35, .6), R(.7, 1.1), pick(G1)); } }
+    hs.forEach(([a, b, c], i) => { tube([V(x + a * .1, TOP + .3, z), V(x + a * .3, TOP + 1.9, z), V(x + a, TOP + b, z + c)], .04, '#6b9c5c'); (i % 3 === 2 ? (p => flower(p, V(a * .3, .35, 1), .95, C[2], '#e8894a')) : (p => rose(p, i < 5 ? 1.2 : .95, C[i % 4])))(V(x + a, TOP + b, z + c)); });
+    for (let i = 0; i < 34; i++){ const a = R(2 * PI), r = R(.4, 1.5); put('leaf', V(x + Math.cos(a) * r * .5, TOP + R(2.1, 3.4), z + Math.sin(a) * .4), V(Math.cos(a), R(-.1, .9), Math.sin(a) + .3), R(3), R(.35, .6), R(.7, 1.1), pick(G1)); }
+    own(16, () => { for (let i = 0; i < 16; i++){ const a = R(2 * PI), q = V(x + Math.cos(a) * R(.7, 1.6), TOP + R(2.7, 4.9), z + R(-.3, .5)); for (let k = 0; k < 6; k++){ const b = q.clone().add(V(R(-.2, .2), R(-.2, .2), R(-.1, .1))); petal(b, V(0, 1, 0), V(0, 0, 1), .13, .13, pick(['#b9c1f0', '#d5c9f1', '#ffffff'])); } } }); }
   /* 水杯（牛奶） */
-  { const g = group(.75, TOP, 2.5); lathe([[0, .06], [.36, .06], [.4, .8], [0, .8]], mat('#fffaf0', .3), 0, 0, 0, g); lathe([[0, 0], [.4, 0], [.47, 1.25]], glass, 0, 0, 0, g).castShadow = false; add(new THREE.TorusGeometry(.47, .03, 6, 24), '#ffffff', 0, 1.25, 0, g).rotation.x = PI / 2; add(new THREE.TorusGeometry(.28, .05, 6, 20, PI), glass, .43, .62, 0, g).rotation.z = -PI / 2; }
+  { const g = group(.75, TOP, 2.5); lathe([[0, .07], [.35, .07], [.4, .86]], mat('#fffaf0', .3), 0, 0, 0, g); add(new THREE.CircleGeometry(.4, 32), mat('#fff3df', .3), 0, .86, 0, g).rotation.x = -PI / 2; clear(lathe([[0, 0], [.4, 0], [.42, .08], [.48, 1.25]], glass, 0, 0, 0, g));
+    for (const [r2, y, k] of [[.48, 1.25, .028], [.4, .87, .016], [.4, .03, .03]]) add(new THREE.TorusGeometry(r2, k, 8, 36), fine({color: '#f7fdff'}, .5), 0, y, 0, g).rotation.x = PI / 2; clear(add(new THREE.TorusGeometry(.27, .055, 10, 24, PI), glass, .45, .64, 0, g)).rotation.z = -PI / 2; }
+  seed = -1293219425;   // 后面的盆栽、藤、树影还照原来的随机数摆
   /* 窗台的盆栽 */
-  const pot = (x, y, z, s, c = '#d98f68') => { lathe([[0, 0], [.5 * s, 0], [.66 * s, 1.0 * s], [.76 * s, 1.0 * s], [.76 * s, 1.25 * s], [.62 * s, 1.25 * s], [.6 * s, 1.1 * s], [0, 1.1 * s]], mat(c), x, y, z); return V(x, y + 1.1 * s, z); };
+  const pot = (x, y, z, s, c = '#d98f68') => { lathe([[0, 0], [.5 * s, 0], [.66 * s, 1.0 * s], [.76 * s, 1.0 * s], [.76 * s, 1.25 * s], [.62 * s, 1.25 * s], [.6 * s, 1.1 * s], [0, 1.1 * s]], mat(c), x, y, z); add(new THREE.CircleGeometry(.6 * s, 24), '#8d6d58', x, y + 1.12 * s, z).rotation.x = -PI / 2; add(new THREE.TorusGeometry(.665 * s, .02, 6, 32), mat('#ffffff', .5, {transparent: true, opacity: .45}), x, y + .8 * s, z).rotation.x = PI / 2; return V(x, y + 1.1 * s, z); };
   { let p = pot(-1.1, W.y0 + .06, .8, .66); blades(p, 14, 1.5, .5, G2, 1.4); for (let i = 0; i < 6; i++){ const q = p.clone().add(V(R(-.8, .8), R(1.2, 2.1), R(-.1, .5))); tube([p, q], .025, '#6b9c5c'); flower(q, V(R(-.4, .4), .3, 1), .62, ['#fff', '#fdf3ff', '#e9e2fb']); }
     p = pot(.75, W.y0 + .06, .8, .52, '#e6e9f2'); blades(p, 20, 1.15, .3, G1, 1.6); }
+  seed = -67429585;
   /* 窗顶垂下来的藤 */
   for (let i = 0; i < 14; i++){ const u = i / 13, x = W.x0 + .3 + u * (ww - .6), e = Math.abs(u * 2 - 1); vine(V(x, 20.6, -1.1), .6 + e ** 2.2 * 5.6 + R(1.2), 0, .46, 'vine'); }
 
-  for (const [k, g] of [['leaf', leafG], ['petal', petalG], ['vine', leafG]]){ const B = batch[k], m = new THREE.InstancedMesh(g, wash(new THREE.MeshLambertMaterial({color: k === 'vine' ? '#a9bfae' : '#ffffff', side: THREE.DoubleSide, emissive: k === 'petal' ? '#5a3a34' : '#1e3a18', emissiveIntensity: .5}), .8, k !== 'petal' ? 'transformed.x += sin(uT*1.3+instanceMatrix[3].x*2.+instanceMatrix[3].y)*.05*position.y;' : ''), B.length); B.forEach(([M, c], i) => { m.setMatrixAt(i, M); m.setColorAt(i, new THREE.Color(c)); }); m.castShadow = m.receiveShadow = k !== 'vine'; m.frustumCulled = false; scene.add(m); }
+  for (const [k, g] of [['leaf', leafG], ['petal', petalG], ['vine', leafG]]){ const B = batch[k], m = new THREE.InstancedMesh(g, wash(new THREE.MeshLambertMaterial({vertexColors: true, color: k === 'vine' ? '#a9bfae' : '#ffffff', side: THREE.DoubleSide, emissive: k === 'petal' ? '#5a3a34' : '#1e3a18', emissiveIntensity: .5}), .8, k !== 'petal' ? 'transformed.x += sin(uT*1.3+instanceMatrix[3].x*2.+instanceMatrix[3].y)*.05*position.y;' : ''), B.length); B.forEach(([M, c], i) => { m.setMatrixAt(i, M); m.setColorAt(i, new THREE.Color(c)); }); m.castShadow = m.receiveShadow = k !== 'vine'; m.frustumCulled = false; scene.add(m); }
   /* 只投影、不出现的叶子：桌上的树影 */
   const dapple = new THREE.Group(); { const m = new THREE.InstancedMesh(leafG, ghost, 44), o = new THREE.Object3D(); for (let i = 0; i < 44; i++){ const c = pick([[-5, 14], [-3.6, 20], [3, 19.6], [2.6, 13.2], [-1.6, 22.4]]); o.position.set(c[0] + R(-1.5, 1.5), c[1] + R(-1.6, 1.6), -1.6 + R(-.5, .5)); o.rotation.set(R(6), R(6), R(6)); o.scale.setScalar(R(.45, .95)); o.updateMatrix(); m.setMatrixAt(i, o.matrix); } m.castShadow = true; m.frustumCulled = false; dapple.add(m); scene.add(dapple); }
 
@@ -195,7 +241,7 @@ export function mountDesk(canvas, active) {
   const pose = () => { const e = zoom * zoom * (3 - 2 * zoom), a = W0 / H0, zd = Math.max(4.7 / a, 9) / .728;
     cam.position.set(0, 22.2, 16.7).lerp(V(JP.x, TOP + zd * .866, JP.z + zd * .5), e); cam.rotation.x = -.6 - .445 * e; cam.fov = 360 / PI * Math.atan(Math.max(.466, .212 / a)) * (1 - e) + 40 * e; cam.aspect = a; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); paint.uniforms.rad.value = 1 - .25 * e; };
   const draw = () => {
-    size(); pose(); dapple.position.x = Math.sin(uT.value * .5) * .16; dapple.rotation.z = Math.sin(uT.value * .37) * .006;
+    size(); pose(); surf(uT.value); dapple.position.x = Math.sin(uT.value * .5) * .16; dapple.rotation.z = Math.sin(uT.value * .37) * .006;
     for (const [to, sc, c, m] of [[rt0, scene, cam], [rt1, qs, qc, paint], [null, qs, qc, paper]]){ if (m) quad.material = m; renderer.setRenderTarget(to); renderer.render(sc, c); }
   };
   const onBook = (x, y) => {
