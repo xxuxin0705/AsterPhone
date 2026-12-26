@@ -149,11 +149,14 @@ export async function mountDesk(canvas, look, night) {
 
   await rest();
   /* ── 纱帘 ── */
-  const lace = tex(512, 1024, (x, w, h) => { x.fillStyle = 'rgba(255,255,255,.66)'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; for (let i = 0; i < 260; i++){ const px = R(w), py = R(h), r = R(3, 8); for (let k = 0; k < 5; k++){ x.beginPath(); x.arc(px + Math.cos(k * 1.256) * r, py + Math.sin(k * 1.256) * r, r * .6, 0, 7); x.fill(); } } x.fillRect(0, h - 60, w, 60); for (let i = 0; i < 22; i++){ x.beginPath(); x.arc(i * 24, h - 60, 13, 0, 7); x.fill(); } });
-  const curtain = (side, x0, w, open) => { const nx = 60, ny = 40, g = new THREE.PlaneGeometry(1, 1, nx, ny), p = g.attributes.position; for (let i = 0; i < p.count; i++){ const u = p.getX(i) + .5, v = .5 - p.getY(i), sq = 1 - open * Math.sin(PI * Math.min(1, v * 1.02)) ** 1.4 * .62; p.setXYZ(i, side * u * w * sq, -v * 15.2, .9 + Math.sin(u * 34 + Math.sin(v * 3) * .8) * .2 * (.6 + v * .5)); } g.computeVertexNormals();
-    const m = wash(new PM({map: lace, color: '#fbfdff', emissive: '#8fa6c8', emissiveIntensity: .35, transparent: true, side: THREE.DoubleSide, depthWrite: false}), .5, `float kv=-position.y/15.2; float ku=abs(position.x)/${w.toFixed(1)}; transformed.x+=sin(uT*.8+kv*3.)*kv*kv*.28; transformed.z+=(sin(uT*1.1+kv*4.+ku*3.)*.5+.5)*kv*kv*(.4+ku)*.4;`);
-    const o = add(g, m, x0, 23.9, .1); o.castShadow = false; o.receiveShadow = false; o.renderOrder = 3; if (side > 0) upright(o); };
-  curtain(1, -5.9, 4.2, 1);
+  const lace = tex(512, 1024, (x, w, h) => { x.fillStyle = 'rgba(250,252,255,.4)'; x.fillRect(0, 0, w, h);
+    // 竖褶子：一道白的叠得厚，旁边一道淡蓝的影子
+    for (let a = 0; a < w; a += w / 14){ const f = x.createLinearGradient(a, 0, a + w / 14, 0); for (const [t, c] of [[0, '150,172,214,.5'], [.14, '196,210,236,.34'], [.42, '255,255,255,.62'], [.66, '255,255,255,.3'], [.88, '206,219,241,.2'], [1, '150,172,214,.5']]) f.addColorStop(t, `rgba(${c})`); x.fillStyle = f; x.fillRect(a, 0, w / 14 + 1, h); }
+    x.fillStyle = 'rgba(255,255,255,.3)'; for (let i = 0; i < 260; i++){ const px = R(w), py = R(h), r = R(3, 8); for (let k = 0; k < 5; k++){ x.beginPath(); x.arc(px + Math.cos(k * 1.256) * r, py + Math.sin(k * 1.256) * r, r * .6, 0, 7); x.fill(); } } x.fillRect(0, h - 60, w, 60); for (let i = 0; i < 22; i++){ x.beginPath(); x.arc(i * 24, h - 60, 13, 0, 7); x.fill(); } });
+  // 直直垂到窗台上；离台灯留着空，风吹起来也碰不到
+  { const w = 2.85, len = 13.55, g = new THREE.PlaneGeometry(1, 1, 60, 40), p = g.attributes.position; for (let i = 0; i < p.count; i++){ const u = p.getX(i) + .5, v = .5 - p.getY(i); p.setXYZ(i, u * w + Math.sin(v * 7) * .025 * u + v * v * .06 * u, -v * len, Math.sin(u * 44 + Math.sin(v * 3) * .25) * .11); } g.computeVertexNormals();
+    const m = wash(new PM({map: lace, color: '#fbfdff', emissive: '#8fa6c8', emissiveIntensity: .35, transparent: true, side: THREE.DoubleSide, depthWrite: false}), .5, `float kv=-position.y/${len}; float ku=position.x/${w}; transformed.x+=sin(uT*.8+kv*2.)*kv*kv*.05; transformed.z+=(sin(uT*1.1+kv*3.+ku*3.)*.5+.5)*kv*kv*.1;`);
+    const o = add(g, m, -5.95, 23.9, .62); o.castShadow = false; o.receiveShadow = false; o.renderOrder = 3; upright(o); }
   await rest();
   /* ── 书桌 ── */
   const TOP = 7.6;
