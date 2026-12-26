@@ -109,44 +109,69 @@ async function lookOfBook(b, late) {
   const [cv, ribbon] = DESK[b ? b.cover : 'frost-pink'] || DESK['frost-pink'], c = b && contact(b.who), name = c ? nameOf(c) : '';
   return { cover: cv, ribbon, deco: DECO[b ? hash(b.who) % DECO.length : 0], img: c && await loadPic(avatarOf(c), late), name, col: colorFor(name) };
 }
-export function open() {
-  const canvas = h('canvas.as-dy-win__live'), el = h('section.as-page.as-dy-win', { dataset: { asApp: 'diary', asPage: 'diary-window' } }, h('img', { src: BASE + 'window.webp', alt: '' }), canvas);
-  let desk = null, left = false, going = false, cur = null;
-  const now = () => mine().find(b => b.who === state.diary.desk) || mine()[0] || null;
-  const sign = b => b ? b.who + b.cover + avatarOf(contact(b.who)).slice(-48) : '';
-  async function show(b, fast) { const k = sign(b); if (k === cur) return; cur = k; const l = await lookOfBook(b, i => late(k, b, i)); if (cur === k && !left) desk.setBook(l, fast); }
-  const late = (k, b, img) => setTimeout(async () => { if (cur === k && !left && desk) desk.setBook({ ...await lookOfBook(b, () => {}), img }, true); }, 1200);   // 等翻书那一下翻完再换照片
-  const choose = who => { state.diary.desk = who; commit('diary'); show(now()); };
-  // 等打开的动画放完再搭场景（加载失败也等），不然会卡；这之前先放同一个画面的图
-  const load = import('./desk.js'); load.catch(() => {});
-  new Promise(r => setTimeout(r, 620)).then(() => load).then(async m => {
-    await Dy.load();
-    let fresh = 0; books().forEach(b => { if (b.seen == null) { b.seen = newest(b.who); fresh++; } }); if (fresh) commit('diary');   // 以前就有的都算看过，从现在起写的才有红点
-    const b = now(), k = cur = sign(b), look = await lookOfBook(b, i => late(k, b, i));
-    if (left) return;
-    desk = m.mountDesk(canvas, () => shell.visible && !document.hidden && nav.top()?.el === el && !el.closest('.is-locked'), look);
-    canvas.classList.add('is-on');
-    if (!state.diary.framed) setTimeout(() => desk.wag(), 900);   // 还没点过相框的，晃一下提醒能点
+// 搭一次要一两秒，所以退出后先留着，再进来接着用；放着不管就拆掉，把内存还回去
+const KEEP = 180e3;
+let table3d = null, bin = 0;   // 正在搭的 / 搭好的：Promise<{ canvas, desk }>
+const isNight = () => shell.phone.dataset.mode === 'night';
+const drop = () => { const x = table3d?.ready; if (x && !x.canvas.isConnected) { table3d = null; x.desk.stop(); } };
+function build(canvas, look) {
+  const p = table3d = import('./desk.js').then(m => m.mountDesk(canvas, look, isNight())).then(desk => {
     // 切到后台久了，手机会收走 3D 画面：先露出垫着的图，还回来画好了再盖上
     canvas.addEventListener('webglcontextlost', () => canvas.classList.remove('is-on'));
     canvas.addEventListener('webglcontextrestored', () => setTimeout(() => canvas.classList.add('is-on'), 300));
-  }).catch(async e => {
-    canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+    return { canvas, desk, cur: null };
+  });
+  p.catch(() => { if (table3d === p) table3d = null; canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); });
+  return p;
+}
+export function open() {
+  const el = h('section.as-page.as-dy-win', { dataset: { asApp: 'diary', asPage: 'diary-window' } }, h('img', { src: BASE + 'window.webp', alt: '' }), h('img.is-night', { src: BASE + 'window-night.webp', alt: '' }));
+  let it = null, canvas = null, desk = null, left = false, going = false;
+  const now = () => mine().find(b => b.who === state.diary.desk) || mine()[0] || null;
+  const sign = b => b ? b.who + b.cover + avatarOf(contact(b.who)).slice(-48) : '';
+  async function show(b, fast) { const k = sign(b); if (k === it.cur) return; it.cur = k; const l = await lookOfBook(b, i => late(k, b, i)); if (it.cur === k) desk.setBook(l, fast); }
+  const late = (k, b, img) => setTimeout(async () => { const x = await table3d?.catch(() => {}); if (x && x.cur === k) x.desk.setBook({ ...await lookOfBook(b, () => {}), img }, true); }, 1200);   // 等翻书那一下翻完再换照片
+  const choose = who => { state.diary.desk = who; commit('diary'); show(now()); };
+  const mode = new MutationObserver(() => desk && desk.setNight(isNight()));
+  mode.observe(shell.phone, { attributeFilter: ['data-mode'] });
+  clearTimeout(bin);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const lost = x => x.canvas.getContext('webgl2').isContextLost();
+  function start(x) {
+    it = x; ({ canvas, desk } = x); canvas.onclick = tap; el.append(canvas);
+    desk.setNight(isNight(), true);
+    desk.play(() => shell.visible && !document.hidden && nav.top()?.el === el && !el.closest('.is-locked') && !el.classList.contains('is-zooming'));
+    if (!lost(x)) canvas.classList.add('is-on');
+    if (!state.diary.framed) setTimeout(() => desk.wag(), 900);   // 还没点过相框的，晃一下提醒能点
+  }
+  (async () => {
+    await null;   // 等外面把这个 App 单独设的日 / 夜换好，再看现在是哪个
+    if (table3d?.ready && lost(table3d.ready)) { table3d.ready.desk.stop(); table3d = null; }   // 留着的时候被手机收走了：重新搭
+    if (table3d?.ready) { start(table3d.ready); await Dy.load(); if (!left) show(now(), true); return; }
+    // 第一次：等打开的动画放完再搭；这之前先放同一个画面的图
+    await wait(620); await Dy.load();
+    let fresh = 0; books().forEach(b => { if (b.seen == null) { b.seen = newest(b.who); fresh++; } }); if (fresh) commit('diary');   // 以前就有的都算看过，从现在起写的才有红点
+    if (left) return;
+    let p = table3d;
+    if (!p) { const b = now(), look = await lookOfBook(b, i => late(sign(b), b, i)), cv = h('canvas.as-dy-win__live'); if (left) return; el.append(cv); p = build(cv, look); p.then(x => { x.cur = sign(b); p.ready = x; if (left) bin = setTimeout(drop, KEEP); }, () => {}); }
+    const x = await p; if (left) return;
+    start(x); show(now(), true);
+  })().catch(async e => {
     if (left) return;
     log('warn', '日记', '书桌开不起来：' + e.message, e);
     const s = shelf(); await Promise.all([...s.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
     if (!left) nav.swap(el, s);
   });
-  canvas.addEventListener('click', e => {
+  function tap(e) {
     if (going || !desk) return;
     const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) * canvas.clientWidth / r.width, y = (e.clientY - r.top) * canvas.clientHeight / r.height;
     if (desk.onFrame(x, y)) { if (!state.diary.framed) { state.diary.framed = true; commit('diary'); } photos(el, x, y, now(), choose); return; }
     if (desk.poke(x, y) || !desk.onBook(x, y)) return;
     const b = now(); if (!b) { addBook(choose); return; }
     going = true; desk.zoomIn(() => nav.push(shelf(b.who)));
-  });
+  }
   el._onShow = () => { going = false; if (!desk) return; desk.zoomOut(); show(now(), true); };
-  el._onLeave = () => { left = true; if (desk) setTimeout(desk.stop, 450); };
+  el._onLeave = () => { left = true; mode.disconnect(); if (desk && canvas.parentNode === el) { desk.pause(); bin = setTimeout(drop, KEEP); } };
   return el;
 }
 /* 照片摊在桌上：一人一张，点一张就换成 TA 的本子；最后一张空白的是加一本 */
@@ -169,7 +194,7 @@ function shelf(only) {
   const add = navBtn('plus', '加一本', () => { if (!free().length) { toast('每个人都有一本了'); return; } addBook(draw); });
   const p = page({ app: 'diary', id: 'diary-desk', title: '日记', large: true, back: true, cls: 'as-dy-desk' + (only ? '.is-one' : ''), right: only ? [] : [add], onBack: () => (reading && !only ? reading.close() : nav.pop()) });
   // 白天 / 夜里的桌子跟着手机的深色模式走（只靠 CSS，不用再判断）
-  p.el.prepend(h('div.as-dy-bg', only ? h('img', { src: BASE + 'window.webp', alt: '' }) : [h('img', { src: BASE + 'desk-day.webp', alt: '' }), h('img.is-night', { src: BASE + 'desk-night.webp', alt: '' })]));
+  p.el.prepend(h('div.as-dy-bg', only ? [h('img', { src: BASE + 'window.webp', alt: '' }), h('img.is-night', { src: BASE + 'window-night.webp', alt: '' })] : [h('img', { src: BASE + 'desk-day.webp', alt: '' }), h('img.is-night', { src: BASE + 'desk-night.webp', alt: '' })]));
   const table = h('div.as-dy-table'), vols = new Map(), none = empty('还没有日记本');
   // 书的大小、躺在桌上的位置按桌子的宽高算成 px（不用容器单位：有些手机的浏览器不认）
   new ResizeObserver(() => { const W = table.clientWidth, H = table.clientHeight; table.style.setProperty('--w', Math.min(W - 28, (H - 24) * .734) + 'px'); table.style.setProperty('--W', W + 'px'); table.style.setProperty('--H', H + 'px'); }).observe(table);

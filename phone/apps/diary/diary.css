@@ -2,16 +2,16 @@
 /* 开屏的窗边书桌：先是一张图，3D 画好了淡进来盖住 */
 .as-dy-win { background: #cfe8f2; }
 .as-dy-win > img, .as-dy-win > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.as-dy-win > img.is-night { opacity: 0; transition: opacity 1.1s; } .as-phone[data-mode="night"] .as-dy-win > img.is-night { opacity: 1; }
 .as-dy-win > canvas { opacity: 0; transition: opacity .5s; -webkit-tap-highlight-color: transparent; }
 .as-dy-win > canvas.is-on { opacity: 1; }
 
 /* 从书桌点进来的那一页：背景就是虚掉的书桌 */
 .as-dy-desk.is-one .as-dy-bg img { inset: -24px; width: calc(100% + 48px); height: calc(100% + 48px); object-position: center; filter: blur(12px); }
-.as-phone[data-mode="night"] .as-dy-desk.is-one .as-dy-bg img { filter: blur(12px) brightness(.55); }
 
 /* 照片摊在桌上：从相框那里飞出来，散开 */
 .as-dy-photos { position: absolute; inset: 0; z-index: 5; overflow-y: auto; background: rgba(214, 235, 246, 0); transition: background .22s; }
-.as-dy-photos.is-out { background: rgba(214, 235, 246, .62); }
+.as-dy-photos.is-out { background: rgba(214, 235, 246, .62); } .as-phone[data-mode="night"] .as-dy-photos.is-out { background: rgba(18, 26, 58, .6); }
 .as-dy-photos__in { min-height: 100%; box-sizing: border-box; padding: calc(var(--as-sb-h, 44px) + 24px) 16px 40px; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 20px 14px; }
 .as-dy-ph { position: relative; width: 100px; padding: 8px 8px 0; border: 0; border-radius: 3px; background: #fffdf8; box-shadow: 0 6px 16px rgba(52, 92, 130, .24), 0 1px 2px rgba(52, 92, 130, .2); cursor: pointer; -webkit-tap-highlight-color: transparent;
   opacity: 0; transform: translateY(40px) rotate(0) scale(.5); transition: transform .32s cubic-bezier(.2, .9, .3, 1.15) var(--d), opacity .16s var(--d); }

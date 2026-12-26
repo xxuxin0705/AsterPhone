@@ -5,8 +5,10 @@ import { GTAOPass } from '../../lib/three-gtao.min.js';
 
 class PM extends THREE.MeshPhysicalMaterial { constructor(o){ super({roughness: .85, ...o}); } }
 
-/** canvas 要已经在页面里；active 返回 false 时停着不画（被别的页面盖住、手机收起来）；look 见 setBook */
-export function mountDesk(canvas, active, look) {
+const rest = () => new Promise(r => setTimeout(r));
+/** canvas 要已经在页面里；look 见 setBook；night 是不是夜里。一段一段地搭，中间让手机喘口气（一口气搭完会卡住两秒）。搭好时是停着的，要 play 才动 */
+export async function mountDesk(canvas, look, night) {
+  const CW = canvas.clientWidth, CH = canvas.clientHeight;
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   let seed = 7; const R = (a = 1, b) => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; const r = ((t ^ t >>> 14) >>> 0) / 4294967296; return b === undefined ? r * a : a + r * (b - a); };
   const pick = a => a[R(a.length) | 0];
@@ -26,6 +28,8 @@ export function mountDesk(canvas, active, look) {
 
   /* ── 点一下会动 ── */
   // things：能点的东西（几个球罩着它，点得不准也算）；springs：拨一下来回晃到停；acts：放一遍的动作
+  // 白天 / 夜里：dark 是该变成哪个，nk 是正变到哪（0 白天，1 夜里）
+  let dark = night, nk = night ? 1 : 0;
   const things = [], springs = [], acts = new Set(), shadow = () => { renderer.shadowMap.needsUpdate = true; };
   const thing = (balls, fn) => things.push({ balls, fn });
   const spring = (k, c, set) => { const o = { a: 0, v: 0, step: dt => { if (!o.a && !o.v) return; for (let i = 0; i < 4; i++){ o.v -= (o.a * k + o.v * c) * dt / 4; o.a += o.v * dt / 4; } if (Math.abs(o.a) < .003 && Math.abs(o.v) < .03){ o.a = o.v = 0; touch(); } set(o.a); } }; springs.push(o); return v => { const w = o.v + (o.a > 0 ? v : -v); o.v = Math.max(-v * 1.3, Math.min(v * 1.3, w)); }; };
@@ -87,12 +91,14 @@ export function mountDesk(canvas, active, look) {
     for (let i = 0; i < 90; i++){ const px = R(w); dab(x, px, y(px) - R(14, 80), R(10, 44), R(2, 5), 0, '#ffffff', .6); }
     for (let i = 0; i < 260; i++){ const px = R(w); dab(x, px, y(px) + R(-9, 6), R(14, 44), R(5, 11), 0, '#ffffff', .95); } }));
   const waves = [0, 1, 2].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(24, 4.7), new THREE.MeshBasicMaterial({map: foam, transparent: true, depthWrite: false})); m.position.set(.5, 0, -21.9 + i * .02); m.renderOrder = -1; scene.add(m); return m; });
-  const surf = t => waves.forEach((m, i) => { const p = (t / 11 + i / 3) % 1, go = Math.sin(Math.min(1, p / .72) * PI / 2), back = Math.max(0, p - .72) / .28; m.position.y = 21 - 34 * (.36 + go * .122 - back * back * .022); m.material.opacity = Math.min(1, p / .22) * (1 - back); });
+  const foamC = new THREE.Color('#ffffff');
+  const surf = t => waves.forEach((m, i) => { const p = (t / 11 + i / 3) % 1, go = Math.sin(Math.min(1, p / .72) * PI / 2), back = Math.max(0, p - .72) / .28; m.position.y = 21 - 34 * (.36 + go * .122 - back * back * .022); m.material.color.copy(foamC); m.material.opacity = Math.min(1, p / .22) * (1 - back); });
 
   /* 镜头是低头看的，竖线会往里斜；左窗框按镜头反着收一点，看上去才是直的 */
   const far = (y, z) => (22.2 - y) * Math.sin(.6) + (16.7 - z) * Math.cos(.6);
   const upright = o => { const p = o.geometry.attributes.position, q = o.position; for (let i = 0; i < p.count; i++){ const y = p.getY(i) + q.y, z = p.getZ(i) + q.z; p.setX(i, (p.getX(i) + q.x) * far(y, z) / far(W.y0, z) - q.x); } };
 
+  await rest();
   /* ── 屋子 ── */
   const W = {x0: -4.1, x1: 5.2, y0: 10.2, y1: 22.6};
   { const s = new THREE.Shape([[-16, -1], [16, -1], [16, 40], [-16, 40]].map(a => new THREE.Vector2(...a))); s.holes.push(new THREE.Path([[W.x0, W.y0], [W.x0 * far(W.y1, 0) / far(W.y0, 0), W.y1], [W.x1, W.y1], [W.x1, W.y0]].map(a => new THREE.Vector2(...a))));
@@ -109,7 +115,7 @@ export function mountDesk(canvas, active, look) {
   /* ── 阳光：挡光的是一层看不见的窗框和叶子 ── */
   const sun = new THREE.DirectionalLight('#fff0d2', 3.1); const SD = V(.25, -1, .55); sun.position.copy(SD).multiplyScalar(-32).add(V(0, 8, 4)); sun.target.position.set(0, 8, 4);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, {left: -10, right: 10, top: 11, bottom: -10, near: 1, far: 60}); sun.shadow.bias = -.0006; sun.shadow.normalBias = .04; sun.shadow.radius = 3;
-  scene.add(sun, sun.target, new THREE.HemisphereLight('#e6eeff', '#c9d7f4', 2.95));
+  const hemi = new THREE.HemisphereLight('#e6eeff', '#c9d7f4', 2.95); scene.add(sun, sun.target, hemi);
   const fill = new THREE.DirectionalLight('#fff0e4', .55); fill.position.set(-8, 14, 30); scene.add(fill);
   const ghost = new THREE.MeshBasicMaterial({colorWrite: false, depthWrite: false, side: THREE.DoubleSide});
   { const s = new THREE.Shape([[-40, -2], [40, -2], [40, 60], [-40, 60]].map(a => new THREE.Vector2(...a))), T = 32;
@@ -141,12 +147,14 @@ export function mountDesk(canvas, active, look) {
     const m = new THREE.InstancedMesh(kinds[k], plantM[k] ||= wash(new PM({vertexColors: true, color: k === 'vine' ? '#a9bfae' : '#ffffff', side: THREE.DoubleSide, roughness: k === 'petal' ? .7 : .5, clearcoat: k === 'petal' ? 0 : .3, clearcoatRoughness: .35, emissive: k === 'petal' ? '#5a3a34' : '#1e3a18', emissiveIntensity: .5, userData: {noAO: 1, bump: .35}}), .8, k === 'leaf' || k === 'vine' ? 'transformed.x += sin(uT*1.3+instanceMatrix[3].x*2.+instanceMatrix[3].y)*.05*position.y;' : ''), B.length);
     B.forEach(([M, c], i) => { m.setMatrixAt(i, M); m.setColorAt(i, new THREE.Color(c)); }); m.castShadow = m.receiveShadow = k !== 'vine'; m.frustumCulled = false; n.add(m); } };
 
+  await rest();
   /* ── 纱帘 ── */
   const lace = tex(512, 1024, (x, w, h) => { x.fillStyle = 'rgba(255,255,255,.66)'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; for (let i = 0; i < 260; i++){ const px = R(w), py = R(h), r = R(3, 8); for (let k = 0; k < 5; k++){ x.beginPath(); x.arc(px + Math.cos(k * 1.256) * r, py + Math.sin(k * 1.256) * r, r * .6, 0, 7); x.fill(); } } x.fillRect(0, h - 60, w, 60); for (let i = 0; i < 22; i++){ x.beginPath(); x.arc(i * 24, h - 60, 13, 0, 7); x.fill(); } });
   const curtain = (side, x0, w, open) => { const nx = 60, ny = 40, g = new THREE.PlaneGeometry(1, 1, nx, ny), p = g.attributes.position; for (let i = 0; i < p.count; i++){ const u = p.getX(i) + .5, v = .5 - p.getY(i), sq = 1 - open * Math.sin(PI * Math.min(1, v * 1.02)) ** 1.4 * .62; p.setXYZ(i, side * u * w * sq, -v * 15.2, .9 + Math.sin(u * 34 + Math.sin(v * 3) * .8) * .2 * (.6 + v * .5)); } g.computeVertexNormals();
     const m = wash(new PM({map: lace, color: '#fbfdff', emissive: '#8fa6c8', emissiveIntensity: .35, transparent: true, side: THREE.DoubleSide, depthWrite: false}), .5, `float kv=-position.y/15.2; float ku=abs(position.x)/${w.toFixed(1)}; transformed.x+=sin(uT*.8+kv*3.)*kv*kv*.28; transformed.z+=(sin(uT*1.1+kv*4.+ku*3.)*.5+.5)*kv*kv*(.4+ku)*.4;`);
     const o = add(g, m, x0, 23.9, .1); o.castShadow = false; o.receiveShadow = false; o.renderOrder = 3; if (side > 0) upright(o); };
   curtain(1, -5.9, 4.2, 1);
+  await rest();
   /* ── 书桌 ── */
   const TOP = 7.6;
   const grain = bump => own(13, () => tex(2048, 1280, (x, w, h) => { const c = bump ? ['#555', '#666', '#999', '#aaa', '#444'] : ['#8fb3c4', '#b6d3dd', '#98bccb', '#c4dce4', '#83a8bb']; x.fillStyle = bump ? '#808080' : '#a3c3d0'; x.fillRect(0, 0, w, h);
@@ -164,6 +172,7 @@ export function mountDesk(canvas, active, look) {
       for (const [px, py, t] of [[185, 118, .1], [118, 185, 1.4], [230, 140, -.2], [140, 225, 1.7], [165, 165, .8]]) dab(x, a + u * px, b + v * py, 22, 8, t * u * v, '#a9cba0', .9); bud(128, 128, '#8fb2e2', 17); bud(200, 122, '#f0b3a2', 12); bud(122, 196, '#f0b3a2', 12); } }); });
   { const m = add(new THREE.PlaneGeometry(6.6, 5.2), wash(new PM({map: cloth, bumpMap: weave, bumpScale: 5, color: '#d6d4d3', roughness: 1, alphaTest: .4}), .5), -.1, TOP + .02, 5.5); m.rotation.set(-PI / 2, 0, -.05); }
 
+  await rest();
   /* ── 手帐：画面的主角 ── */
   const pageT = (s, c) => own(s < 0 ? 51 : 52, () => tex(1024, 1450, (x, W2) => { const w = 768, h = 1088; x.scale(W2 / w, W2 / w); x.fillStyle = '#fffbf2'; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) dab(x, R(w), R(h), R(60, 160), R(40, 120), R(3), '#fdf1e0', .2);
     x.fillStyle = '#a9c1de'; for (let b = 128; b < h - 40; b += 58) x.fillRect(34, b, w - 68, 3.4); x.fillStyle = c.cover; x.fillRect(34, 100, w - 68, 4);
@@ -187,6 +196,7 @@ export function mountDesk(canvas, active, look) {
       const sh = new THREE.Shape(); sh.moveTo(0, .07); for (let i = 0; i <= 12; i++) sh.lineTo(s * i / 12 * w, prof(i / 12) - .008); sh.lineTo(s * w, .07); add(new THREE.ExtrudeGeometry(sh, {depth: d, bevelEnabled: false}), edge, 0, y0, -d / 2, P); }
     tube([V(0, .16, .9), V(.02, .16, 1.2), V(.06, -.0, 1.32), V(.1, -.5, 1.42), V(.02, -1, 1.42)], .035, ribbon, J); }
 
+  await rest();
   /* ── 桌上的小东西 ── */
   const fine = o => shiny(wash(new PM({roughness: .38, clearcoat: .4, clearcoatRoughness: .25, envMapIntensity: .4, ...o}), .3));
   const tapeT = (c, f, n) => { const t = own(15, () => tex(512, 128, (x, w, h) => { x.fillStyle = c; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; f(x, w, h); })); t.wrapS = THREE.RepeatWrapping; t.repeat.set(n, 1); return t; };
@@ -205,22 +215,24 @@ export function mountDesk(canvas, active, look) {
     const push = spring(42, 4.2, k => { turn.position.z = k; turn.rotation.x = k / .1; touch(); }), dx = Math.cos(a), dz = -Math.sin(a); thing([-.8, 0, .8].map(k => [x + dx * k, TOP + .1, z + dz * k, .3]), () => push(1.1)); };
   pen(-3.15, 4.6, 1.15, '#f2b84e', '#e08a4a'); pen(-2.85, 5.0, 1.3, '#6fa6d8', '#3f74ae');
   /* 台灯 */
-  let glow = null;
+  let glow = null, lit = night, was = '';
   { const g = group(-2.75, TOP, 1.8); g.scale.setScalar(.86); lathe([[0, 0], [.76, 0], [.78, .08], [.72, .13], [.7, .2], [.42, .28], [.3, .36], [.16, .5], [.1, .7], [.1, 1.15], [.19, 1.25], [.21, 1.36], [.19, 1.47], [.09, 1.58], [.08, 4]], brass, 0, 0, 0, g);
     const s = new THREE.CylinderGeometry(.72, 1.36, 1.55, 96, 1, true), p = s.attributes.position; for (let i = 0; i < p.count; i++){ const k = 1 + (i % 97 % 2 ? .035 : -.03); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } s.computeVertexNormals(); const shadeM = add(s, wash(new PM({color: '#7fb9dc', side: THREE.DoubleSide, roughness: .95, sheen: .4, sheenRoughness: .6, sheenColor: '#cfe8ff', emissive: '#3f78a8', emissiveIntensity: .25}), .8), 0, 3.2, 0, g).material;
     for (const [r2, y] of [[.73, 3.97], [1.38, 2.43]]) add(new THREE.TorusGeometry(r2, .05, 8, 56), fine({color: '#f6f1e4'}), 0, y, 0, g).rotation.x = PI / 2;
     for (const a of [0, PI / 3, -PI / 3]){ const o = add(new THREE.CylinderGeometry(.02, .02, 1.42, 6), brass, 0, 3.95, 0, g); o.rotation.set(0, a, PI / 2); } lathe([[0, 0], [.1, .02], [.07, .1], [.12, .2], [.08, .3], [0, .34]], brass, 0, 3.96, 0, g);
     // 亮度一直在（0 = 关着），开灯时不用重新编译，不会卡一下
-    const bulb = new THREE.PointLight('#ffb45e', 0, 9, 1.6); bulb.position.set(0, 2.6, .1); g.add(bulb);
+    const bulb = new THREE.PointLight('#ffb45e', 0, 9, 1.6); g.add(bulb);
     const lampB = add(new THREE.SphereGeometry(.26, 20, 14), new THREE.MeshBasicMaterial({color: '#e9eef2'}), 0, 3.05, 0, g); lampB.castShadow = false;
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({map: tex(256, 256, x => { const k = x.createRadialGradient(128, 128, 0, 128, 128, 128); k.addColorStop(0, 'rgba(255,214,140,.95)'); k.addColorStop(.35, 'rgba(255,196,110,.42)'); k.addColorStop(1, 'rgba(255,190,100,0)'); x.fillStyle = k; x.fillRect(0, 0, 256, 256); }), transparent: true, depthWrite: false, depthTest: false, opacity: 0})); halo.position.set(0, 2.9, .3); halo.scale.setScalar(6.4); halo.renderOrder = 4; g.add(halo);
     const cloth0 = shadeM.color.clone(), cloth1 = new THREE.Color('#2fb2d6'), cold = new THREE.Color('#3f78a8'), warm = new THREE.Color('#8fd2ff'), dim = new THREE.Color('#e9eef2'), hot = new THREE.Color('#fff0c8').multiplyScalar(2.4);
-    let lit = false, k = 0; glow = dt => { const to = lit ? 1 : 0; if (k === to) return; k += Math.sign(to - k) * Math.min(Math.abs(to - k), dt / .28); bulb.intensity = k * 19; shadeM.color.lerpColors(cloth0, cloth1, k); halo.material.opacity = k * .6; shadeM.emissive.lerpColors(cold, warm, k); shadeM.emissiveIntensity = .25 + k * .3; lampB.material.color.lerpColors(dim, hot, k); };
+    // 灯光的位置夜里往上往前挪：才照得到手帐，也不会贴着桌面擦过去把木纹照糙
+    let k = -1; glow = dt => { const to = lit ? 1 : 0, key = nk + '/' + to; if (k === to && key === was) return; was = key; k = k < 0 ? to : k + Math.sign(to - k) * Math.min(Math.abs(to - k), dt / .28); bulb.intensity = k * (19 + nk * 19); bulb.distance = 9 + nk * 6; bulb.position.set(nk * 1.5, 2.6 + nk * 1.1, .1 + nk * 2.7); shadeM.color.lerpColors(cloth0, cloth1, k); halo.material.opacity = k * (.6 - nk * .06); shadeM.emissive.lerpColors(cold, warm, k); shadeM.emissiveIntensity = .25 * (1 - nk * .8) + k * (.3 + nk * .25); lampB.material.color.lerpColors(dim, hot, k).multiplyScalar(1 - nk * .7 * (1 - k)); };
     thing([[-2.75, TOP + 2.7, 1.8, 1.25], [-2.75, TOP + .5, 1.8, .7]], () => { lit = !lit; }); }
   /* 玻璃：正对着看几乎全透，越到边上越实，左边一道亮光 */
   const glass = new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec3 n,e; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }',
-    fragmentShader: 'varying vec3 n,e; void main(){ vec3 N=normalize(n); float r=pow(max(0.,1.-abs(dot(N,normalize(e)))),1.7), s=(1.-smoothstep(0.,.09,abs(N.x+.62)))*.85; gl_FragColor=vec4(mix(vec3(.62,.83,.9),vec3(1.),s),clamp(.1+r*.95+s,0.,.95)); }'});
+    uniforms: {day: {value: 1}}, fragmentShader: 'uniform float day; varying vec3 n,e; void main(){ vec3 N=normalize(n); float r=pow(max(0.,1.-abs(dot(N,normalize(e)))),1.7), s=(1.-smoothstep(0.,.09,abs(N.x+.62)))*.85; gl_FragColor=vec4(mix(vec3(.62,.83,.9),vec3(1.),s)*day,clamp(.1+r*.95+s,0.,.95)); }'});
   const clear = o => { o.castShadow = o.receiveShadow = false; o.renderOrder = 2; return o; };
+  await rest();
   /* 相框：换谁的手帐 */
   const glassy = PHY('#e9ecee', {roughness: .3, clearcoat: .6, clearcoatRoughness: .1, envMapIntensity: .3}, 0, .1);
   // 照片整张放进去，不裁；没有头像写名字最后一个字；还没有人时是一片天
@@ -247,6 +259,7 @@ export function mountDesk(canvas, active, look) {
   { const g = group(2.65, TOP, 1.85), sway = spring(190, 5, a => { g.rotation.set(a * .5, 0, a); shadow(); }); thing([[2.65, TOP + .6, 1.85, .75]], () => sway(1.6)); lathe([[0, .07], [.35, .07], [.4, .86]], mat('#fffaf0', .3), 0, 0, 0, g); add(new THREE.CircleGeometry(.4, 32), mat('#fff3df', .3), 0, .86, 0, g).rotation.x = -PI / 2; clear(lathe([[0, 0], [.4, 0], [.42, .08], [.48, 1.25]], glass, 0, 0, 0, g));
     for (const [r2, y, k] of [[.48, 1.25, .028], [.4, .87, .016], [.4, .03, .03]]) add(new THREE.TorusGeometry(r2, k, 8, 36), fine({color: '#f7fdff'}), 0, y, 0, g).rotation.x = PI / 2; }
   seed = -1293219425;   // 后面的盆栽、藤、树影还照原来的随机数摆
+  await rest();
   /* 窗台的盆栽 */
   const pot = (x, y, z, s, c = '#d98f68') => { lathe([[0, 0], [.5 * s, 0], [.66 * s, 1.0 * s], [.76 * s, 1.0 * s], [.76 * s, 1.25 * s], [.62 * s, 1.25 * s], [.6 * s, 1.1 * s], [0, 1.1 * s]], c === '#d98f68' ? clay : PHY(c, {roughness: .25, clearcoat: .9, clearcoatRoughness: .1, envMapIntensity: .5}, .1, .4), x, y, z); add(new THREE.CircleGeometry(.6 * s, 24), PHY('#7a5a47', {roughness: 1}, 2.4, 2), x, y + 1.12 * s, z).rotation.x = -PI / 2; add(new THREE.TorusGeometry(.665 * s, .02, 6, 32), mat('#ffffff', .5, {transparent: true, opacity: .45}), x, y + .8 * s, z).rotation.x = PI / 2; return V(x, y + 1.1 * s, z); };
   { const p = pot(-1.1, W.y0 + .06, .8, .66), [g, n] = plant(p); blades(p, 14, 1.5, .5, G2, 1.4); for (let i = 0; i < 6; i++){ const q = p.clone().add(V(R(-.8, .8), R(1.2, 2.1), R(-.1, .5))); tube([p, q], .025, '#6b9c5c', n); flower(q, V(R(-.4, .4), .3, 1), .62, ['#fff', '#fdf3ff', '#e9e2fb']); }
@@ -260,6 +273,7 @@ export function mountDesk(canvas, active, look) {
     thing([[-2.8, 18.4, -1, 1.1], [-2.9, 16.4, -1, .8], [-1.3, 19.3, -1, .9], [1.4, 19.5, -1, .8], [3, 18.6, -1, 1.1], [3.4, 16.6, -1, .8]], () => sway(.22)); }
 
 
+  await rest();
   let live = null;
   /* ── 窗台上的小鸟：一层一层往外叠的绒毛 ── */
   const furM = (len, dens, n) => { const m = new THREE.MeshLambertMaterial({vertexColors: true, emissive: '#8a6238', emissiveIntensity: .3}); m.onBeforeCompile = s => { s.uniforms.uT = uT;
@@ -280,20 +294,37 @@ export function mountDesk(canvas, active, look) {
     head.position.set(0, .82, .08);
     const spots = [V(-.44, .12, .88), V(.44, .12, .88), V(0, -.06, 1)].map(v => v.normalize()), cheeks = [V(-.68, -.22, .7), V(.68, -.22, .7)].map(v => v.normalize());
     fluff(.38, .355, .37, longFur, d => { const n = Math.min(...spots.map(v => v.distanceTo(d))), c = Math.min(...cheeks.map(v => v.distanceTo(d))); return [mix(mix(YEL, PALE, (d.z - .35 - d.y * .75) * 1.8), '#ff9c86', (.36 - c) * 4.2), Math.min(1, .16 + Math.max(0, n - .14) * 1.7) * .85]; }, head, 0, .16, 0);
-    const dark = fine({color: '#2b2130', roughness: .12, clearcoat: 1, envMapIntensity: .7}), white = new THREE.MeshBasicMaterial({color: '#ffffff'}), eyes = [];
-    for (const v of spots.slice(0, 2)){ const e = new THREE.Group(); e.position.set(v.x * .385, v.y * .36 + .16, v.z * .375); head.add(e); eyes.push(e); add(new THREE.SphereGeometry(.062, 20, 14), dark, 0, 0, 0, e); const w = add(new THREE.SphereGeometry(.019, 10, 8), white, -.018, .032, .05, e); w.castShadow = w.receiveShadow = false; }
+    const jet = fine({color: '#2b2130', roughness: .12, clearcoat: 1, envMapIntensity: .7}), white = new THREE.MeshBasicMaterial({color: '#ffffff'}), eyes = [], lids = [];
+    for (const v of spots.slice(0, 2)){ const e = new THREE.Group(); e.position.set(v.x * .385, v.y * .36 + .16, v.z * .375); head.add(e); eyes.push(e); add(new THREE.SphereGeometry(.062, 20, 14), jet, 0, 0, 0, e); const w = add(new THREE.SphereGeometry(.019, 10, 8), white, -.018, .032, .05, e); w.castShadow = w.receiveShadow = false;
+      const lid = add(new THREE.TorusGeometry(.055, .015, 8, 16, PI), mat('#4a3438', .2), v.x * .4, v.y * .36 + .185, v.z * .39, head); lid.rotation.set(0, v.x * .9, PI); lid.visible = false; lids.push(lid); }
     const beak = fine({color: '#f58a4b'}); for (const [y, h, r] of [[.15, .17, .075], [.115, .13, .058]]){ const o = add(new THREE.ConeGeometry(r, h, 14), beak, 0, y, .4, head); o.rotation.x = PI / 2 + .12; o.scale.z = .62; }
     for (const [a, l] of [[-.5, .15], [0, .2], [.5, .14]]){ const o = add(new THREE.ConeGeometry(.028, l, 6), mat('#ffd985', .4), Math.sin(a) * .06, .57, -.02, head); o.rotation.set(-.35, 0, -a); }
     const wings = [-1, 1].map(s => { const w = new THREE.Group(); w.position.set(s * .43, .68, -.02); torso.add(w); fluff(.085, .29, .23, wingFur, d => [mix('#ffd07a', '#eda652', -d.y * .9), 1], w, s * .03, -.2, -.03, d => { const t = Math.max(0, -d.y / .29); d.z = d.z * (1 - t * .45) - t * t * .12; }); w.rotation.z = s * .16; return w; });
     // 平时：喘气、眨眼、偶尔转转头
-    let wait = 2.5, look = 0, to = 0, blink = 0, tilt = 0, nth = 0; const bell = t => Math.min(1, t / .14, (1 - t) / .2), ease = t => t * t * (3 - 2 * t);
+    let wait = 2.5, look = 0, up = 0, nap = night ? 1 : 0, to = 0, blink = 0, tilt = 0, nth = 0; const bell = t => Math.min(1, t / .14, (1 - t) / .2), ease = t => t * t * (3 - 2 * t);
     const nod = act(1.5, t => { tilt = ease(Math.max(0, bell(t))); shadow(); });
     const flap = act(1.05, t => { const up = Math.sin(PI * t), beat = Math.sin(t * PI * 11); torso.position.y = FLOOR + up * .34; torso.rotation.x = -up * .1; feet.position.set(0, up * .3, -up * .12); const open = Math.min(1, t / .1, (1 - t) / .16); wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (.16 + Math.max(0, open) * (1.35 + beat * .75)); }); shadow(); });
-    live = dt => { if (!still){ if ((wait -= dt) < 0){ wait = 1.6 + Math.random() * 3; blink = .16; to = Math.random() < .5 ? 0 : Math.random() * 1.1 - .6; } torso.scale.set(1, 1 + Math.sin(uT.value * 2.6) * .012, 1); }
-      blink = Math.max(0, blink - dt); eyes.forEach(e => { e.scale.y = blink ? .12 : 1; }); look += (to - look) * Math.min(1, dt * 9); head.rotation.set(-.3, look * (1 - tilt), tilt * .55); };
-    thing([[3.3, W.y0 + .75, .85, .85]], () => { if ((nth % 2 ? flap : nod)()) nth++; });
+    // 夜里打瞌睡：闭着眼、头缩进毛里；点它会醒一会儿
+    live = dt => { up = Math.max(0, up - dt); const doze = dark && !up; nap += ((doze ? 1 : 0) - nap) * Math.min(1, dt * (doze ? 2.2 : 12)); if (!still){ if ((wait -= dt) < 0){ wait = 1.6 + Math.random() * 3; blink = .16; to = Math.random() < .5 ? 0 : Math.random() * 1.1 - .6; } torso.scale.set(1, 1 + Math.sin(uT.value * (2.6 - nap * 1.3)) * (.012 + nap * .014) - nap * .05, 1); }
+      blink = Math.max(0, blink - dt); const shut = blink > 0 || nap > .5; eyes.forEach((e, i) => { e.visible = !shut; lids[i].visible = shut; }); look += (to - look) * Math.min(1, dt * 9); head.rotation.set(-.3 + nap * .2, look * (1 - tilt) * (1 - nap), tilt * .55 + nap * .1); head.position.y = .82 - nap * .07; };
+    thing([[3.3, W.y0 + .75, .85, .85]], () => { up = 7; if ((nth % 2 ? flap : nod)()) nth++; });
   }
 
+  /* ── 夜里才有的：海面上的月光、窗外的萤火虫 ── */
+  const spark = tex(64, 64, x => { const k = x.createRadialGradient(32, 32, 0, 32, 32, 32); k.addColorStop(0, 'rgba(255,255,255,1)'); k.addColorStop(.25, 'rgba(255,255,255,.55)'); k.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = k; x.fillRect(0, 0, 64, 64); });
+  // 两层碎光，一明一暗地换着亮，就是波光
+  const moon = [61, 62].map((n, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(24, 13), new THREE.MeshBasicMaterial({map: own(n, () => tex(1024, 560, (x, w, h) => { const g = x.createRadialGradient(w * .56, 0, 0, w * .56, 0, h); g.addColorStop(0, 'rgba(190,215,255,.34)'); g.addColorStop(1, 'rgba(120,160,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+      for (let i = 0; i < 330; i++){ const t = R(), wide = 60 + t * 190; dab(x, w * .56 + (R() + R() + R() - 1.5) * wide, t * h * .93, R(6, 34) * (.5 + t), R(1.2, 3.4) * (.6 + t), 0, pick(['#ffffff', '#fff4d8', '#cfe2ff']), R(.35, 1) * (1 - t * .45)); } })), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0})); m.position.set(.5, 12.6, -21.95 + i * .01); m.renderOrder = -2; scene.add(m); return m; });
+  const flies = own(63, () => Array.from({length: 11}, () => { const f = new THREE.Sprite(new THREE.SpriteMaterial({map: spark, color: '#ffe48a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0})); f.home = [R(-5, 6), R(3.2, 8.5), R(-9, -5), R(9), R(.5, 1.1)]; f.scale.setScalar(R(.28, .5)); scene.add(f); return f; }));
+  const own0 = []; scene.traverse(o => { const m = o.material; if (m && m.emissiveIntensity && m.emissive.getHex() && !own0.some(a => a[0] === m)) own0.push([m, m.emissiveIntensity]); });
+  const env0 = glossy.map(m => [m, m.envMapIntensity]), C = c => new THREE.Color(c), white = C('#ffffff');
+  const pairs = [[sun, '#fff0d2', '#a8c0ff', 3.1, 1.25], [hemi, '#e6eeff', '#6f88da', 2.95, .95], [fill, '#fff0e4', '#8aa0e8', .55, .12]].map(([l, a, b, i, j]) => [l, C(a), C(b), i, j]), g0 = C('#c9d7f4'), g1 = C('#3a4a8c'), seaN = C('#4a6cba'), foamN = C('#9fd2f7').multiplyScalar(.55);
+  const dusk = k => { for (const [l, a, b, i, j] of pairs){ l.color.lerpColors(a, b, k); l.intensity = i + (j - i) * k; } hemi.groundColor.lerpColors(g0, g1, k); sea.material.color.lerpColors(white, seaN, k); foamC.lerpColors(white, foamN, k);
+    own0.forEach(([m, e]) => { m.emissiveIntensity = e * (1 - k * .82); }); env0.forEach(([m, e]) => { m.envMapIntensity = e * (1 - k * .72); }); glass.uniforms.day.value = 1 - k * .5; moon.concat(flies).forEach(o => { o.visible = k > 0; }); was = ''; glow(0); };
+  const night2 = () => { if (!nk) return; const t = uT.value; moon.forEach((m, i) => { m.material.opacity = nk * (.62 + .38 * Math.sin(t * 1.5 + i * PI)); });
+    flies.forEach(f => { const [x, y, z, p, v] = f.home; f.position.set(x + Math.sin(t * .31 * v + p) * 1.3, y + Math.sin(t * .43 * v + p * 2) * .8, z); f.material.opacity = nk * Math.max(0, Math.sin(t * 1.1 * v + p * 3)) * .95; }); };
+
+  await rest();
   /* ── 出图：场景画进 rt，再压上贴桌的暗影、调色 ── */
   const rt = new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, samples: 4}), cam = new THREE.PerspectiveCamera(45, 1, 1, 90), gtao = new GTAOPass(scene, cam, 4, 4);
   gtao.output = GTAOPass.OUTPUT.Off; gtao.updateGtaoMaterial({radius: .8, distanceExponent: 1.4, thickness: 1.1, scale: 1.15, samples: 12}); gtao.updatePdMaterial({lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 5, rings: 2, samples: 12});
@@ -305,12 +336,12 @@ export function mountDesk(canvas, active, look) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), out), qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; qs.add(quad);
 
   /* ── 镜头：坐在桌前，低头是手帐，抬眼是海 ── */
-  let zoom = 0, goal = 0, W0 = 0, H0 = 0, dpr = Math.min(devicePixelRatio || 1, 2), dirty = true;
+  let zoom = 0, goal = 0, W0 = 0, H0 = 0, active = () => false, dpr = Math.min(devicePixelRatio || 1, 2), dirty = true;
   renderer.shadowMap.autoUpdate = false;
   const touch = () => { dirty = renderer.shadowMap.needsUpdate = true; };
   touch(); canvas.addEventListener('webglcontextrestored', touch);
   const size = () => {
-    const w = canvas.clientWidth, h = canvas.clientHeight;
+    const w = canvas.clientWidth || W0 || CW, h = canvas.clientHeight || H0 || CH;   // 搭到一半人走了，按原来的大小搭完
     if (w === W0 && h === H0) return;
     W0 = w; H0 = h; dirty = true; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
     const pw = canvas.width, ph = canvas.height;
@@ -319,7 +350,7 @@ export function mountDesk(canvas, active, look) {
   const pose = () => { const e = zoom * zoom * (3 - 2 * zoom), a = W0 / H0, zd = Math.max(4.7 / a, 9) / .728;
     cam.position.set(0, 22.2, 16.7).lerp(V(JP.x, TOP + zd * .866, JP.z + zd * .5), e); cam.rotation.x = -.6 - .445 * e; cam.fov = 360 / PI * Math.atan(Math.max(.466, .212 / a)) * (1 - e) + 40 * e; cam.aspect = a; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
   const draw = () => {
-    size(); pose(); surf(uT.value);
+    size(); pose(); surf(uT.value); night2();
     renderer.setRenderTarget(rt); renderer.render(scene, cam);
     if (dirty){ gtao.render(renderer); dirty = false; }   // 要在正式画完之后：算它时会先藏起叶子和窗框，影子不能在那时候算
     renderer.setRenderTarget(null); renderer.render(qs, qc);
@@ -345,19 +376,28 @@ export function mountDesk(canvas, active, look) {
     if (dpr > 1 && gap < 500 && !acts.size && !springs.some(o => o.a || o.v) && ++seen){ slow += gap; if (seen === 30){ if (slow > 1350){ dpr = Math.max(1, dpr - .3); W0 = 0; } seen = slow = 0; } }
     if (!still) uT.value += dt;
     if (flip) turn(dt);
+    if (nk !== (dark ? 1 : 0)){ nk = Math.max(0, Math.min(1, nk + (dark ? dt : -dt) / 1.1)); dusk(nk); }
     glow(dt); live(dt); springs.forEach(o => o.step(dt)); acts.forEach(o => o.step(dt));
     if (wag > 0){ wag = Math.max(0, wag - dt); frame.rotation.z = Math.sin(wag * 16) * .05 * wag; touch(); }
     if (zoom !== goal){ dirty = true; zoom += Math.sign(goal - zoom) * Math.min(Math.abs(goal - zoom), dt / .9); if (zoom === 1 && arrived) arrived(); }
     draw();
   };
-  draw();
+  // 图一张一张送进显卡、着色器在后台编译，都好了才画第一帧
+  const pics = new Set(); scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const k of ['map', 'bumpMap']) m[k] && pics.add(m[k]); });
+  for (const t of pics){ renderer.initTexture(t); await rest(); }
+  renderer.setRenderTarget(rt); await Promise.race([renderer.compileAsync(scene, cam), new Promise(r => setTimeout(r, 6000))]); renderer.setRenderTarget(null);
+  dusk(nk); size(); pose(); surf(0); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); await rest(); draw();   // 影子和贴桌暗影分两次算
   // 有的手机画不出来也不报错，只是一片黑：看一眼正中间那个点
   const gl = renderer.getContext(), dot = new Uint8Array(4); gl.readPixels(canvas.width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
   if (!(dot[0] + dot[1] + dot[2])) throw new Error('这台手机画不出 3D');
-  raf = requestAnimationFrame(loop);
   // 点得不准也算：离手指那条线最近的一个
   const poke = (x, y) => { const { ray: l } = aim(x, y); let best = 1, hit = null; for (const o of things) for (const [a, b, c, r] of o.balls){ const d = Math.sqrt(l.distanceSqToPoint(V(a, b, c))) / r; if (d < best){ best = d; hit = o; } } hit && hit.fn(); return !!hit; };
   return {
+    /** 开始动；go 返回 false 时停着不画（被别的页面盖住、手机收起来） */
+    play: go => { active = go; cancelAnimationFrame(raf); zoom = goal = 0; arrived = null; dirty = true; draw(); last = 0; raf = requestAnimationFrame(loop); },
+    pause: () => { cancelAnimationFrame(raf); active = () => false; },
+    /** 换白天 / 夜里；fast 是直接换，不慢慢变 */
+    setNight: (on, fast) => { if (on === dark) return; dark = lit = on; if (fast || still){ nk = on ? 1 : 0; dusk(nk); glow(1); } },
     /** 点到小东西就让它动一下，点到了返回 true */
     poke,
     onBook,
