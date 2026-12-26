@@ -1,7 +1,10 @@
 // 日记的开屏：窗边书桌（水彩画的样子）。先搭一个真的 3D 场景，影子跟着光算；再把整张画面揉成一块块颜料、压上纸纹。
 import * as THREE from '../../lib/three.min.js';
 
-/** canvas 要已经在页面里；active 返回 false 时停着不画（被别的页面盖住、手机收起来） */
+// 手帐上那几句示意的字，只抠了用到的字；改字要重新抠（见 docs/credits.md）
+export const ready = new FontFace('AsterDeskHand', `url(${new URL('../../assets/fonts/diary-hand.woff2', import.meta.url).href})`).load().then(f => document.fonts.add(f)).catch(() => {});
+
+/** 先等 ready。canvas 要已经在页面里；active 返回 false 时停着不画（被别的页面盖住、手机收起来） */
 export function mountDesk(canvas, active) {
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   let seed = 7; const R = (a = 1, b) => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; const r = ((t ^ t >>> 14) >>> 0) / 4294967296; return b === undefined ? r * a : a + r * (b - a); };
@@ -15,7 +18,7 @@ export function mountDesk(canvas, active) {
   /* ── 颜料：每种颜色里都有深浅不匀的水痕 ── */
   const NOISE = `float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
-  const wash = (m, k = 1, sway = '') => { m.onBeforeCompile = s => {
+  const wash = (m, k = 1, sway = '', soft = 1) => { m.onBeforeCompile = s => {
     s.uniforms.uT = uT;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; uniform float uT;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n vec4 q = vec4(transformed,1.);\n#ifdef USE_INSTANCING\n q = instanceMatrix*q;\n#endif\n vWP=(modelMatrix*q).xyz; ${sway}`);
@@ -23,7 +26,8 @@ export function mountDesk(canvas, active) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float a=n3(vWP*.55), b=n3(vWP*1.7+9.), c=n3(vWP*5.+3.); float w=(a*.5+b*.35+c*.15-.5)*${k.toFixed(2)};
           diffuseColor.rgb *= 1.+w*.5; diffuseColor.rgb += vec3(-.02,.0,.03)*w*2.; }`);
-  }; m.customProgramCacheKey = () => k + sway; return m; };
+    if (soft < 1) s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n gl_FragColor.a=${soft.toFixed(2)};`);   // 糊几分，画笔那一步读
+  }; m.customProgramCacheKey = () => k + sway + soft; return m; };
   const mats = {}; const mat = (c, k = 1, o) => { const key = c + k + JSON.stringify(o || ''); return mats[key] ||= wash(new THREE.MeshLambertMaterial({color: c, ...o}), k); };
   const add = (g, m, x = 0, y = 0, z = 0, p = scene) => { const o = new THREE.Mesh(g, typeof m === 'string' ? mat(m) : m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; p.add(o); return o; };
   const box = (w, h, d, m, x, y, z, p) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, p);
@@ -101,24 +105,32 @@ export function mountDesk(canvas, active) {
   { const m = add(new THREE.PlaneGeometry(6.6, 5.2), wash(new THREE.MeshLambertMaterial({map: cloth, color: '#d9d6d4', alphaTest: .4}), .5), -.1, TOP + .02, 5.5); m.rotation.set(-PI / 2, 0, -.05); }
 
   /* ── 手帐：画面的主角 ── */
-  const pageT = s => tex(768, 1024, (x, w, h) => { x.fillStyle = '#fffaf0'; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) dab(x, R(w), R(h), R(60, 160), R(40, 120), R(3), '#fbeedb', .18);
-    const g = x.createLinearGradient(s < 0 ? w : 0, 0, s < 0 ? w - 130 : 130, 0); g.addColorStop(0, 'rgba(150,140,170,.5)'); g.addColorStop(1, 'rgba(150,140,170,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    const lines = (x0, y0, x1, n) => { x.strokeStyle = '#6b7fa6'; x.lineWidth = 4; x.lineCap = 'round'; for (let i = 0; i < n; i++){ let px = x0; const end = i === n - 1 ? x0 + (x1 - x0) * .55 : x1 - R(30), y = y0 + i * 48; while (px < end){ const l = R(14, 30); x.beginPath(); x.moveTo(px, y + R(-6, 6)); x.quadraticCurveTo(px + l * .3, y - R(6, 18), px + l * .5, y + R(-4, 8)); x.quadraticCurveTo(px + l * .8, y + R(4, 14), px + l, y + R(-6, 4)); x.stroke(); px += l + (R() < .22 ? 20 : 7); } } };
-    const photo = (px, py, a, pw, ph, f) => { x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = 'rgba(110,130,170,.35)'; x.fillRect(-pw / 2 + 8, -ph / 2 + 10, pw, ph); x.fillStyle = '#fff'; x.fillRect(-pw / 2, -ph / 2, pw, ph); x.beginPath(); x.rect(-pw / 2 + 16, -ph / 2 + 16, pw - 32, ph - 62); x.clip(); f(pw, ph); x.restore(); };
-    const tape = (px, py, a, l, c, c2) => { x.save(); x.translate(px, py); x.rotate(a); x.globalAlpha = .85; x.fillStyle = c; x.fillRect(-l / 2, -21, l, 42); x.fillStyle = c2; for (let k = -l / 2 + 10; k < l / 2; k += 24){ x.beginPath(); x.arc(k, -8 + (k / 24 % 2 | 0) * 16, 5, 0, 7); x.fill(); } x.restore(); };
-    if (s < 0){ x.fillStyle = '#e98f70'; x.font = 'italic 700 74px Georgia,serif'; x.fillText('sunny day', 80, 135); tape(245, 165, -.01, 330, '#ffd98a', '#fff'); lines(80, 240, 660, 5);
-      photo(270, 700, -.06, 360, 390, (a, b) => { x.fillStyle = '#7cc0ea'; x.fillRect(-a, -b, a * 2, b * 2); for (let i = 0; i < 24; i++) dab(x, R(-90, 130), R(-110, -30), R(20, 46), R(14, 30), 0, '#fff', .8); x.fillStyle = '#3f8fc4'; x.fillRect(-a, 10, a * 2, 90); x.fillStyle = '#f1dcb8'; x.fillRect(-a, 80, a * 2, 200); }); tape(270, 508, .08, 170, '#a9d6d2', '#fff');
-      for (let i = 0; i < 9; i++) dab(x, 590 + Math.sin(i) * 34, 640 + i * 28, 30, 11, i % 2 ? .6 : 2.5, pick(G1), .9); for (let k = 0; k < 6; k++) dab(x, 590 + Math.cos(k) * 26, 600 + Math.sin(k) * 26, 19, 15, k, '#f3a184', .95); dab(x, 590, 600, 12, 12, 0, '#f7c64a'); lines(500, 950, 690, 1); }
-    else { photo(500, 250, .05, 330, 330, (a, b) => { x.fillStyle = '#dfeec8'; x.fillRect(-a, -b, a * 2, b * 2); for (let i = 0; i < 120; i++) dab(x, R(-150, 150), R(-60, 130), R(8, 22), R(6, 14), R(3), pick(G1), .8); for (let i = 0; i < 26; i++) dab(x, R(-140, 140), R(-50, 90), 9, 9, 0, pick(['#f58f6c', '#fff', '#ffc552', '#f2a7b8']), .95); }); tape(500, 92, -.06, 180, '#f6b7a8', '#fff'); lines(95, 130, 310, 6); lines(95, 500, 690, 6); tape(390, 850, .015, 560, '#b9cdf0', '#fff');
-      for (let i = 0; i < 4; i++) dab(x, 160 + i * 130, 940, 24, 24, 0, pick(['#f3a184', '#ffd98a', '#a9d6d2', '#c6b8ea']), .9); }
+  const pageT = s => tex(1024, 1450, (x, W2) => { const w = 768, h = 1088; x.scale(W2 / w, W2 / w); x.fillStyle = '#fffbf2'; x.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) dab(x, R(w), R(h), R(60, 160), R(40, 120), R(3), '#fdf1e0', .2);
+    x.fillStyle = '#d5dfec'; for (let a = 32; a < w; a += 32) for (let b = 32; b < h; b += 32) x.fillRect(a - 1.5, b - 1.5, 3, 3);
+    const g = x.createLinearGradient(s < 0 ? w : 0, 0, s < 0 ? w - 120 : 120, 0); g.addColorStop(0, 'rgba(140,150,190,.5)'); g.addColorStop(1, 'rgba(140,150,190,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
+    const say = (t, px, py, size, c = '#3a4c76', a = 0) => { x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = x.strokeStyle = c; x.font = `${size}px AsterDeskHand,"Kaiti SC",KaiTi,serif`; x.lineWidth = size * .045; x.fillText(t, 0, 0); x.strokeText(t, 0, 0); x.restore(); };
+    const photo = (px, py, a, pw, ph, f) => { x.save(); x.translate(px, py); x.rotate(a); x.fillStyle = 'rgba(110,130,180,.35)'; x.fillRect(-pw / 2 + 8, -ph / 2 + 10, pw, ph); x.fillStyle = '#fff'; x.fillRect(-pw / 2, -ph / 2, pw, ph); x.beginPath(); x.rect(-pw / 2 + 16, -ph / 2 + 16, pw - 32, ph - 66); x.clip(); f(pw, ph); x.restore(); };
+    const tape = (px, py, a, l, c, k) => { x.save(); x.translate(px, py); x.rotate(a); x.globalAlpha = .82; x.beginPath(); x.rect(-l / 2, -22, l, 44); x.clip(); x.fillStyle = c; x.fillRect(-l / 2, -22, l, 44); x.fillStyle = '#fff'; for (let i = -l / 2; i < l / 2 + 40; i += 28) if (k){ x.beginPath(); x.arc(i, -9, 6, 0, 7); x.arc(i + 14, 11, 6, 0, 7); x.fill(); } else { x.beginPath(); x.moveTo(i, 22); x.lineTo(i + 12, 22); x.lineTo(i - 8, -22); x.lineTo(i - 20, -22); x.fill(); } x.restore(); };
+    const bloom = (px, py, r, c) => { for (let k = 0; k < 6; k++) dab(x, px + Math.cos(k * 1.047) * r, py + Math.sin(k * 1.047) * r, r * .72, r * .58, k * 1.047, c, .92); dab(x, px, py, r * .42, r * .42, 0, '#f7c64a'); };
+    const stem = (pts, r) => { x.strokeStyle = '#7fae72'; x.lineWidth = 6; x.beginPath(); pts.forEach(p => x.lineTo(...p)); x.stroke(); pts.slice(1).forEach(([a, b], i) => dab(x, a + (i % 2 ? 24 : -24), b, r, r * .42, i % 2 ? -.6 : .6, pick(G1), .95)); };
+    if (s < 0){ tape(215, 128, -.02, 330, '#ffd98a', 1); say('今天的海', 60, 128, 122, '#dd6f50'); say('晴', 610, 122, 84, '#6f86b4');
+      ['早上被海浪叫醒，', '窗帘鼓成一只帆，', '看了一上午的海。'].forEach((t, i) => say(t, 60, 252 + i * 98, 88));
+      photo(258, 762, -.05, 400, 400, (a, b) => x.drawImage(view.image, 150, 330, 640, 600, -a / 2, -b / 2, a, b - 20)); tape(262, 566, .07, 190, '#a9d6d2', 0); say('抬头就看见', 126, 944, 62, '#6f86b4', -.05);
+      stem([[600, 1000], [592, 900], [604, 800], [596, 700]], 34); bloom(596, 650, 44, '#f3a184'); bloom(668, 762, 26, '#c6b8ea'); bloom(528, 1010, 22, '#ffd98a'); }
+    else { photo(566, 246, .05, 320, 350, (a, b) => { x.fillStyle = '#e6f0d2'; x.fillRect(-a, -b, a * 2, b * 2); for (let i = 0; i < 160; i++) dab(x, R(-170, 170), R(-120, 150), R(10, 26), R(6, 13), R(3), pick(G1), .75); for (let i = 0; i < 17; i++) bloom(R(-150, 150), R(-140, 110), R(11, 20), pick(['#f58f6c', '#ffffff', '#ffc552', '#f2a7b8', '#c6b8ea'])); }); tape(566, 80, -.06, 170, '#f6b7a8', 1);
+      say('小事', 78, 150, 104, '#4f8bc8'); ['换水', '贴照片', '捡贝壳'].forEach((t, i) => { const y = 262 + i * 86; x.strokeStyle = '#7f93b8'; x.lineWidth = 4; x.strokeRect(78, y - 34, 30, 30); if (i < 2){ x.strokeStyle = '#e98f70'; x.lineWidth = 7; x.beginPath(); x.moveTo(80, y - 22); x.lineTo(92, y - 8); x.lineTo(116, y - 44); x.stroke(); } say(t, 128, y, 74); });
+      tape(384, 524, .01, 620, '#b9cdf0', 1); ['把喜欢的颜色留下', '冬天再翻开看。'].forEach((t, i) => say(t, 62, 652 + i * 98, 82));
+      x.save(); x.translate(580, 900); x.rotate(.08); x.fillStyle = 'rgba(110,130,180,.3)'; x.fillRect(-82, -92, 176, 206); x.fillStyle = '#fff'; x.fillRect(-90, -104, 180, 208); for (let i = 0; i < 9; i++) for (const e of [-104, 104]){ x.beginPath(); x.arc(-80 + i * 20, e, 6, 0, 7); x.fillStyle = '#e4e8ef'; x.fill(); } x.fillStyle = '#8fc7e6'; x.fillRect(-70, -84, 140, 168); dab(x, 28, -34, 26, 26, 0, '#ffe3a3'); x.fillStyle = '#4b97cc'; x.fillRect(-70, 26, 140, 58); for (let i = 0; i < 12; i++) dab(x, R(-60, 60), R(34, 78), 20, 3, 0, '#fff', .6); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(-14, -44); x.lineTo(-14, 26); x.lineTo(-54, 26); x.fill(); x.fillStyle = '#f3a184'; x.beginPath(); x.moveTo(-6, -30); x.lineTo(-6, 26); x.lineTo(24, 26); x.fill(); x.restore();
+      stem([[150, 1010], [230, 965], [310, 945], [390, 900]], 30); bloom(420, 868, 34, '#c6b8ea'); bloom(330, 1000, 24, '#ffd98a'); bloom(120, 900, 24, '#f2a7b8'); }
   });
   const JP = V(-.3, TOP + .02, 5.35), J = group(JP.x, JP.y, JP.z, .09); J.scale.setScalar(1.18);
   { const w = 1.62, d = 2.3; box(w * 2 + .16, .07, d + .14, mat('#c9785e'), 0, .035, 0, J);
     for (const s of [-1, 1]){ const g = new THREE.PlaneGeometry(1, 1, 16, 1), p = g.attributes.position, prof = u => .1 + .2 * Math.sin(PI * Math.min(1, u ** .55)) + .03; for (let i = 0; i < p.count; i++){ const u = s < 0 ? .5 - p.getX(i) : p.getX(i) + .5, y = p.getY(i); p.setXYZ(i, s * u * w, prof(u), -y * d); } g.computeVertexNormals();
-      const m = add(g, wash(new THREE.MeshLambertMaterial({map: pageT(s), color: '#d3cfd2', side: THREE.DoubleSide}), .25), 0, 0, 0, J); m.castShadow = false;
+      const m = add(g, wash(new THREE.MeshLambertMaterial({map: pageT(s), color: '#d3d3d3', side: THREE.DoubleSide}), .15, '', .1), 0, 0, 0, J); m.castShadow = false;
       const sh = new THREE.Shape(); sh.moveTo(0, .07); for (let i = 0; i <= 12; i++) sh.lineTo(s * i / 12 * w, prof(i / 12) - .008); sh.lineTo(s * w, .07); add(new THREE.ExtrudeGeometry(sh, {depth: d, bevelEnabled: false}), mat('#e9e0d2', .4, {side: THREE.DoubleSide}), 0, 0, -d / 2, J); }
     tube([V(0, .16, .9), V(.02, .16, 1.2), V(.06, -.0, 1.32), V(.1, -.5, 1.42), V(.02, -1, 1.42)], .035, '#ec7f62', J); }
 
+  seed = 1708686037;   // 手帐上画了多少笔都不影响后面花草的随机摆法
   /* ── 桌上的小东西 ── */
   const tapeT = (c, f) => { const t = tex(256, 64, (x, w, h) => { x.fillStyle = c; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; f(x, w, h); }); t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1); return t; };
   const dots = (x, w, h) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++){ x.beginPath(); x.arc(i * 32 + j * 16, 16 + j * 32, 7, 0, 7); x.fill(); } }, bars = (x, w, h) => { for (let i = 0; i < 8; i++) x.fillRect(i * 32, 0, 13, h); }, grid = (x, w, h) => { x.globalAlpha = .6; for (let i = 0; i < 8; i++) x.fillRect(i * 32, 0, 11, h); x.fillRect(0, 10, w, 11); x.fillRect(0, 42, w, 11); };
@@ -157,10 +169,10 @@ export function mountDesk(canvas, active) {
   const mk = o => new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, ...o}), rt0 = mk({samples: 4}), rt1 = mk({});
   const paint = pass({t: {value: rt0.texture}, px: {value: new THREE.Vector2()}, s: {value: 1}, rad: {value: 1}}, `uniform float rad;
     vec3 g(vec2 p){vec3 c=texture2D(t,p).rgb; c=c/(1.+max(vec3(0.),c-.72)*.55); return pow(clamp(c,0.,1.),vec3(1./2.2));}
-    void main(){ vec2 c=v/px/s; vec2 w=vec2(n(c*.09),n(c*.09+40.))-.5; w+=(vec2(n(c*.33+7.),n(c*.33+90.))-.5)*.5; vec2 p=v+w*px*s*1.7*rad;
+    void main(){ float K=rad*texture2D(t,v).a; vec2 c=v/px/s; vec2 w=vec2(n(c*.09),n(c*.09+40.))-.5; w+=(vec2(n(c*.33+7.),n(c*.33+90.))-.5)*.5; vec2 p=v+w*px*s*1.7*K;
       float a=n(c*.035+3.)*6.28; mat2 m=mat2(cos(a),-sin(a),sin(a),cos(a)); float best=1e9; vec3 o=vec3(0.);
       for(int q=0;q<4;q++){ vec2 d=vec2(q==0||q==2?1.:-1., q<2?1.:-1.); vec3 A=vec3(0.),B=vec3(0.);
-        for(int i=0;i<4;i++)for(int j=0;j<4;j++){ vec3 k=g(p+m*(d*vec2(float(i),float(j)))*px*s*rad); A+=k;B+=k*k; } A/=16.;B=abs(B/16.-A*A); float e=B.r+B.g+B.b; if(e<best){best=e;o=A;} }
+        for(int i=0;i<4;i++)for(int j=0;j<4;j++){ vec3 k=g(p+m*(d*vec2(float(i),float(j)))*px*s*K); A+=k;B+=k*k; } A/=16.;B=abs(B/16.-A*A); float e=B.r+B.g+B.b; if(e<best){best=e;o=A;} }
       gl_FragColor=vec4(o,1.); }`);
   const paper = pass({t: {value: rt1.texture}, px: {value: new THREE.Vector2()}, s: {value: 1}}, `
     void main(){ vec3 c=texture2D(t,v).rgb; vec2 e=px*s*1.3; vec3 b=vec3(0.),hi=vec3(0.);
@@ -171,7 +183,7 @@ export function mountDesk(canvas, active) {
 
   /* ── 镜头：坐在桌前，低头是手帐，抬眼是海 ── */
   const cam = new THREE.PerspectiveCamera(45, 1, 1, 90); let zoom = 0, goal = 0, W0 = 0, H0 = 0;
-  let dpr = Math.min(devicePixelRatio || 1, 1.6);
+  let dpr = Math.min(devicePixelRatio || 1, 2);
   const size = () => {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (w === W0 && h === H0) return;

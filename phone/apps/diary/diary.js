@@ -103,7 +103,8 @@ export function open() {
   let desk = null, left = false, going = false;
   // 等打开的动画放完再搭场景（加载失败也等），不然会卡；这之前先放同一个画面的图
   const load = import('./desk.js'); load.catch(() => {});
-  new Promise(r => setTimeout(r, 620)).then(() => load).then(m => {
+  new Promise(r => setTimeout(r, 620)).then(() => load).then(async m => {
+    await m.ready;
     if (left) return;
     desk = m.mountDesk(canvas, () => shell.visible && !document.hidden && nav.top()?.el === el && !el.closest('.is-locked'));
     canvas.classList.add('is-on');
