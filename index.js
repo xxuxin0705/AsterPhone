@@ -147,8 +147,12 @@ async function updateNow() {
 
 async function load() {
     try {
-        const res = await fetch(PHONE + 'index.html', { cache: 'no-cache' });
-        const html = await res.text();
+        const [page, { version = '' }] = await Promise.all([
+            fetch(PHONE + 'index.html', { cache: 'no-cache' }).then(x => x.text()),
+            fetch(BASE + 'manifest.json', { cache: 'no-cache' }).then(x => x.json()).catch(() => ({})),
+        ]);
+        // 样式地址带上版本号：不然更新后浏览器还拿缓存里的旧样式配新代码，页面会散架
+        const html = page.replace(/\.css(\?v=[^"]*)?"/g, `.css?v=${version}"`);
         iframe.srcdoc = '<!doctype html><html class="as-embedded"><head><meta charset="utf-8">'
             + `<base href="${PHONE}"></head><body>${html}</body></html>`;
     } catch (err) {
