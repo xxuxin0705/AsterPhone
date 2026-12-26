@@ -141,7 +141,7 @@ export function open() {
     if (going || !desk) return;
     const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) * canvas.clientWidth / r.width, y = (e.clientY - r.top) * canvas.clientHeight / r.height;
     if (desk.onFrame(x, y)) { if (!state.diary.framed) { state.diary.framed = true; commit('diary'); } photos(el, x, y, now(), choose); return; }
-    if (!desk.onBook(x, y)) return;
+    if (desk.poke(x, y) || !desk.onBook(x, y)) return;
     const b = now(); if (!b) { addBook(choose); return; }
     going = true; desk.zoomIn(() => nav.push(shelf(b.who)));
   });

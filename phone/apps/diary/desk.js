@@ -24,6 +24,13 @@ export function mountDesk(canvas, active, look) {
   // 反光那份环境贴图只要镜面的，不要它再照亮一遍
   const shiny = m => { const f = m.onBeforeCompile; m.envMap = ENV; glossy.push(m); m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n iblIrradiance = vec3(0.);'); }; const key = m.customProgramCacheKey; m.customProgramCacheKey = () => key() + 'shiny'; return m; };
 
+  /* ── 点一下会动 ── */
+  // things：能点的东西（几个球罩着它，点得不准也算）；springs：拨一下来回晃到停；acts：放一遍的动作
+  const things = [], springs = [], acts = new Set(), shadow = () => { renderer.shadowMap.needsUpdate = true; };
+  const thing = (balls, fn) => things.push({ balls, fn });
+  const spring = (k, c, set) => { const o = { a: 0, v: 0, step: dt => { if (!o.a && !o.v) return; for (let i = 0; i < 4; i++){ o.v -= (o.a * k + o.v * c) * dt / 4; o.a += o.v * dt / 4; } if (Math.abs(o.a) < .003 && Math.abs(o.v) < .03){ o.a = o.v = 0; touch(); } set(o.a); } }; springs.push(o); return v => { const w = o.v + (o.a > 0 ? v : -v); o.v = Math.max(-v * 1.3, Math.min(v * 1.3, w)); }; };
+  const act = (len, f) => { const o = { t: 0, on: false, step: dt => { o.t = Math.min(len, o.t + dt); f(o.t / len); if (o.t === len){ o.on = false; acts.delete(o); } } }; return () => { if (o.on) return false; o.t = 0; o.on = true; acts.add(o); return true; }; };
+
   /* ── 颜料：每种颜色里都有深浅不匀的水痕 ── */
   const NOISE = `float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
   float n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
@@ -124,8 +131,15 @@ export function mountDesk(canvas, active, look) {
   const facing = dir => { const q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), dir.clone().normalize()); return (x, y, z) => V(x, y, z).applyQuaternion(q); };
   const flower = (p, dir, s, col, heart = '#f7c64a', n = 6) => { const to = facing(dir), a0 = R(1); for (let k = 0; k < n; k++){ const a = a0 + k / n * 2 * PI + R(-.08, .08), d = to(Math.cos(a), Math.sin(a), .28); petal(p.clone().addScaledVector(d, s * .42), d, to(-Math.cos(a) * .3, -Math.sin(a) * .3, 1), s * R(.52, .6), s * R(.74, .84), pick(col)); }
     petal(p.clone().addScaledVector(dir, s * .16), to(0, 1, 0), to(0, 0, 1), s * .34, s * .34, heart); for (let k = 0; k < 6; k++) petal(p.clone().add(to(Math.cos(k * 1.047) * s * .17, Math.sin(k * 1.047) * s * .17, s * .2)), to(0, 1, 0), to(0, 0, 1), s * .1, s * .1, '#c97a35'); };
-  const vine = (p, len, dx, s, kind = 'leaf') => { let q = p.clone(); const n = len / .34 | 0, line = [q]; for (let i = 0; i < n; i++){ q = q.clone().add(V(dx * .1 + R(-.13, .13), -.34, R(-.05, .06))); line.push(q); for (let k = 0; k < 2; k++) put(kind, q, V(R(-1, 1), -R(.2, .9), R(.1, .8)), R(-.6, .6), s * R(.7, 1.1), s * R(.8, 1.15), pick(G1)); } tube(line, .022, '#6f9c5e').castShadow = false; };
+  const vine = (p, len, dx, s, kind, to) => { let q = p.clone(); const n = len / .34 | 0, line = [q]; for (let i = 0; i < n; i++){ q = q.clone().add(V(dx * .1 + R(-.13, .13), -.34, R(-.05, .06))); line.push(q); for (let k = 0; k < 2; k++) put(kind, q, V(R(-1, 1), -R(.2, .9), R(.1, .8)), R(-.6, .6), s * R(.7, 1.1), s * R(.8, 1.15), pick(G1)); } tube(line, .022, '#6f9c5e', to).castShadow = false; };
   const blades = (p, n, len, w, cols, up = 1.2) => { for (let i = 0; i < n; i++){ const a = i / n * 2 * PI + R(.5), d = V(Math.cos(a), up * R(.6, 1.7), Math.sin(a)).normalize(); const L = len * R(.7, 1.1); put('leaf', p, d, Math.atan2(d.x, d.z) + R(-.3, .3), w * R(.8, 1.2), L, pick(cols)); } };
+
+  // 攒好的叶子花瓣变成一组：绕着 p 这个根晃（里面的坐标还是整个场景的）
+  const plantM = {}, kinds = { leaf: leafG, petal: petalG, dot: dotG, vine: leafG };
+  const plant = p => { const g = group(p.x, p.y, p.z), n = new THREE.Group(); n.position.copy(p).negate(); g.add(n); return [g, n]; };
+  const grow = n => { for (const k in kinds){ const B = batch[k]; if (!B.length) continue; batch[k] = [];
+    const m = new THREE.InstancedMesh(kinds[k], plantM[k] ||= wash(new PM({vertexColors: true, color: k === 'vine' ? '#a9bfae' : '#ffffff', side: THREE.DoubleSide, roughness: k === 'petal' ? .7 : .5, clearcoat: k === 'petal' ? 0 : .3, clearcoatRoughness: .35, emissive: k === 'petal' ? '#5a3a34' : '#1e3a18', emissiveIntensity: .5, userData: {noAO: 1, bump: .35}}), .8, k === 'leaf' || k === 'vine' ? 'transformed.x += sin(uT*1.3+instanceMatrix[3].x*2.+instanceMatrix[3].y)*.05*position.y;' : ''), B.length);
+    B.forEach(([M, c], i) => { m.setMatrixAt(i, M); m.setColorAt(i, new THREE.Color(c)); }); m.castShadow = m.receiveShadow = k !== 'vine'; m.frustumCulled = false; n.add(m); } };
 
   /* ── 纱帘 ── */
   const lace = tex(512, 1024, (x, w, h) => { x.fillStyle = 'rgba(255,255,255,.66)'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; for (let i = 0; i < 260; i++){ const px = R(w), py = R(h), r = R(3, 8); for (let k = 0; k < 5; k++){ x.beginPath(); x.arc(px + Math.cos(k * 1.256) * r, py + Math.sin(k * 1.256) * r, r * .6, 0, 7); x.fill(); } } x.fillRect(0, h - 60, w, 60); for (let i = 0; i < 22; i++){ x.beginPath(); x.arc(i * 24, h - 60, 13, 0, 7); x.fill(); } });
@@ -179,18 +193,30 @@ export function mountDesk(canvas, active, look) {
   const dots = (x, w) => { for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++){ x.beginPath(); x.arc(16 + i * 64 + j * 32, 34 + j * 60, 13, 0, 7); x.fill(); } }, bars = (x, w, h) => { for (let i = 0; i < 8; i++) x.fillRect(i * 64, 0, 26, h); },
     grid = (x, w, h) => { x.globalAlpha = .55; for (let i = 0; i < 8; i++) x.fillRect(i * 64, 0, 22, h); x.fillRect(0, 20, w, 22); x.fillRect(0, 84, w, 22); }, posy = x => { for (let i = 0; i < 6; i++){ const a = 42 + i * 85, b = i % 2 ? 84 : 44; for (let k = 0; k < 5; k++) dab(x, a + Math.cos(k * 1.256) * 17, b + Math.sin(k * 1.256) * 17, 13, 11, 0, '#fff'); dab(x, a, b, 9, 9, 0, '#f7c64a'); } };
   const coil = tex(256, 256, x => { x.fillStyle = '#f2f4f8'; x.fillRect(0, 0, 256, 256); for (let r = 80; r < 128; r += 7){ x.strokeStyle = 'rgba(120,140,185,.5)'; x.lineWidth = 2; x.beginPath(); x.arc(128, 128, r, 0, 7); x.stroke(); } });
-  const roll = (x, y, z, c, f, ry = 0) => { const g = group(x, y, z, ry), r = .46, h = .35; add(new THREE.CylinderGeometry(r, r, h, 36, 1, true), fine({map: tapeT(c, f, 2)}), 0, h / 2, 0, g); add(new THREE.RingGeometry(.3, r, 36), fine({map: coil, color: c}), 0, h, 0, g).rotation.x = -PI / 2; add(new THREE.RingGeometry(.255, .31, 36), mat('#c79a6c', .5), 0, h + .005, 0, g).rotation.x = -PI / 2; add(new THREE.CylinderGeometry(.255, .255, h, 24, 1, true), mat('#d9b98c', .5, {side: THREE.DoubleSide}), 0, h / 2, 0, g); };
-  roll(2.75, TOP, 3.9, '#f29b84', dots); roll(2.79, TOP + .35, 3.88, '#fbc968', bars, 1); roll(2.72, TOP + .7, 3.92, '#83c5c0', grid, 2); roll(2.85, TOP + .02, 5.3, '#9fb1ea', posy, 1.4);
+  const roll = (x, y, z, c, f, ry = 0) => { const g = group(x, y, z, ry), r = .46, h = .35; add(new THREE.CylinderGeometry(r, r, h, 36, 1, true), fine({map: tapeT(c, f, 2)}), 0, h / 2, 0, g); add(new THREE.RingGeometry(.3, r, 36), fine({map: coil, color: c}), 0, h, 0, g).rotation.x = -PI / 2; add(new THREE.RingGeometry(.255, .31, 36), mat('#c79a6c', .5), 0, h + .005, 0, g).rotation.x = -PI / 2; add(new THREE.CylinderGeometry(.255, .255, h, 24, 1, true), mat('#d9b98c', .5, {side: THREE.DoubleSide}), 0, h / 2, 0, g); return g; };
+  const stack = [roll(2.75, TOP, 3.9, '#f29b84', dots), roll(2.79, TOP + .35, 3.88, '#fbc968', bars, 1), roll(2.72, TOP + .7, 3.92, '#83c5c0', grid, 2)], one = roll(2.85, TOP + .02, 5.3, '#9fb1ea', posy, 1.4);
+  // 跳一下、在空中转一圈；叠着的越上面跳得越高
+  const hop = (list, high) => { const y0 = list.map(g => g.position.y), r0 = list.map(g => g.rotation.y); return act(.62, t => { const e = t * t * (3 - 2 * t); list.forEach((g, i) => { g.position.y = y0[i] + Math.sin(PI * t) * high * (i + 1); g.rotation.y = r0[i] + (t < 1 ? e * 2 * PI * (i % 2 ? -1 : 1) : 0); }); touch(); }); };
+  thing([[2.75, TOP + .6, 3.9, .66]], hop(stack, .22)); thing([[2.85, TOP + .2, 5.3, .6]], hop([one], .5));
   add(new THREE.PlaneGeometry(1.25, .35), fine({map: tapeT('#9fb1ea', posy, .7)}), 2.6, TOP + .05, 5.8).rotation.set(-PI / 2, 0, .12);
-  const pen = (x, z, a, c, cap) => { const g = group(x, TOP + .1, z, a), rod = (r, l, m, at) => { add(new THREE.CylinderGeometry(r, r, l, 14), m, at, 0, 0, g).rotation.z = PI / 2; };
-    const body = fine({color: c}), dark = fine({color: cap}), steel = fine({color: '#f3ead6'}); rod(.08, 1.15, body, .12); rod(.095, .62, dark, -.6); rod(.1, .06, steel, -.27); rod(.085, .05, steel, .5); rod(.07, .1, dark, -.95); box(.5, .03, .05, steel, -.62, .105, 0, g);
-    const tip = add(new THREE.ConeGeometry(.08, .28, 14), steel, .83, 0, 0, g); tip.rotation.z = -PI / 2; const nib = add(new THREE.ConeGeometry(.026, .1, 8), dark, .97, 0, 0, g); nib.rotation.z = -PI / 2; };
+  const pen = (x, z, a, c, cap) => { const g = group(x, TOP + .1, z, a), turn = new THREE.Group(), rod = (r, l, m, at) => { add(new THREE.CylinderGeometry(r, r, l, 14), m, at, 0, 0, turn).rotation.z = PI / 2; }; g.add(turn);
+    const body = fine({color: c}), dark = fine({color: cap}), steel = fine({color: '#f3ead6'}); rod(.08, 1.15, body, .12); rod(.095, .62, dark, -.6); rod(.1, .06, steel, -.27); rod(.085, .05, steel, .5); rod(.07, .1, dark, -.95); box(.5, .03, .05, steel, -.62, .105, 0, turn);
+    const tip = add(new THREE.ConeGeometry(.08, .28, 14), steel, .83, 0, 0, turn); tip.rotation.z = -PI / 2; const nib = add(new THREE.ConeGeometry(.026, .1, 8), dark, .97, 0, 0, turn); nib.rotation.z = -PI / 2;
+    const push = spring(42, 4.2, k => { turn.position.z = k; turn.rotation.x = k / .1; touch(); }), dx = Math.cos(a), dz = -Math.sin(a); thing([-.8, 0, .8].map(k => [x + dx * k, TOP + .1, z + dz * k, .3]), () => push(1.1)); };
   pen(-3.15, 4.6, 1.15, '#f2b84e', '#e08a4a'); pen(-2.85, 5.0, 1.3, '#6fa6d8', '#3f74ae');
   /* 台灯 */
+  let glow = null;
   { const g = group(-2.75, TOP, 1.8); g.scale.setScalar(.86); lathe([[0, 0], [.76, 0], [.78, .08], [.72, .13], [.7, .2], [.42, .28], [.3, .36], [.16, .5], [.1, .7], [.1, 1.15], [.19, 1.25], [.21, 1.36], [.19, 1.47], [.09, 1.58], [.08, 4]], brass, 0, 0, 0, g);
-    const s = new THREE.CylinderGeometry(.72, 1.36, 1.55, 96, 1, true), p = s.attributes.position; for (let i = 0; i < p.count; i++){ const k = 1 + (i % 97 % 2 ? .035 : -.03); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } s.computeVertexNormals(); add(s, wash(new PM({color: '#7fb9dc', side: THREE.DoubleSide, roughness: .95, sheen: .4, sheenRoughness: .6, sheenColor: '#cfe8ff', emissive: '#3f78a8', emissiveIntensity: .25}), .8), 0, 3.2, 0, g);
+    const s = new THREE.CylinderGeometry(.72, 1.36, 1.55, 96, 1, true), p = s.attributes.position; for (let i = 0; i < p.count; i++){ const k = 1 + (i % 97 % 2 ? .035 : -.03); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k); } s.computeVertexNormals(); const shadeM = add(s, wash(new PM({color: '#7fb9dc', side: THREE.DoubleSide, roughness: .95, sheen: .4, sheenRoughness: .6, sheenColor: '#cfe8ff', emissive: '#3f78a8', emissiveIntensity: .25}), .8), 0, 3.2, 0, g).material;
     for (const [r2, y] of [[.73, 3.97], [1.38, 2.43]]) add(new THREE.TorusGeometry(r2, .05, 8, 56), fine({color: '#f6f1e4'}), 0, y, 0, g).rotation.x = PI / 2;
-    for (const a of [0, PI / 3, -PI / 3]){ const o = add(new THREE.CylinderGeometry(.02, .02, 1.42, 6), brass, 0, 3.95, 0, g); o.rotation.set(0, a, PI / 2); } lathe([[0, 0], [.1, .02], [.07, .1], [.12, .2], [.08, .3], [0, .34]], brass, 0, 3.96, 0, g); }
+    for (const a of [0, PI / 3, -PI / 3]){ const o = add(new THREE.CylinderGeometry(.02, .02, 1.42, 6), brass, 0, 3.95, 0, g); o.rotation.set(0, a, PI / 2); } lathe([[0, 0], [.1, .02], [.07, .1], [.12, .2], [.08, .3], [0, .34]], brass, 0, 3.96, 0, g);
+    // 亮度一直在（0 = 关着），开灯时不用重新编译，不会卡一下
+    const bulb = new THREE.PointLight('#ffb45e', 0, 9, 1.6); bulb.position.set(0, 2.6, .1); g.add(bulb);
+    const lampB = add(new THREE.SphereGeometry(.26, 20, 14), new THREE.MeshBasicMaterial({color: '#e9eef2'}), 0, 3.05, 0, g); lampB.castShadow = false;
+    const halo = new THREE.Sprite(new THREE.SpriteMaterial({map: tex(256, 256, x => { const k = x.createRadialGradient(128, 128, 0, 128, 128, 128); k.addColorStop(0, 'rgba(255,214,140,.95)'); k.addColorStop(.35, 'rgba(255,196,110,.42)'); k.addColorStop(1, 'rgba(255,190,100,0)'); x.fillStyle = k; x.fillRect(0, 0, 256, 256); }), transparent: true, depthWrite: false, depthTest: false, opacity: 0})); halo.position.set(0, 2.9, .3); halo.scale.setScalar(6.4); halo.renderOrder = 4; g.add(halo);
+    const cloth0 = shadeM.color.clone(), cloth1 = new THREE.Color('#2fb2d6'), cold = new THREE.Color('#3f78a8'), warm = new THREE.Color('#8fd2ff'), dim = new THREE.Color('#e9eef2'), hot = new THREE.Color('#fff0c8').multiplyScalar(2.4);
+    let lit = false, k = 0; glow = dt => { const to = lit ? 1 : 0; if (k === to) return; k += Math.sign(to - k) * Math.min(Math.abs(to - k), dt / .28); bulb.intensity = k * 19; shadeM.color.lerpColors(cloth0, cloth1, k); halo.material.opacity = k * .6; shadeM.emissive.lerpColors(cold, warm, k); shadeM.emissiveIntensity = .25 + k * .3; lampB.material.color.lerpColors(dim, hot, k); };
+    thing([[-2.75, TOP + 2.7, 1.8, 1.25], [-2.75, TOP + .5, 1.8, .7]], () => { lit = !lit; }); }
   /* 玻璃：正对着看几乎全透，越到边上越实，左边一道亮光 */
   const glass = new THREE.ShaderMaterial({transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: 'varying vec3 n,e; void main(){ vec4 p=modelViewMatrix*vec4(position,1.); n=normalize(normalMatrix*normal); e=normalize(-p.xyz); gl_Position=projectionMatrix*p; }',
     fragmentShader: 'varying vec3 n,e; void main(){ vec3 N=normalize(n); float r=pow(max(0.,1.-abs(dot(N,normalize(e)))),1.7), s=(1.-smoothstep(0.,.09,abs(N.x+.62)))*.85; gl_FragColor=vec4(mix(vec3(.62,.83,.9),vec3(1.),s),clamp(.1+r*.95+s,0.,.95)); }'});
@@ -218,18 +244,55 @@ export function mountDesk(canvas, active, look) {
   }
 
   /* 水杯（牛奶） */
-  { const g = group(2.65, TOP, 1.85); lathe([[0, .07], [.35, .07], [.4, .86]], mat('#fffaf0', .3), 0, 0, 0, g); add(new THREE.CircleGeometry(.4, 32), mat('#fff3df', .3), 0, .86, 0, g).rotation.x = -PI / 2; clear(lathe([[0, 0], [.4, 0], [.42, .08], [.48, 1.25]], glass, 0, 0, 0, g));
+  { const g = group(2.65, TOP, 1.85), sway = spring(190, 5, a => { g.rotation.set(a * .5, 0, a); shadow(); }); thing([[2.65, TOP + .6, 1.85, .75]], () => sway(1.6)); lathe([[0, .07], [.35, .07], [.4, .86]], mat('#fffaf0', .3), 0, 0, 0, g); add(new THREE.CircleGeometry(.4, 32), mat('#fff3df', .3), 0, .86, 0, g).rotation.x = -PI / 2; clear(lathe([[0, 0], [.4, 0], [.42, .08], [.48, 1.25]], glass, 0, 0, 0, g));
     for (const [r2, y, k] of [[.48, 1.25, .028], [.4, .87, .016], [.4, .03, .03]]) add(new THREE.TorusGeometry(r2, k, 8, 36), fine({color: '#f7fdff'}), 0, y, 0, g).rotation.x = PI / 2; }
   seed = -1293219425;   // 后面的盆栽、藤、树影还照原来的随机数摆
   /* 窗台的盆栽 */
   const pot = (x, y, z, s, c = '#d98f68') => { lathe([[0, 0], [.5 * s, 0], [.66 * s, 1.0 * s], [.76 * s, 1.0 * s], [.76 * s, 1.25 * s], [.62 * s, 1.25 * s], [.6 * s, 1.1 * s], [0, 1.1 * s]], c === '#d98f68' ? clay : PHY(c, {roughness: .25, clearcoat: .9, clearcoatRoughness: .1, envMapIntensity: .5}, .1, .4), x, y, z); add(new THREE.CircleGeometry(.6 * s, 24), PHY('#7a5a47', {roughness: 1}, 2.4, 2), x, y + 1.12 * s, z).rotation.x = -PI / 2; add(new THREE.TorusGeometry(.665 * s, .02, 6, 32), mat('#ffffff', .5, {transparent: true, opacity: .45}), x, y + .8 * s, z).rotation.x = PI / 2; return V(x, y + 1.1 * s, z); };
-  { let p = pot(-1.1, W.y0 + .06, .8, .66); blades(p, 14, 1.5, .5, G2, 1.4); for (let i = 0; i < 6; i++){ const q = p.clone().add(V(R(-.8, .8), R(1.2, 2.1), R(-.1, .5))); tube([p, q], .025, '#6b9c5c'); flower(q, V(R(-.4, .4), .3, 1), .62, ['#fff', '#fdf3ff', '#e9e2fb']); }
-    p = pot(.75, W.y0 + .06, .8, .52, '#e6e9f2'); blades(p, 20, 1.15, .3, G1, 1.6); }
+  { const p = pot(-1.1, W.y0 + .06, .8, .66), [g, n] = plant(p); blades(p, 14, 1.5, .5, G2, 1.4); for (let i = 0; i < 6; i++){ const q = p.clone().add(V(R(-.8, .8), R(1.2, 2.1), R(-.1, .5))); tube([p, q], .025, '#6b9c5c', n); flower(q, V(R(-.4, .4), .3, 1), .62, ['#fff', '#fdf3ff', '#e9e2fb']); }
+    grow(n); const sway = spring(95, 2.4, a => { g.rotation.set(a * .35, 0, a); shadow(); }); thing([[-1.1, 12.7, 1.1, 1.15], [-1.1, 10.9, .8, .6]], () => sway(1.7)); }
+  { const p = pot(.75, W.y0 + .06, .8, .52, '#e6e9f2'), [g, n] = plant(p); blades(p, 20, 1.15, .3, G1, 1.6); grow(n); const sway = spring(170, 3.2, a => { g.rotation.set(-a * .3, 0, a); shadow(); }); thing([[.75, 11.5, .8, .65], [.75, 10.6, .8, .5]], () => sway(3)); }
   seed = -67429585;
   /* 窗顶垂下来的藤 */
-  for (let i = 0; i < 14; i++){ const u = i / 13, x = W.x0 + .3 + u * (ww - .6), e = Math.abs(u * 2 - 1); vine(V(x, 20.6, -1.1), .6 + e ** 2.2 * 5.6 + R(1.2), 0, .46, 'vine'); }
+  const ivy = new THREE.Group(); scene.add(ivy); ivy.matrixAutoUpdate = false;
+  for (let i = 0; i < 14; i++){ const u = i / 13, x = W.x0 + .3 + u * (ww - .6), e = Math.abs(u * 2 - 1); vine(V(x, 20.6, -1.1), .6 + e ** 2.2 * 5.6 + R(1.2), 0, .46, 'vine', ivy); }
+  grow(ivy); { const sway = spring(13, 1.1, a => { ivy.matrix.set(1, -a, 0, a * 20.6, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1); ivy.matrixWorldNeedsUpdate = true; });   // 越往下荡得越开
+    thing([[-2.8, 18.4, -1, 1.1], [-2.9, 16.4, -1, .8], [-1.3, 19.3, -1, .9], [1.4, 19.5, -1, .8], [3, 18.6, -1, 1.1], [3.4, 16.6, -1, .8]], () => sway(.22)); }
 
-  for (const [k, g] of [['leaf', leafG], ['petal', petalG], ['dot', dotG], ['vine', leafG]]){ const B = batch[k], m = new THREE.InstancedMesh(g, wash(new PM({vertexColors: true, color: k === 'vine' ? '#a9bfae' : '#ffffff', side: THREE.DoubleSide, roughness: k === 'petal' ? .7 : .5, clearcoat: k === 'petal' ? 0 : .3, clearcoatRoughness: .35, emissive: k === 'petal' ? '#5a3a34' : '#1e3a18', emissiveIntensity: .5, userData: {noAO: 1, bump: .35}}), .8, k === 'leaf' || k === 'vine' ? 'transformed.x += sin(uT*1.3+instanceMatrix[3].x*2.+instanceMatrix[3].y)*.05*position.y;' : ''), B.length); B.forEach(([M, c], i) => { m.setMatrixAt(i, M); m.setColorAt(i, new THREE.Color(c)); }); m.castShadow = m.receiveShadow = k !== 'vine'; m.frustumCulled = false; scene.add(m); }
+
+  let live = null;
+  /* ── 窗台上的小鸟：一层一层往外叠的绒毛 ── */
+  const furM = (len, dens, n) => { const m = new THREE.MeshLambertMaterial({vertexColors: true, emissive: '#8a6238', emissiveIntensity: .3}); m.onBeforeCompile = s => { s.uniforms.uT = uT;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float fl; varying float vL; varying vec3 vO; uniform float uT;').replace('#include <begin_vertex>', `#include <begin_vertex>\n vL=float(gl_InstanceID)/${n - 1}.; vO=position; transformed+=normalize(normal+vec3(sin(uT*1.7+position.y*6.)*.12,-.55,0.)*vL)*vL*fl*${len};`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vL; varying vec3 vO;\n' + NOISE).replace('#include <color_fragment>', `#include <color_fragment>\n { vec3 p=vO*${dens}.; float w=n3(p)*.7+n3(p*2.3+5.)*.3; if(vL>.01&&w<.2+vL*.52) discard; diffuseColor.rgb*=.86+vL*.24+(w-.5)*.2; }`).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=0.;'); }; m.customProgramCacheKey = () => 'fur' + len + dens; return m; };
+  const FUR = 18, longFur = furM('.17', 34, FUR), wingFur = furM('.07', 36, FUR);
+  // 一团毛：椭球捏一下形状，每个点有自己的颜色和毛长
+  const fluff = (rx, ry, rz, m, look, p, x, y, z, bend) => { const g = new THREE.SphereGeometry(1, 48, 32), q = g.attributes.position, c = new Float32Array(q.count * 3), fl = new Float32Array(q.count), k = new THREE.Color();
+    for (let i = 0; i < q.count; i++){ const d = V(q.getX(i), q.getY(i), q.getZ(i)), [col, l] = look(d); k.set(col); k.toArray(c, i * 3); fl[i] = l; d.set(d.x * rx, d.y * ry, d.z * rz); bend && bend(d); q.setXYZ(i, d.x, d.y, d.z); }
+    g.computeVertexNormals(); g.setAttribute('color', new THREE.BufferAttribute(c, 3)); g.setAttribute('fl', new THREE.BufferAttribute(fl, 1));
+    const o = new THREE.InstancedMesh(g, m, FUR), I = new THREE.Matrix4(); for (let i = 0; i < FUR; i++) o.setMatrixAt(i, I); o.position.set(x, y, z); o.castShadow = true; o.frustumCulled = false; p.add(o); return o; };
+  const mix = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), Math.max(0, Math.min(1, t)));
+  const bird = group(3.3, W.y0 + .08, .85, -.32); bird.scale.setScalar(.98); {
+    const YEL = '#ffd985', PALE = '#fff6e2', FLOOR = -.1, torso = new THREE.Group(), head = new THREE.Group(); bird.add(torso); torso.add(head); torso.position.y = FLOOR;
+    const feet = new THREE.Group(); bird.add(feet); const foot = fine({color: '#f0935a'}); for (const s of [-1, 1]) for (const a of [-.45, 0, .45]){ const o = add(new THREE.CapsuleGeometry(.026, .13, 4, 8), foot, s * .17 + Math.sin(a) * .08, .03, .36 + Math.cos(a) * .08, feet); o.rotation.set(PI / 2, 0, -a); }
+    fluff(.45, .42, .46, longFur, d => [mix(YEL, PALE, (d.z * .9 - d.y * .5 + .1) * 1.5), .85 + .15 * Math.abs(d.x)], torso, 0, .5, 0);
+    fluff(.13, .05, .34, wingFur, d => ['#f3bd62', 1], torso, 0, .42, -.56).rotation.x = .35;
+    head.position.set(0, .82, .08);
+    const spots = [V(-.44, .12, .88), V(.44, .12, .88), V(0, -.06, 1)].map(v => v.normalize()), cheeks = [V(-.68, -.22, .7), V(.68, -.22, .7)].map(v => v.normalize());
+    fluff(.38, .355, .37, longFur, d => { const n = Math.min(...spots.map(v => v.distanceTo(d))), c = Math.min(...cheeks.map(v => v.distanceTo(d))); return [mix(mix(YEL, PALE, (d.z - .35 - d.y * .75) * 1.8), '#ff9c86', (.36 - c) * 4.2), Math.min(1, .16 + Math.max(0, n - .14) * 1.7) * .85]; }, head, 0, .16, 0);
+    const dark = fine({color: '#2b2130', roughness: .12, clearcoat: 1, envMapIntensity: .7}), white = new THREE.MeshBasicMaterial({color: '#ffffff'}), eyes = [];
+    for (const v of spots.slice(0, 2)){ const e = new THREE.Group(); e.position.set(v.x * .385, v.y * .36 + .16, v.z * .375); head.add(e); eyes.push(e); add(new THREE.SphereGeometry(.062, 20, 14), dark, 0, 0, 0, e); const w = add(new THREE.SphereGeometry(.019, 10, 8), white, -.018, .032, .05, e); w.castShadow = w.receiveShadow = false; }
+    const beak = fine({color: '#f58a4b'}); for (const [y, h, r] of [[.15, .17, .075], [.115, .13, .058]]){ const o = add(new THREE.ConeGeometry(r, h, 14), beak, 0, y, .4, head); o.rotation.x = PI / 2 + .12; o.scale.z = .62; }
+    for (const [a, l] of [[-.5, .15], [0, .2], [.5, .14]]){ const o = add(new THREE.ConeGeometry(.028, l, 6), mat('#ffd985', .4), Math.sin(a) * .06, .57, -.02, head); o.rotation.set(-.35, 0, -a); }
+    const wings = [-1, 1].map(s => { const w = new THREE.Group(); w.position.set(s * .43, .68, -.02); torso.add(w); fluff(.085, .29, .23, wingFur, d => [mix('#ffd07a', '#eda652', -d.y * .9), 1], w, s * .03, -.2, -.03, d => { const t = Math.max(0, -d.y / .29); d.z = d.z * (1 - t * .45) - t * t * .12; }); w.rotation.z = s * .16; return w; });
+    // 平时：喘气、眨眼、偶尔转转头
+    let wait = 2.5, look = 0, to = 0, blink = 0, tilt = 0, nth = 0; const bell = t => Math.min(1, t / .14, (1 - t) / .2), ease = t => t * t * (3 - 2 * t);
+    const nod = act(1.5, t => { tilt = ease(Math.max(0, bell(t))); shadow(); });
+    const flap = act(1.05, t => { const up = Math.sin(PI * t), beat = Math.sin(t * PI * 11); torso.position.y = FLOOR + up * .34; torso.rotation.x = -up * .1; feet.position.set(0, up * .3, -up * .12); const open = Math.min(1, t / .1, (1 - t) / .16); wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (.16 + Math.max(0, open) * (1.35 + beat * .75)); }); shadow(); });
+    live = dt => { if (!still){ if ((wait -= dt) < 0){ wait = 1.6 + Math.random() * 3; blink = .16; to = Math.random() < .5 ? 0 : Math.random() * 1.1 - .6; } torso.scale.set(1, 1 + Math.sin(uT.value * 2.6) * .012, 1); }
+      blink = Math.max(0, blink - dt); eyes.forEach(e => { e.scale.y = blink ? .12 : 1; }); look += (to - look) * Math.min(1, dt * 9); head.rotation.set(-.3, look * (1 - tilt), tilt * .55); };
+    thing([[3.3, W.y0 + .75, .85, .85]], () => { if ((nth % 2 ? flap : nod)()) nth++; });
+  }
 
   /* ── 出图：场景画进 rt，再压上贴桌的暗影、调色 ── */
   const rt = new THREE.WebGLRenderTarget(4, 4, {type: THREE.HalfFloatType, samples: 4}), cam = new THREE.PerspectiveCamera(45, 1, 1, 90), gtao = new GTAOPass(scene, cam, 4, 4);
@@ -278,10 +341,11 @@ export function mountDesk(canvas, active, look) {
     raf = requestAnimationFrame(loop);
     if (t - last < 30 || !active() || !canvas.clientWidth) return;
     const gap = t - last, dt = Math.min(.1, gap / 1000); last = t;
-    // 手机带不动就把画面调粗一档：连着 30 帧平均超过 45 毫秒
-    if (dpr > 1 && gap < 500 && ++seen){ slow += gap; if (seen === 30){ if (slow > 1350){ dpr = Math.max(1, dpr - .3); W0 = 0; } seen = slow = 0; } }
+    // 手机带不动就把画面调粗一档：连着 30 帧平均超过 45 毫秒（点东西正动着的那几秒不算）
+    if (dpr > 1 && gap < 500 && !acts.size && !springs.some(o => o.a || o.v) && ++seen){ slow += gap; if (seen === 30){ if (slow > 1350){ dpr = Math.max(1, dpr - .3); W0 = 0; } seen = slow = 0; } }
     if (!still) uT.value += dt;
     if (flip) turn(dt);
+    glow(dt); live(dt); springs.forEach(o => o.step(dt)); acts.forEach(o => o.step(dt));
     if (wag > 0){ wag = Math.max(0, wag - dt); frame.rotation.z = Math.sin(wag * 16) * .05 * wag; touch(); }
     if (zoom !== goal){ dirty = true; zoom += Math.sign(goal - zoom) * Math.min(Math.abs(goal - zoom), dt / .9); if (zoom === 1 && arrived) arrived(); }
     draw();
@@ -291,7 +355,11 @@ export function mountDesk(canvas, active, look) {
   const gl = renderer.getContext(), dot = new Uint8Array(4); gl.readPixels(canvas.width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
   if (!(dot[0] + dot[1] + dot[2])) throw new Error('这台手机画不出 3D');
   raf = requestAnimationFrame(loop);
+  // 点得不准也算：离手指那条线最近的一个
+  const poke = (x, y) => { const { ray: l } = aim(x, y); let best = 1, hit = null; for (const o of things) for (const [a, b, c, r] of o.balls){ const d = Math.sqrt(l.distanceSqToPoint(V(a, b, c))) / r; if (d < best){ best = d; hit = o; } } hit && hit.fn(); return !!hit; };
   return {
+    /** 点到小东西就让它动一下，点到了返回 true */
+    poke,
     onBook,
     onFrame,
     /** 换一本：{ cover 封面色, ribbon 书签色, deco 页上小花胶带的四个颜色, img 头像, name 名字, col 没头像时的底色 }；fast 是直接换，不翻 */
