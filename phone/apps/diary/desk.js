@@ -306,7 +306,7 @@ export async function mountDesk(canvas, look, night) {
     const flap = act(1.05, t => { const up = Math.sin(PI * t), beat = Math.sin(t * PI * 11); torso.position.y = FLOOR + up * .34; torso.rotation.x = -up * .1; feet.position.set(0, up * .3, -up * .12); const open = Math.min(1, t / .1, (1 - t) / .16); wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * (.16 + Math.max(0, open) * (1.35 + beat * .75)); }); shadow(); });
     // 夜里打瞌睡：闭着眼、头缩进毛里；点它会醒一会儿
     live = dt => { up = Math.max(0, up - dt); const doze = dark && !up; nap += ((doze ? 1 : 0) - nap) * Math.min(1, dt * (doze ? 2.2 : 12)); if (!still){ if ((wait -= dt) < 0){ wait = 1.6 + Math.random() * 3; blink = .16; to = Math.random() < .5 ? 0 : Math.random() * 1.1 - .6; } torso.scale.set(1, 1 + Math.sin(uT.value * (2.6 - nap * 1.3)) * (.012 + nap * .014) - nap * .05, 1); }
-      blink = Math.max(0, blink - dt); const shut = blink > 0 || nap > .5; eyes.forEach((e, i) => { e.visible = !shut; lids[i].visible = shut; }); look += (to - look) * Math.min(1, dt * 9); head.rotation.set(-.3 + nap * .2, look * (1 - tilt) * (1 - nap), tilt * .55 + nap * .1); head.position.y = .82 - nap * .07; };
+      blink = Math.max(0, blink - dt); const shut = blink > 0 || nap > .5; eyes.forEach((e, i) => { e.visible = !shut; lids[i].visible = shut; }); look += (to - look) * Math.min(1, dt * 9); head.rotation.set(-.3 + nap * .2, look * (1 - tilt) * (1 - nap), tilt * .55 + nap * .1); head.position.y = .82 - nap * .07; }; live(0);
     thing([[3.3, W.y0 + .75, .85, .85]], () => { up = 7; if ((nth % 2 ? flap : nod)()) nth++; });
   }
 
