@@ -6,6 +6,7 @@ import { h, fileToDataURL, debounce } from '../../core/util.js';
 import { state, contact, commit, subscribe, friends } from '../../core/store.js';
 import { page, navBtn, sheet, actionSheet, dialog, toast, btn, segmented, textarea, input, field, group, item, toggleItem, icon, empty, pickImage, colorWheel, wheelField } from '../../core/ui.js';
 import * as nav from '../../core/nav.js';
+import { shell } from '../../core/shell.js';
 import * as Dy from '../../core/diary.js';
 import * as M from '../../core/memory.js';
 import { nameOf } from '../chat/engine.js';
@@ -96,7 +97,36 @@ function stick(o, done, tap) {
 /* ---------- 书桌：每本日记躺在桌上；点一本，它立起来、封面翻开，一页一篇，左右拖着翻页 ---------- */
 // 第几本放在桌上哪：离正中横着、竖着几 %（按桌子的宽高），转几度
 const SPOTS = [[0, 12, -5], [-22, -16, 8], [22, -20, -9], [-20, -44, 4], [20, -46, -3]];
+/* 开屏：窗边书桌。点桌上的手帐推近，再进到日记本那一页；3D 开不起来就直接是日记本 */
 export function open() {
+  const canvas = h('canvas.as-dy-win__live'), el = h('section.as-page.as-dy-win', { dataset: { asApp: 'diary', asPage: 'diary-window' } }, h('img', { src: BASE + 'window.webp', alt: '' }), canvas);
+  let desk = null, left = false, going = false;
+  // 等打开的动画放完再搭场景（加载失败也等），不然会卡；这之前先放同一个画面的图
+  const load = import('./desk.js'); load.catch(() => {});
+  new Promise(r => setTimeout(r, 620)).then(() => load).then(m => {
+    if (left) return;
+    desk = m.mountDesk(canvas, () => shell.visible && !document.hidden && nav.top()?.el === el && !el.closest('.is-locked'));
+    canvas.classList.add('is-on');
+    // 切到后台久了，手机会收走 3D 画面：先露出垫着的图，还回来画好了再盖上
+    canvas.addEventListener('webglcontextlost', () => canvas.classList.remove('is-on'));
+    canvas.addEventListener('webglcontextrestored', () => setTimeout(() => canvas.classList.add('is-on'), 300));
+  }).catch(async e => {
+    canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+    if (left) return;
+    log('warn', '日记', '书桌开不起来：' + e.message, e);
+    const s = shelf(); await Promise.all([...s.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
+    if (!left) nav.swap(el, s);
+  });
+  el.addEventListener('click', e => {
+    const r = canvas.getBoundingClientRect();
+    if (going || !desk || !desk.onBook((e.clientX - r.left) * canvas.clientWidth / r.width, (e.clientY - r.top) * canvas.clientHeight / r.height)) return;
+    going = true; desk.zoomIn(() => nav.push(shelf()));
+  });
+  el._onShow = () => { going = false; desk.zoomOut(); };
+  el._onLeave = () => { left = true; if (desk) setTimeout(desk.stop, 450); };
+  return el;
+}
+function shelf() {
   const add = navBtn('plus', '加一本', () => { const list = free(); if (!list.length) { toast('每个人都有一本了'); return; }
     actionSheet('给谁一本日记', list.map(c => ({ value: c.id, label: nameOf(c) }))).then(id => id && bookSheet(null, id, draw)); });
   const p = page({ app: 'diary', id: 'diary-desk', title: '日记', large: true, back: true, cls: 'as-dy-desk', right: [add], onBack: () => (reading ? reading.close() : nav.pop()) });

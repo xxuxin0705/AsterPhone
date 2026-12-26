@@ -4,7 +4,9 @@
 
 ## 一、照搬进来的代码（发布时必须标注）
 
-（现在没有照搬进来的代码。以前的 `server-plugin/qrcode.js`（qrcode-generator，MIT）在 v0.8.6 删掉了。）
+`phone/lib/three.min.js`（日记开屏的 3D 书桌用）：three.js 0.170.0，MIT，https://github.com/mrdoob/three.js ，协议在旁边的 `three.LICENSE.txt`。
+
+（别的没有照搬进来的代码。以前的 `server-plugin/qrcode.js`（qrcode-generator，MIT）在 v0.8.6 删掉了。）
 
 **装插件时下载的开源库**（不在我们仓库里，`npm install` 时下载；发布时在说明里写一句用到了它）：
 

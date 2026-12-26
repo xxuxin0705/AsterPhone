@@ -1,4 +1,10 @@
 /* AsterPhone · 日记（diary） */
+/* 开屏的窗边书桌：先是一张图，3D 画好了淡进来盖住 */
+.as-dy-win { background: #cfe8f2; }
+.as-dy-win > img, .as-dy-win > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.as-dy-win > canvas { opacity: 0; transition: opacity .5s; -webkit-tap-highlight-color: transparent; }
+.as-dy-win > canvas.is-on { opacity: 1; }
+
 /* 书桌铺满整页（顶栏也在上面），顶栏透明 */
 .as-dy-desk { background: #e9e6e1; }
 .as-dy-desk .as-navbar { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; position: relative; z-index: 1; }
