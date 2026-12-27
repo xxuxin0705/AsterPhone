@@ -227,17 +227,13 @@ export async function mountDesk(canvas, look, night, win, tell) {
   const lines = own(19, () => tex(64, 256, (x, w, h) => { x.fillStyle = '#efe7da'; x.fillRect(0, 0, w, h); for (let j = 0; j < h; j += 5){ x.fillStyle = pick(['#cfc3b0', '#d9cfbf', '#bfb29f']); x.globalAlpha = R(.5, 1); x.fillRect(0, j, w, 2); } })); lines.wrapS = lines.wrapT = THREE.RepeatWrapping; lines.repeat.set(1, 2.6); const edge = PHY('#ece6de', {side: THREE.DoubleSide, map: lines, roughness: 1}, .5, .4);
   const JP = V(-.3, TOP + .02, 5.35), J = group(JP.x, JP.y, JP.z, .09), HINGE = .33; J.scale.setScalar(1.18);
   // 左半本挂在书脊的轴上，换人时翻过来合到右半本上，再翻开
-  const half = new THREE.Group(), coverM = PHY('#f8a8b8', {roughness: .5, clearcoat: .3, clearcoatRoughness: .45, envMapIntensity: .3}, 1, .8), ribbon = PHY('#e78aa2', {side: THREE.DoubleSide, roughness: .45}), pages = [];
+  const half = new THREE.Group(), coverM = PHY('#e6d3b3', {roughness: .5, clearcoat: .3, clearcoatRoughness: .45, envMapIntensity: .3}, 1, .8), pages = [];
   half.position.y = HINGE; J.add(half);
   { const w = 1.62, d = 2.3, prof = u => .1 + .2 * Math.sin(PI * Math.min(1, u ** .55)) + .03;
     for (const s of [-1, 1]){ const P = s < 0 ? half : J, y0 = s < 0 ? -HINGE : 0; box(w + .08, .07, d + .14, coverM, s * (w + .08) / 2, y0 + .035, 0, P);
       const g = new THREE.PlaneGeometry(1, 1, 16, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++){ const u = s < 0 ? .5 - p.getX(i) : p.getX(i) + .5, y = p.getY(i); p.setXYZ(i, s * u * w, prof(u), -y * d); } g.computeVertexNormals();
       const m = add(g, wash(new PM({color: '#d3d3d3', roughness: .95, side: THREE.DoubleSide}), .15), 0, y0, 0, P); m.castShadow = false; pages.push([s, m.material]);
-      const sh = new THREE.Shape(); sh.moveTo(0, .07); for (let i = 0; i <= 12; i++) sh.lineTo(s * i / 12 * w, prof(i / 12) - .008); sh.lineTo(s * w, .07); add(new THREE.ExtrudeGeometry(sh, {depth: d, bevelEnabled: false}), edge, 0, y0, -d / 2, P); }
-    // 书签带：从书脊顶上出来，顺着中缝贴着右边那页一直到底，翻过下沿搭在桌布上，末尾剪个燕尾
-    const mid = new THREE.CatmullRomCurve3([[.03, -1.16], [.1, -.6], [.075, 0], [.12, .6], [.1, 1.13], [.11, 1.3], [.17, 1.52], [.15, 1.74]].map(([x, z]) => V(x, 0, z))), N = 60;
-    const g = new THREE.PlaneGeometry(1, 1, 2, N), p = g.attributes.position; for (let i = 0; i < p.count; i++){ const c = i % 3 - 1, t = Math.floor(i / 3) / N, q = mid.getPoint(t), x = q.x + c * .042, k = Math.max(0, Math.min(1, (q.z - 1.12) / .16));
-      p.setXYZ(i, x, (prof(Math.max(.002, x / w)) + .014) * (1 - k * k * (3 - 2 * k)) + .03 * k, q.z - (t === 1 && !c ? .07 : 0)); } g.computeVertexNormals(); add(g, ribbon, 0, 0, 0, J); }
+      const sh = new THREE.Shape(); sh.moveTo(0, .07); for (let i = 0; i <= 12; i++) sh.lineTo(s * i / 12 * w, prof(i / 12) - .008); sh.lineTo(s * w, .07); add(new THREE.ExtrudeGeometry(sh, {depth: d, bevelEnabled: false}), edge, 0, y0, -d / 2, P); } }
 
   await rest();
   /* ── 桌上的小东西 ── */
@@ -285,7 +281,7 @@ export async function mountDesk(canvas, look, night, win, tell) {
       x.fillStyle = col; x.fillRect(m, (h - b) / 2, a, b); x.fillStyle = '#fff'; x.font = '600 170px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText([...name].at(-1), w / 2, h / 2 + 8); return; }
     const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#5aa9e6'); g.addColorStop(1, '#cfeaf7'); x.fillStyle = g; x.fillRect(0, 0, w, h);
     own(31, () => { for (const [cx, cy, z] of [[250, 210, 95], [130, 360, 70], [330, 420, 55]]) for (let i = 0; i < 40; i++){ const t = R(PI); dab(x, cx + Math.cos(t) * z * R(1.2), cy - Math.sin(t) * z * R(.8), z * R(.2, .42), z * R(.16, .32), R(3), i < 12 ? '#d3e6f5' : '#ffffff', .9); } }); });
-  const setLook = c => { const put = (m, t) => { m.map?.dispose(); m.map = t; m.needsUpdate = true; }; coverM.color.set(c.cover); ribbon.color.set(c.ribbon); pages.forEach(([s, m]) => put(m, pageT(s, c))); put(glassy, picT(c.img, c.name, c.col)); };
+  const setLook = c => { const put = (m, t) => { m.map?.dispose(); m.map = t; m.needsUpdate = true; }; coverM.color.set(c.cover); pages.forEach(([s, m]) => put(m, pageT(s, c))); put(glassy, picT(c.img, c.name, c.col)); };
   setLook(look);
   const frame = group(.12, TOP, 2.72, -.05); {
     const w = 1.62, h = 2.02, n = [9, 11], pts = [], bump = (x0, y0, x1, y1, k) => { for (let i = 0; i < k; i++) for (let t = 0; t < 8; t++){ const u = (i + t / 8) / k, o = Math.sin(t / 8 * PI) * .05, L = Math.hypot(x1 - x0, y1 - y0); pts.push(new THREE.Vector2(x0 + (x1 - x0) * u + (y1 - y0) / L * o, y0 + (y1 - y0) * u - (x1 - x0) / L * o)); } };
@@ -441,7 +437,7 @@ export async function mountDesk(canvas, look, night, win, tell) {
     setNight: (on, fast) => { if (on === dark) return; dark = lit = on; if (fast || still){ nk = on ? 1 : 0; dusk(nk); glow(1); } },
     /** 点了这里：'frame' 相框、'book' 手帐、'pen' 笔、'thing' 小东西（自己会动一下）、'' 什么都没点到 */
     tap: (x, y) => (onFrame(x, y) ? 'frame' : poke(x, y) || (onBook(x, y) ? 'book' : '')),
-    /** 换一本：{ cover 封面色, ribbon 书签色, deco 页上小花胶带的四个颜色, img 头像, name 名字, col 没头像时的底色 }；fast 是直接换，不翻 */
+    /** 换一本：{ cover 封面色, deco 页上小花胶带的四个颜色, img 头像, name 名字, col 没头像时的底色 }；fast 是直接换，不翻 */
     setBook: (c, fast) => { if (fast || still){ flip = null; half.rotation.z = 0; setLook(c); touch(); } else flip = {t: flip ? Math.min(flip.t, 1 - flip.t, .45) : 0, c}; },
     wag: () => { if (!still) wag = 1.2; },
     /** 推近手帐，到了会说 'arrived' */

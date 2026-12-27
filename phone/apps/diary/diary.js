@@ -105,7 +105,7 @@ const loadPic = (url, late) => new Promise(res => { if (!url) { res(null); retur
 const inFrame = () => { const k = state.diary.only || (Dy.authors()[0] || {}).key; return k ? Dy.author(k) : null; };
 async function lookOf(a, late) {
   const img = a && await loadPic(a.pic, late);
-  return { cover: '#f8a8b8', ribbon: '#e78aa2', deco: ['#c6b8ea', '#f3a184', '#ffd98a', '#a9d6d2'], img: img && await createImageBitmap(img).catch(() => null), name: a ? a.name : '', col: colorFor(a ? a.name : '') };
+  return { cover: '#e6d3b3', deco: ['#c6b8ea', '#f3a184', '#ffd98a', '#a9d6d2'], img: img && await createImageBitmap(img).catch(() => null), name: a ? a.name : '', col: colorFor(a ? a.name : '') };
 }
 // 搭一次要一两秒，所以退出后先留着，再进来接着用；放着不管就拆掉，把内存还回去
 const KEEP = 180e3;
