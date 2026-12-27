@@ -107,53 +107,85 @@ const mine = () => books().filter(b => contact(b.who));
 const loadPic = (url, late) => new Promise(res => { if (!url) { res(null); return; } let over = false; const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => (over ? late(i) : res(i)); i.onerror = () => res(null); i.src = url; setTimeout(() => { over = true; res(null); }, 1500); });
 async function lookOfBook(b, late) {
   const [cv, ribbon] = DESK[b ? b.cover : 'frost-pink'] || DESK['frost-pink'], c = b && contact(b.who), name = c ? nameOf(c) : '';
-  return { cover: cv, ribbon, deco: DECO[b ? hash(b.who) % DECO.length : 0], img: c && await loadPic(avatarOf(c), late), name, col: colorFor(name) };
+  const img = c && await loadPic(avatarOf(c), late);
+  return { cover: cv, ribbon, deco: DECO[b ? hash(b.who) % DECO.length : 0], img: img && await createImageBitmap(img).catch(() => null), name, col: colorFor(name) };
 }
 // 搭一次要一两秒，所以退出后先留着，再进来接着用；放着不管就拆掉，把内存还回去
 const KEEP = 180e3;
 let table3d = null, bin = 0;   // 正在搭的 / 搭好的：Promise<{ canvas, desk }>
 const isNight = () => shell.phone.dataset.mode === 'night';
 const drop = () => { const x = table3d?.ready; if (x && !x.canvas.isConnected) { table3d = null; x.desk.stop(); } };
-function build(canvas, look) {
-  const p = table3d = import('./desk.js').then(m => m.mountDesk(canvas, look, isNight())).then(desk => {
-    // 切到后台久了，手机会收走 3D 画面：先露出垫着的图，还回来画好了再盖上
-    canvas.addEventListener('webglcontextlost', () => canvas.classList.remove('is-on'));
-    canvas.addEventListener('webglcontextrestored', () => setTimeout(() => canvas.classList.add('is-on'), 300));
-    return { canvas, desk, cur: null };
+let alone = false;   // 这台手机开不了单独的线
+/* 3D 放在单独一条线（worker）上搭、上画，界面不用等它；开不了就在页面这边搭 */
+function raise(el, look, was) {
+  const canvas = h('canvas.as-dy-win__live'), x = { canvas, cur: null, lost: false }, asks = [], size = () => [el.clientWidth, el.clientHeight];
+  let send, end, arrived = null, gate = 0, going = false, again = false;
+  const box = { w: was[0], h: was[1], dpr: devicePixelRatio, still: matchMedia('(prefers-reduced-motion: reduce)').matches };
+  const ready = new Promise((ok, no) => {
+    const hear = (what, v) => {
+      if (what === 'ready') ok(x); else if (what === 'fail') no(new Error(v)); else if (what === 'tap') asks.shift()(v); else if (what === 'arrived') arrived?.();
+      // 再进来时等它把现在的样子画好才露出来，不然会闪一下上次的画面
+      else if (what === 'shown') { canvas.style.transition = again ? 'none' : ''; again = true; if (!x.lost) canvas.classList.add('is-on'); }
+      // 切到后台久了，手机会收走 3D 画面：先露出垫着的图，还回来画好了再盖上
+      else if (what === 'lost') { x.lost = true; canvas.classList.remove('is-on'); }
+      else if (what === 'back') { x.lost = false; setTimeout(() => x.lost || canvas.classList.add('is-on'), 300); }
+    };
+    if (alone) { end = () => canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); import('./desk.js').then(async m => { const d = await m.mountDesk(canvas, look, isNight(), box, hear); send = (f, ...a) => (f === 'tap' ? hear('tap', d.tap(...a)) : d[f](...a)); end = d.stop; ok(x); }).catch(no); }
+    else {
+      const w = new Worker(new URL('./desk-worker.js', import.meta.url), { type: 'module' }); end = () => w.terminate();
+      const off = canvas.transferControlToOffscreen();
+      const quiet = setTimeout(no, 6000, new Error('没有回音'));
+      send = (...m) => w.postMessage(m);
+      w.onerror = e => no(new Error(e.message || '开不了')); w.onmessage = ({ data }) => { clearTimeout(quiet); hear(...data); };
+      w.postMessage(['mount', off, look, isNight(), box], [off]);
+    }
   });
-  p.catch(() => { if (table3d === p) table3d = null; canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); });
+  const run = on => { if (on !== going) send('run', going = on); };
+  x.desk = {
+    ...Object.fromEntries(['setBook', 'setNight', 'wag'].map(f => [f, (...a) => send(f, ...a)])),
+    tap: (a, b) => new Promise(r => { asks.push(r); send('tap', a, b); }),
+    zoomOut: () => { arrived = null; send('zoomOut'); },
+    zoomIn: fn => { arrived = fn; send('zoomIn'); },
+    /** 开始动；go 返回 false 时停着不画（被别的页面盖住、手机收起来） */
+    play: (page, go) => { el = page; arrived = null; clearInterval(gate); canvas.classList.remove('is-on'); send('play'); const look = () => { const s = size(); if (s[0] && String(s) !== String(was)) send('fit', ...was = s); run(!!s[0] && go()); }; look(); gate = setInterval(look, 100); },
+    pause: () => { arrived = null; clearInterval(gate); run(false); },
+    stop: () => { clearInterval(gate); end(); },
+  };
+  return ready.catch(e => { end?.(); throw e; });
+}
+function build(el, look) {
+  const box = [el.clientWidth, el.clientHeight];   // 先量好：搭到一半人走了，页面就量不到了
+  const p = table3d = (alone ? new Promise(r => setTimeout(r, 620)) : Promise.resolve()).then(() => raise(el, look, box)).catch(e => { if (alone) throw e; alone = true; return raise(el, look, box); });   // 在页面这边搭的，等打开的动画放完
+  p.catch(() => { if (table3d === p) table3d = null; alone = false; });
   return p;
 }
 export function open() {
   const el = h('section.as-page.as-dy-win', { dataset: { asApp: 'diary', asPage: 'diary-window' } }, h('img', { src: BASE + 'window.webp', alt: '' }), h('img.is-night', { src: BASE + 'window-night.webp', alt: '' }));
-  let it = null, canvas = null, desk = null, left = false, going = false;
+  let it = null, canvas = null, desk = null, left = false, going = false, asking = false;
   const now = () => mine().find(b => b.who === state.diary.desk) || mine()[0] || null;
   const sign = b => b ? b.who + b.cover + avatarOf(contact(b.who)).slice(-48) : '';
   async function show(b, fast) { const k = sign(b); if (k === it.cur) return; it.cur = k; const l = await lookOfBook(b, i => late(k, b, i)); if (it.cur === k) desk.setBook(l, fast); }
-  const late = (k, b, img) => setTimeout(async () => { const x = await table3d?.catch(() => {}); if (x && x.cur === k) x.desk.setBook({ ...await lookOfBook(b, () => {}), img }, true); }, 1200);   // 等翻书那一下翻完再换照片
+  const late = (k, b, img) => setTimeout(async () => { const x = await table3d?.catch(() => {}); const pic = await createImageBitmap(img).catch(() => null); if (pic && x && x.cur === k) x.desk.setBook({ ...await lookOfBook(b, () => {}), img: pic }, true); }, 1200);   // 等翻书那一下翻完再换照片
   const choose = who => { state.diary.desk = who; commit('diary'); show(now()); };
   const mode = new MutationObserver(() => desk && desk.setNight(isNight()));
   mode.observe(shell.phone, { attributeFilter: ['data-mode'] });
   clearTimeout(bin);
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-  const lost = x => x.canvas.getContext('webgl2').isContextLost();
   function start(x) {
     it = x; ({ canvas, desk } = x); canvas.onclick = tap; el.append(canvas);
     desk.setNight(isNight(), true);
-    desk.play(() => shell.visible && !document.hidden && nav.top()?.el === el && !el.closest('.is-locked') && !el.classList.contains('is-zooming'));
-    if (!lost(x)) canvas.classList.add('is-on');
+    desk.play(el, () => shell.visible && !document.hidden && nav.top()?.el === el && !el.closest('.is-locked') && !el.classList.contains('is-zooming'));
     if (!state.diary.framed) setTimeout(() => desk.wag(), 900);   // 还没点过相框的，晃一下提醒能点
   }
   (async () => {
     await null;   // 等外面把这个 App 单独设的日 / 夜换好，再看现在是哪个
-    if (table3d?.ready && lost(table3d.ready)) { table3d.ready.desk.stop(); table3d = null; }   // 留着的时候被手机收走了：重新搭
+    if (table3d?.ready?.lost) { table3d.ready.desk.stop(); table3d = null; }   // 留着的时候被手机收走了：重新搭
     if (table3d?.ready) { start(table3d.ready); await Dy.load(); if (!left) show(now(), true); return; }
-    // 第一次：等打开的动画放完再搭；这之前先放同一个画面的图
-    await wait(620); await Dy.load();
+    // 第一次要搭，这之前先放同一个画面的图
+    await Dy.load();
     let fresh = 0; books().forEach(b => { if (b.seen == null) { b.seen = newest(b.who); fresh++; } }); if (fresh) commit('diary');   // 以前就有的都算看过，从现在起写的才有红点
     if (left) return;
     let p = table3d;
-    if (!p) { const b = now(), look = await lookOfBook(b, i => late(sign(b), b, i)), cv = h('canvas.as-dy-win__live'); if (left) return; el.append(cv); p = build(cv, look); p.then(x => { x.cur = sign(b); p.ready = x; if (left) bin = setTimeout(drop, KEEP); }, () => {}); }
+    if (!p) { const b = now(), look = await lookOfBook(b, i => late(sign(b), b, i)); if (left) return; p = build(el, look); p.then(x => { x.cur = sign(b); p.ready = x; if (left) bin = setTimeout(drop, KEEP); }, () => {}); }
     const x = await p; if (left) return;
     start(x); show(now(), true);
   })().catch(async e => {
@@ -162,13 +194,14 @@ export function open() {
     const s = shelf(); await Promise.all([...s.querySelectorAll('img')].map(i => i.decode().catch(() => {})));
     if (!left) nav.swap(el, s);
   });
-  function tap(e) {
-    if (going || !desk) return;
+  async function tap(e) {
+    if (going || asking || !desk) return;
     const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) * canvas.clientWidth / r.width, y = (e.clientY - r.top) * canvas.clientHeight / r.height;
-    if (desk.onFrame(x, y)) { if (!state.diary.framed) { state.diary.framed = true; commit('diary'); } photos(el, x, y, now(), choose); return; }
-    if (desk.poke(x, y) || !desk.onBook(x, y)) return;
+    asking = true; const hit = await desk.tap(x, y); asking = false; if (left) return;
+    if (hit === 'frame') { if (!state.diary.framed) { state.diary.framed = true; commit('diary'); } photos(el, x, y, now(), choose); return; }
+    if (hit !== 'book') return;
     const b = now(); if (!b) { addBook(choose); return; }
-    going = true; desk.zoomIn(() => nav.push(shelf(b.who)));
+    going = true; desk.zoomIn(() => { if (!left && nav.top()?.el === el) nav.push(shelf(b.who)); });
   }
   el._onShow = () => { going = false; if (!desk) return; desk.zoomOut(); show(now(), true); };
   el._onLeave = () => { left = true; mode.disconnect(); if (desk && canvas.parentNode === el) { desk.pause(); bin = setTimeout(drop, KEEP); } };

@@ -6,15 +6,17 @@ import { GTAOPass } from '../../lib/three-gtao.min.js';
 class PM extends THREE.MeshPhysicalMaterial { constructor(o){ super({roughness: .85, ...o}); } }
 
 const rest = () => new Promise(r => setTimeout(r));
-/** canvas 要已经在页面里；look 见 setBook；night 是不是夜里。一段一段地搭，中间让手机喘口气（一口气搭完会卡住两秒）。搭好时是停着的，要 play 才动 */
-export async function mountDesk(canvas, look, night) {
-  const CW = canvas.clientWidth, CH = canvas.clientHeight;
+const pic = async n => createImageBitmap(await (await fetch(new URL('../../assets/diary/' + n, import.meta.url))).blob(), {premultiplyAlpha: 'none', colorSpaceConversion: 'none'});
+/** 平时在 desk-worker.js 里跑，碰不到页面，要什么都靠传：look 见 setBook；night 是不是夜里；win = { w, h, dpr, still }；tell(什么事) 往回说。
+    一段一段地搭，中间喘口气（在页面里搭时才不会卡住）。搭好时是停着的，要 play 才动 */
+export async function mountDesk(canvas, look, night, win, tell) {
+  const [ripple, photoSea] = await Promise.all([pic('water.webp'), pic('sea-photo.webp')]);
   const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
   let seed = 7; const R = (a = 1, b) => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; const r = ((t ^ t >>> 14) >>> 0) / 4294967296; return b === undefined ? r * a : a + r * (b - a); };
   const pick = a => a[R(a.length) | 0];
   // 细节用自己的随机数，画完还原：以后加减细节，别的东西不会跟着换位置
   const own = (n, f) => { const k = seed; seed = n; const v = f(); seed = k; return v; };
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = win.still;
   const renderer = new THREE.WebGLRenderer({canvas, antialias: false, powerPreference: 'high-performance'});
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#dfe9f4');
@@ -55,44 +57,75 @@ export async function mountDesk(canvas, look, night) {
   const lathe = (pts, m, x, y, z, p, seg = 28) => add(new THREE.LatheGeometry(pts.map(a => new THREE.Vector2(...a)), seg), m, x, y, z, p);
   const tube = (pts, r, m, p) => add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, r, 6), m, 0, 0, 0, p);
   const group = (x, y, z, ry = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry; scene.add(g); return g; };
-  const tex = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const tex = (w, h, f) => { const c = new OffscreenCanvas(w, h); f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   /* 一笔一笔的颜料点 */
   const dab = (x, px, py, rx, ry, rot, col, a = 1) => { x.globalAlpha = a; x.fillStyle = col; x.beginPath(); for (let i = 0; i <= 12; i++){ const t = i / 12 * 2 * PI, k = R(.78, 1.12), ex = Math.cos(t) * rx * k, ey = Math.sin(t) * ry * k; x.lineTo(px + ex * Math.cos(rot) - ey * Math.sin(rot), py + ex * Math.sin(rot) + ey * Math.cos(rot)); } x.fill(); x.globalAlpha = 1; };
 
   const PHY = (c, o, bump = .35, k = .8) => { const m = new PM({color: c, ...o}); m.userData = {bump}; wash(m, k); return o.envMapIntensity ? shiny(m) : m; };
   const brass = PHY('#e2b35e', {metalness: .8, roughness: .26, envMapIntensity: 1.15}, .08, .3), clay = PHY('#d98f68', {roughness: .95}, 1.1, 1.5);
 
-  /* ── 窗外：一整张画（低头看出去：海、浪、沙滩、窗下的花） ── */
-  const view = tex(1024, 1450, (x, w, h) => {
-    let g = x.createLinearGradient(0, h * .1, 0, h * .47); g.addColorStop(0, '#2f86c6'); g.addColorStop(.5, '#4fabd9'); g.addColorStop(1, '#a6e0e4'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-    for (let i = 0; i < 520; i++){ const t = R(); dab(x, R(w), h * (.08 + t * .37), R(24, 90) * (.5 + t), 3 + t * 5, R(-.04, .04), pick(['#2b7dbf', '#6fc0e2', '#ffffff', '#49a3d3', '#8fd4e6']), .42); }
-    const shore = (px, k) => h * k + Math.sin(px * .006) * 16 + Math.sin(px * .017 + 2) * 7;
-    x.fillStyle = '#e6d0ad'; x.beginPath(); x.moveTo(0, h); for (let px = 0; px <= w; px += 16) x.lineTo(px, shore(px, .468)); x.lineTo(w, h); x.fill();
-    x.fillStyle = '#f7e6c9'; x.beginPath(); x.moveTo(0, h); for (let px = 0; px <= w; px += 16) x.lineTo(px, shore(px, .5)); x.lineTo(w, h); x.fill();
-    for (const [k, n, a] of [[.40, 60, .3], [.435, 90, .35], [.465, 170, .8]]) for (let i = 0; i < n; i++){ const px = R(w); dab(x, px, shore(px, k) + R(-7, 7), R(18, 52), R(4, 9), 0, '#ffffff', a); }
-    for (let i = 0; i < 170; i++) dab(x, R(w), h * R(.52, .68), R(20, 90), R(4, 11), R(-.1, .1), pick(['#edd3ab', '#fcf0dc', '#f1dcbb', '#e7c99e']), .45);
+  /* ── 窗外：真的水面。从镜头望出去打到水面上的那个点，按离岸多远算深浅、波纹、浪、白沫、湿沙（w = water.webp：红绿是波纹的斜度，蓝是水底的光斑） ── */
+  const water = new THREE.Texture(ripple); water.wrapS = water.wrapT = THREE.RepeatWrapping; water.anisotropy = 8; water.flipY = false; water.needsUpdate = true;
+  const seaM = new THREE.ShaderMaterial({uniforms: {t: uT, n: {value: 0}, w: {value: water}}, vertexShader: 'varying vec3 vP; void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}', fragmentShader: `
+    uniform float t, n; uniform sampler2D w; varying vec3 vP;
+    float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+    float shore(float x){return -45.+sin(x*.09+.6)*2.4+sin(x*.23+2.)*.9+sin(x*.57)*.28;}
+    vec3 sky(vec3 r){float h=clamp(r.y,0.,1.); vec3 a=mix(vec3(.80,.92,.98),vec3(.16,.45,.86),pow(h,.55)),b=mix(vec3(.10,.17,.40),vec3(.012,.03,.12),pow(h,.6)); return mix(a,b,n);}
+    void main(){
+      vec3 d=normalize(vP-cameraPosition); float k=(cameraPosition.y+6.)/-d.y; vec2 p=cameraPosition.xz+d.xz*k;
+      float s=shore(p.x)-p.y;
+      // 几层波纹朝不同方向漂
+      vec3 a=texture2D(w,p/71.+vec2(.004,.011)*t).rgb,b=texture2D(w,p.yx/29.+vec2(.017,-.006)*t).rgb,c=texture2D(w,p/11.+vec2(-.02,.035)*t).rgb;
+      vec2 g=(a.rg-.5)*1.+(b.gr-.5)*.9+(c.rg-.5)*.7;
+      float slow=texture2D(w,vec2(p.x/160.,t*.004)).r-.5;
+      // 冲上沙滩又退下去的水
+      float beat=t*.5+slow*7., run=1.6+1.9*sin(beat)+.5*sin(beat*.5+p.x*.13), up=s+run+(a.g-.5)*1.2;
+      float wet=smoothstep(-2.6,1.,s+3.2+(b.r-.5)*1.5);
+      float far=smoothstep(0.,70.,s);
+      // 沙
+      vec3 sand=mix(vec3(1.,.85,.63),vec3(.62,.47,.32),wet*.62); sand*=.96+(texture2D(w,p/19.).r-.5)*.5*(1.-wet*.6)+(texture2D(w,p.yx/41.).g-.5)*.22+(texture2D(w,p/3.1).g-.5)*.34+(rnd(floor(p*9.))-.5)*.05;
+      // 一排一排推过来的浪：f=0 是浪头，后面拖着碎沫
+      float q=s/11.+t*.075+slow*.75+sin(p.x*.07+1.)*.12+(a.r-.5)*.16, f=fract(q), band=(1.-smoothstep(9.,27.,s))*smoothstep(-1.,2.5,up), id=.55+.45*sin(floor(q)*2.4+p.x*.16);
+      float hump=exp(-f*f*70.)+exp(-(1.-f)*(1.-f)*26.);
+      g.y+=band*id*(exp(-(1.-f)*(1.-f)*26.)*.9-exp(-f*f*60.)*.5);
+      vec3 N=normalize(vec3(-g.x*.42,1.,-g.y*.42)), V=-d;
+      // 水有多深：越深吃掉的红光越多
+      float dep=max(0.,up)*.085+max(0.,s-14.)*.10; dep+=band*id*hump*.25;
+      float l1=texture2D(w,(p+g*1.2)/9.+vec2(.012,.02)*t).b,l2=texture2D(w,(p.yx+g.yx)/12.-vec2(.016,.011)*t).b;
+      float cau=min(l1,l2)*2.6+l1*l2; vec3 bed=sand*(.8+cau*.85*exp(-dep*.9)*(1.-n*.75));
+      vec3 T=exp(-dep*vec3(1.35,.30,.20)*1.25), deep=mix(vec3(.010,.33,.56),vec3(.0,.17,.47),far);
+      vec3 water=bed*T+deep*(1.-T)*(1.+(a.r-.5)*.5+(b.g-.5)*.35)+vec3(.02,.20,.20)*band*id*exp(-(1.-f)*(1.-f)*30.)*.8;
+      // 夜里：东西都暗下来，只剩天光
+      vec3 nt=vec3(.040,.075,.185); water=mix(water,water*nt*2.2+vec3(.002,.008,.03),n); 
+      vec3 r=reflect(d,N); r.y=abs(r.y); float F=.02+.98*pow(max(0.,1.-max(dot(N,V),0.)),5.); F=min(F,.62);
+      water=mix(water,sky(r),F);
+      // 太阳 / 月亮在水面上碎成一片光
+      vec3 L=normalize(vec3(mix(-.35,.06,n),.50,-1.)); vec3 H=normalize(L+V); vec3 N2=normalize(vec3(-g.x*.62-(c.g-.5)*.5,1.,-g.y*.62-(c.r-.5)*.5));
+      float mx=(d.x/-d.z-.05)*8.; float sp=pow(max(dot(N2,H),0.),mix(420.,190.,n)); water+=mix(vec3(1.,.95,.84)*2.2,vec3(.62,.76,1.)*1.25*(.12+.88*exp(-mx*mx)),n)*sp*smoothstep(3.,22.,s);
+      // 白沫：用光斑那张网当泡沫的花边
+      float net=texture2D(w,p/6.5+g*.05+vec2(0.,.015)*t).b*.75+texture2D(w,p.yx/2.7).b*.45;
+      float I=band*id*(exp(-f*11.)*1.0+exp(-f*2.4)*.34+exp(-(1.-f)*60.)*.8), edge=exp(-abs(up-.25)*2.6)*1.1+exp(-max(up,0.)*.34)*.60*step(0.,up);
+      float fo=smoothstep(.78,1.18,net+I*1.1)*.92+smoothstep(.80,1.2,net+edge);
+      fo=clamp(fo,0.,1.)*.93; vec3 foam=mix(vec3(.97,.985,1.)*(.90+(b.g-.5)*.3),vec3(.20,.30,.52),n);
+      // 湿沙：刚退水的地方发亮
+      vec3 land=mix(sand,sand*nt*1.7,n); land=mix(land,sky(reflect(d,normalize(vec3(-g.x*.05,1.,-g.y*.05)))),wet*.30*smoothstep(-4.5,-.2,s+run));
+      float in_=smoothstep(-.12,.12,up); land*=1.-.22*exp(-max(-up,0.)*1.6)*(1.-in_);
+      gl_FragColor=vec4(mix(land,mix(water,foam,fo),in_),1.);
+    }`});
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(24, 34), seaM); sea.position.set(.5, 4, -22); scene.add(sea);
+  /* 窗下的花：离得近，虚一点 */
+  const bed = tex(1024, 580, (x, w) => { const h = 1450; x.translate(0, -870); seed = 21;
     const top = px => h * .655 + 34 * Math.sin(px * .011) + 20 * Math.sin(px * .029);
     for (let i = 0; i < 2300; i++){ const px = R(w), py = top(px) + R() ** 1.3 * h * .3; dab(x, px, py, R(8, 30), R(5, 13), R(3), pick(['#6da85a', '#8fc168', '#4d8c5a', '#b4d67c', '#5e9e78', '#a2cf77']), .8); }
     for (let i = 0; i < 330; i++){ const px = R(w), py = top(px) - 8 + R(h * .22); const c = pick(['#f58f6c', '#ffc552', '#ffffff', '#f2a7b8', '#a7a3e6', '#ffffff']); for (let k = 0; k < 4; k++) dab(x, px + R(-9, 9), py + R(-9, 9), R(5, 10), R(5, 10), 0, c, .95); }
     own(11, () => {
       const petals = (px, py, r, c) => { for (let k = 0; k < 5; k++) dab(x, px + Math.cos(k * 1.256) * r, py + Math.sin(k * 1.256) * r * .8, r * .72, r * .6, k * 1.256, c, .95); dab(x, px, py, r * .42, r * .36, 0, '#f6b93b'); };
-      for (let i = 0; i < 260; i++){ const t = R(); dab(x, R(w), h * (.1 + t * .34), R(4, 14) * (.6 + t), 1.4 + t * 1.6, 0, '#ffffff', .8); }
-      for (let i = 0; i < 90; i++){ const px = R(w); dab(x, px, shore(px, .486) + R(-6, 6), R(30, 80), R(3, 6), 0, '#cfe3e4', .3); }
-      for (let i = 0; i < 46; i++){ const px = R(w), py = h * R(.52, .64); dab(x, px + 3, py + 3, 6, 4, R(3), '#d3b487', .7); dab(x, px, py, R(4, 6), R(3, 5), R(3), pick(['#fffaf0', '#f3b79c', '#fff1dc', '#d9c2e6'])); }
       x.lineCap = 'round'; for (let i = 0; i < 420; i++){ const px = R(w), py = top(px) + R(-6, h * .2); x.strokeStyle = pick(['#4d8c5a', '#8fc168', '#c3de8a', '#5e9e78']); x.lineWidth = R(2, 4.5); x.beginPath(); x.moveTo(px, py + 24); x.quadraticCurveTo(px + R(-6, 6), py, px + R(-18, 18), py - R(10, 26)); x.stroke(); }
       for (let i = 0; i < 230; i++){ const px = R(w); petals(px, top(px) - 12 + R(h * .22), R(7, 13), pick(['#f58f6c', '#ffffff', '#f2a7b8', '#a7a3e6', '#ffffff', '#f7785e', '#ffd76e'])); }
     });
-    x.filter = 'blur(2.5px)'; x.drawImage(x.canvas, 0, 0); x.filter = 'none';
-  });
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(24, 34), new THREE.MeshBasicMaterial({map: view})); sea.position.set(.5, 4, -22); scene.add(sea);
-  /* 一道一道推上沙滩、又退回去的浪 */
-  const foam = own(12, () => tex(1024, 200, (x, w) => { const y = px => 128 + Math.sin(px * .006) * 16 + Math.sin(px * .017 + 2) * 7;
-    for (let i = 0; i < 150; i++){ const px = R(w); dab(x, px, y(px) - R(10, 90), R(30, 90), R(6, 14), 0, '#a9e2ec', .1); }
-    for (let i = 0; i < 90; i++){ const px = R(w); dab(x, px, y(px) - R(14, 80), R(10, 44), R(2, 5), 0, '#ffffff', .6); }
-    for (let i = 0; i < 260; i++){ const px = R(w); dab(x, px, y(px) + R(-9, 6), R(14, 44), R(5, 11), 0, '#ffffff', .95); } }));
-  const waves = [0, 1, 2].map(i => { const m = new THREE.Mesh(new THREE.PlaneGeometry(24, 4.7), new THREE.MeshBasicMaterial({map: foam, transparent: true, depthWrite: false})); m.position.set(.5, 0, -21.9 + i * .02); m.renderOrder = -1; scene.add(m); return m; });
-  const foamC = new THREE.Color('#ffffff');
-  const surf = t => waves.forEach((m, i) => { const p = (t / 11 + i / 3) % 1, go = Math.sin(Math.min(1, p / .72) * PI / 2), back = Math.max(0, p - .72) / .28; m.position.y = 21 - 34 * (.36 + go * .122 - back * back * .022); m.material.color.copy(foamC); m.material.opacity = Math.min(1, p / .22) * (1 - back); });
+    x.setTransform(1, 0, 0, 1, 0, 0); x.filter = 'blur(3px)'; x.globalCompositeOperation = 'copy'; x.drawImage(x.canvas, 0, 0);
+  }); seed = 112313551;
+  const bedM = new THREE.MeshBasicMaterial({map: bed, transparent: true, depthWrite: false}), beds = new THREE.Mesh(new THREE.PlaneGeometry(24, 13.6), bedM); beds.position.set(.5, -6.2, -21.9); beds.renderOrder = -2; scene.add(beds);
 
   /* 镜头是低头看的，竖线会往里斜；左窗框按镜头反着收一点，看上去才是直的 */
   const far = (y, z) => (22.2 - y) * Math.sin(.6) + (16.7 - z) * Math.cos(.6);
@@ -185,7 +218,7 @@ export async function mountDesk(canvas, look, night) {
     const bloom = (px, py, r, c) => { for (let k = 0; k < 6; k++) dab(x, px + Math.cos(k * 1.047) * r, py + Math.sin(k * 1.047) * r, r * .72, r * .58, k * 1.047, c, .92); dab(x, px, py, r * .42, r * .42, 0, '#f7c64a'); };
     const stem = (pts, r) => { x.strokeStyle = '#7fae72'; x.lineWidth = 6; x.beginPath(); pts.forEach(p => x.lineTo(...p)); x.stroke(); pts.slice(1).forEach(([a, b], i) => dab(x, a + (i % 2 ? 24 : -24), b, r, r * .42, i % 2 ? -.6 : .6, pick(G1), .95)); };
     if (s < 0){ stem([[118, 1010], [150, 930], [140, 850], [176, 770]], 30); bloom(186, 726, 34, c.deco[0]); bloom(236, 846, 24, c.deco[1]); bloom(96, 800, 18, c.deco[2]); tape(610, 70, .5, 260, c.deco[3], 0); }
-    else { photo(520, 270, .06, 340, 370, (a, b) => x.drawImage(view.image, 150, 330, 640, 600, -a / 2, -b / 2, a, b - 20)); tape(520, 92, -.05, 180, c.cover, 1); bloom(640, 960, 32, c.deco[1]); bloom(560, 1000, 22, c.deco[2]); bloom(690, 880, 20, c.deco[0]); }
+    else { photo(520, 270, .06, 340, 370, (a, b) => x.drawImage(photoSea, 0, 0, photoSea.width, photoSea.height, -a / 2, -b / 2, a, b - 20)); tape(520, 92, -.05, 180, c.cover, 1); bloom(640, 960, 32, c.deco[1]); bloom(560, 1000, 22, c.deco[2]); bloom(690, 880, 20, c.deco[0]); }
   }));
   const lines = own(19, () => tex(64, 256, (x, w, h) => { x.fillStyle = '#efe7da'; x.fillRect(0, 0, w, h); for (let j = 0; j < h; j += 5){ x.fillStyle = pick(['#cfc3b0', '#d9cfbf', '#bfb29f']); x.globalAlpha = R(.5, 1); x.fillRect(0, j, w, 2); } })); lines.wrapS = lines.wrapT = THREE.RepeatWrapping; lines.repeat.set(1, 2.6); const edge = PHY('#ece6de', {side: THREE.DoubleSide, map: lines, roughness: 1}, .5, .4);
   const JP = V(-.3, TOP + .02, 5.35), J = group(JP.x, JP.y, JP.z, .09), HINGE = .33; J.scale.setScalar(1.18);
@@ -313,19 +346,15 @@ export async function mountDesk(canvas, look, night) {
     thing([[3.3, W.y0 + .75, .85, .85]], () => { up = 7; if ((nth % 2 ? flap : nod)()) nth++; });
   }
 
-  /* ── 夜里才有的：海面上的月光、窗外的萤火虫 ── */
+  /* ── 夜里才有的：窗外的萤火虫 ── */
   const spark = tex(64, 64, x => { const k = x.createRadialGradient(32, 32, 0, 32, 32, 32); k.addColorStop(0, 'rgba(255,255,255,1)'); k.addColorStop(.25, 'rgba(255,255,255,.55)'); k.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = k; x.fillRect(0, 0, 64, 64); });
-  // 两层碎光，一明一暗地换着亮，就是波光
-  const moon = [61, 62].map((n, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(24, 13), new THREE.MeshBasicMaterial({map: own(n, () => tex(1024, 560, (x, w, h) => { const g = x.createRadialGradient(w * .56, 0, 0, w * .56, 0, h); g.addColorStop(0, 'rgba(190,215,255,.34)'); g.addColorStop(1, 'rgba(120,160,255,0)'); x.fillStyle = g; x.fillRect(0, 0, w, h);
-      for (let i = 0; i < 330; i++){ const t = R(), wide = 60 + t * 190; dab(x, w * .56 + (R() + R() + R() - 1.5) * wide, t * h * .93, R(6, 34) * (.5 + t), R(1.2, 3.4) * (.6 + t), 0, pick(['#ffffff', '#fff4d8', '#cfe2ff']), R(.35, 1) * (1 - t * .45)); } })), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0})); m.position.set(.5, 12.6, -21.95 + i * .01); m.renderOrder = -2; scene.add(m); return m; });
   const flies = own(63, () => Array.from({length: 11}, () => { const f = new THREE.Sprite(new THREE.SpriteMaterial({map: spark, color: '#ffe48a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0})); f.home = [R(-5, 6), R(3.2, 8.5), R(-9, -5), R(9), R(.5, 1.1)]; f.scale.setScalar(R(.28, .5)); scene.add(f); return f; }));
   const own0 = []; scene.traverse(o => { const m = o.material; if (m && m.emissiveIntensity && m.emissive.getHex() && !own0.some(a => a[0] === m)) own0.push([m, m.emissiveIntensity]); });
   const env0 = glossy.map(m => [m, m.envMapIntensity]), C = c => new THREE.Color(c), white = C('#ffffff');
-  const pairs = [[sun, '#fff0d2', '#a8c0ff', 3.1, 1.25], [hemi, '#e6eeff', '#6f88da', 2.95, .95], [fill, '#fff0e4', '#8aa0e8', .55, .12]].map(([l, a, b, i, j]) => [l, C(a), C(b), i, j]), g0 = C('#c9d7f4'), g1 = C('#3a4a8c'), seaN = C('#4a6cba'), foamN = C('#9fd2f7').multiplyScalar(.55);
-  const dusk = k => { for (const [l, a, b, i, j] of pairs){ l.color.lerpColors(a, b, k); l.intensity = i + (j - i) * k; } hemi.groundColor.lerpColors(g0, g1, k); sea.material.color.lerpColors(white, seaN, k); foamC.lerpColors(white, foamN, k);
-    own0.forEach(([m, e]) => { m.emissiveIntensity = e * (1 - k * .82); }); env0.forEach(([m, e]) => { m.envMapIntensity = e * (1 - k * .72); }); glass.uniforms.day.value = 1 - k * .5; moon.concat(flies).forEach(o => { o.visible = k > 0; }); was = ''; glow(0); };
-  const night2 = () => { if (!nk) return; const t = uT.value; moon.forEach((m, i) => { m.material.opacity = nk * (.62 + .38 * Math.sin(t * 1.5 + i * PI)); });
-    flies.forEach(f => { const [x, y, z, p, v] = f.home; f.position.set(x + Math.sin(t * .31 * v + p) * 1.3, y + Math.sin(t * .43 * v + p * 2) * .8, z); f.material.opacity = nk * Math.max(0, Math.sin(t * 1.1 * v + p * 3)) * .95; }); };
+  const pairs = [[sun, '#fff0d2', '#a8c0ff', 3.1, 1.25], [hemi, '#e6eeff', '#6f88da', 2.95, .95], [fill, '#fff0e4', '#8aa0e8', .55, .12]].map(([l, a, b, i, j]) => [l, C(a), C(b), i, j]), g0 = C('#c9d7f4'), g1 = C('#3a4a8c'), bedN = C('#4a6cba');
+  const dusk = k => { for (const [l, a, b, i, j] of pairs){ l.color.lerpColors(a, b, k); l.intensity = i + (j - i) * k; } hemi.groundColor.lerpColors(g0, g1, k); seaM.uniforms.n.value = k; bedM.color.lerpColors(white, bedN, k);
+    own0.forEach(([m, e]) => { m.emissiveIntensity = e * (1 - k * .82); }); env0.forEach(([m, e]) => { m.envMapIntensity = e * (1 - k * .72); }); glass.uniforms.day.value = 1 - k * .5; flies.forEach(o => { o.visible = k > 0; }); was = ''; glow(0); };
+  const night2 = () => { if (!nk) return; const t = uT.value; flies.forEach(f => { const [x, y, z, p, v] = f.home; f.position.set(x + Math.sin(t * .31 * v + p) * 1.3, y + Math.sin(t * .43 * v + p * 2) * .8, z); f.material.opacity = nk * Math.max(0, Math.sin(t * 1.1 * v + p * 3)) * .95; }); };
 
   await rest();
   /* ── 出图：场景画进 rt，再压上贴桌的暗影、调色 ── */
@@ -339,12 +368,12 @@ export async function mountDesk(canvas, look, night) {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), out), qs = new THREE.Scene(), qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; qs.add(quad);
 
   /* ── 镜头：坐在桌前，低头是手帐，抬眼是海 ── */
-  let zoom = 0, goal = 0, W0 = 0, H0 = 0, active = () => false, dpr = Math.min(devicePixelRatio || 1, 2), dirty = true;
+  let zoom = 0, goal = 0, W0 = 0, H0 = 0, active = false, dpr = Math.min(win.dpr || 1, 2), dirty = true;
   renderer.shadowMap.autoUpdate = false;
   const touch = () => { dirty = renderer.shadowMap.needsUpdate = true; };
-  touch(); canvas.addEventListener('webglcontextrestored', touch);
+  touch(); canvas.addEventListener('webglcontextrestored', () => { touch(); tell('back'); }); canvas.addEventListener('webglcontextlost', () => tell('lost'));
   const size = () => {
-    const w = canvas.clientWidth || W0 || CW, h = canvas.clientHeight || H0 || CH;   // 搭到一半人走了，按原来的大小搭完
+    const { w, h } = win;
     if (w === W0 && h === H0) return;
     W0 = w; H0 = h; dirty = true; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
     const pw = canvas.width, ph = canvas.height;
@@ -353,7 +382,7 @@ export async function mountDesk(canvas, look, night) {
   const pose = () => { const e = zoom * zoom * (3 - 2 * zoom), a = W0 / H0, zd = Math.max(4.7 / a, 9) / .728;
     cam.position.set(0, 22.2, 16.7).lerp(V(JP.x, TOP + zd * .866, JP.z + zd * .5), e); cam.rotation.x = -.6 - .445 * e; cam.fov = 360 / PI * Math.atan(Math.max(.466, .212 / a)) * (1 - e) + 40 * e; cam.aspect = a; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
   const draw = () => {
-    size(); pose(); surf(uT.value); night2();
+    size(); pose(); night2();
     renderer.setRenderTarget(rt); renderer.render(scene, cam);
     if (dirty){ gtao.render(renderer); dirty = false; }   // 要在正式画完之后：算它时会先藏起叶子和窗框，影子不能在那时候算
     renderer.setRenderTarget(null); renderer.render(qs, qc);
@@ -370,10 +399,10 @@ export async function mountDesk(canvas, look, night) {
     if (t === 1) flip = null;
   };
   let wag = 0;
-  let raf = 0, last = 0, slow = 0, seen = 0, arrived = null;
+  let raf = 0, last = 0, slow = 0, seen = 0;
   const loop = t => {
     raf = requestAnimationFrame(loop);
-    if (t - last < 30 || !active() || !canvas.clientWidth) return;
+    if (t - last < 30) return;
     const gap = t - last, dt = Math.min(.1, gap / 1000); last = t;
     // 手机带不动就把画面调粗一档：连着 30 帧平均超过 45 毫秒（点东西正动着的那几秒不算）
     if (dpr > 1 && gap < 500 && !acts.size && !springs.some(o => o.a || o.v) && ++seen){ slow += gap; if (seen === 30){ if (slow > 1350){ dpr = Math.max(1, dpr - .3); W0 = 0; } seen = slow = 0; } }
@@ -382,34 +411,35 @@ export async function mountDesk(canvas, look, night) {
     if (nk !== (dark ? 1 : 0)){ nk = Math.max(0, Math.min(1, nk + (dark ? dt : -dt) / 1.1)); dusk(nk); }
     glow(dt); live(dt); springs.forEach(o => o.step(dt)); acts.forEach(o => o.step(dt));
     if (wag > 0){ wag = Math.max(0, wag - dt); frame.rotation.z = Math.sin(wag * 16) * .05 * wag; touch(); }
-    if (zoom !== goal){ dirty = true; zoom += Math.sign(goal - zoom) * Math.min(Math.abs(goal - zoom), dt / .9); if (zoom === 1 && arrived) arrived(); }
+    if (zoom !== goal){ dirty = true; zoom += Math.sign(goal - zoom) * Math.min(Math.abs(goal - zoom), dt / .9); if (zoom === 1) tell('arrived'); }
     draw();
   };
   // 图一张一张送进显卡、着色器在后台编译，都好了才画第一帧
   const pics = new Set(); scene.traverse(o => { for (const m of [o.material].flat()) if (m) for (const k of ['map', 'bumpMap']) m[k] && pics.add(m[k]); });
-  for (const t of pics){ renderer.initTexture(t); await rest(); }
+  pics.add(water); for (const t of pics){ renderer.initTexture(t); await rest(); }
   renderer.setRenderTarget(rt); await Promise.race([renderer.compileAsync(scene, cam), new Promise(r => setTimeout(r, 6000))]); renderer.setRenderTarget(null);
-  dusk(nk); size(); pose(); surf(0); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); await rest(); draw();   // 影子和贴桌暗影分两次算
+  dusk(nk); size(); pose(); renderer.setRenderTarget(rt); renderer.render(scene, cam); renderer.setRenderTarget(null); await rest(); draw();   // 影子和贴桌暗影分两次算
   // 有的手机画不出来也不报错，只是一片黑：看一眼正中间那个点
   const gl = renderer.getContext(), dot = new Uint8Array(4); gl.readPixels(canvas.width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
   if (!(dot[0] + dot[1] + dot[2])) throw new Error('这台手机画不出 3D');
   // 点得不准也算：离手指那条线最近的一个
   const poke = (x, y) => { const { ray: l } = aim(x, y); let best = 1, hit = null; for (const o of things) for (const [a, b, c, r] of o.balls){ const d = Math.sqrt(l.distanceSqToPoint(V(a, b, c))) / r; if (d < best){ best = d; hit = o; } } hit && hit.fn(); return !!hit; };
   return {
-    /** 开始动；go 返回 false 时停着不画（被别的页面盖住、手机收起来） */
-    play: go => { active = go; cancelAnimationFrame(raf); zoom = goal = 0; arrived = null; dirty = true; draw(); last = 0; raf = requestAnimationFrame(loop); },
-    pause: () => { cancelAnimationFrame(raf); active = () => false; },
+    /** 回到没推近的样子，先画一帧（还没动，等 run） */
+    play: () => { zoom = goal = 0; dirty = true; draw(); tell('shown'); },
+    /** 动 / 停着不画（被别的页面盖住、手机收起来） */
+    run: on => { if (on === active) return; active = on; cancelAnimationFrame(raf); last = 0; if (on) raf = requestAnimationFrame(loop); },
+    fit: (w, h) => { win.w = w; win.h = h; if (!active) draw(); },
     /** 换白天 / 夜里；fast 是直接换，不慢慢变 */
     setNight: (on, fast) => { if (on === dark) return; dark = lit = on; if (fast || still){ nk = on ? 1 : 0; dusk(nk); glow(1); } },
-    /** 点到小东西就让它动一下，点到了返回 true */
-    poke,
-    onBook,
-    onFrame,
+    /** 点了这里：'frame' 相框、'book' 手帐、'thing' 小东西（自己会动一下）、'' 什么都没点到 */
+    tap: (x, y) => (onFrame(x, y) ? 'frame' : poke(x, y) ? 'thing' : onBook(x, y) ? 'book' : ''),
     /** 换一本：{ cover 封面色, ribbon 书签色, deco 页上小花胶带的四个颜色, img 头像, name 名字, col 没头像时的底色 }；fast 是直接换，不翻 */
     setBook: (c, fast) => { if (fast || still){ flip = null; half.rotation.z = 0; setLook(c); touch(); } else flip = {t: flip ? Math.min(flip.t, 1 - flip.t, .45) : 0, c}; },
     wag: () => { if (!still) wag = 1.2; },
-    zoomIn: fn => { goal = 1; arrived = fn; },
-    zoomOut: () => { goal = 0; arrived = null; },
+    /** 推近手帐，到了会说 'arrived' */
+    zoomIn: () => { goal = 1; },
+    zoomOut: () => { goal = 0; },
     stop: () => { cancelAnimationFrame(raf); gtao.dispose(); rt.dispose(); renderer.dispose(); renderer.forceContextLoss(); },
   };
 }
