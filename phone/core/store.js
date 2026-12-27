@@ -93,7 +93,8 @@ export function defaults() {
     musicNotes: [],   // 音乐笔记（歌词 + 感悟 + 乐评），跟着聊天窗口走
     // 论坛（帖子本身存在 kv 的 forum:窗口 里）：地区和语言、我的号（main 是大号，其余是小号）和现在用哪个、营销号、熟人在论坛上的网名 / 认证 / 上不上（people[联系人 id]）、关注、热榜、收藏
     forum: { region: '', lang: '', accounts: [{ id: 'main', name: '', bio: '', avatar: '' }], cur: 'main', bots: [], groups: [], decos: {}, people: {}, follows: [], hot: [] },
-    diary: { books: [] },   // 日记本：谁有一本、封面、什么时候写（日记本身存在 kv 的 diary:窗口 里）
+    // 日记（一本手帐，大家轮流写；一篇篇存在 kv 的 diary:窗口 里）：每几楼写一篇、纸、能不能挑中我、每个人的字迹、只看谁写的、最近几篇是谁写的
+    diary: { mode: 'hand', n: 3, paper: 'lined', me: false, hands: {}, only: '', last: [] },
   };
 }
 
@@ -117,6 +118,12 @@ async function saveNow() {
   catch (e) { if (e.name !== 'DataCloneError') throw e; await write(split(JSON.parse(JSON.stringify({ ...state, ...shadow })))); }   // 里面混进了存不了的东西（函数之类）：按老办法过一遍 JSON
 }
 const persist = debounce(() => saveNow().catch(e => console.error('[AsterPhone] 保存失败', e)), 300);
+/** 日记以前一人一本 → 现在一本大家写：有一本跟着剧情写就跟着写，字体留给那个人当字迹 */
+function oneDiary(Y) {
+  if (!Y.books) return;
+  const on = Y.books.filter(b => b.mode !== 'hand'); if (on.length) Object.assign(Y, { mode: 'every', n: Math.min(...on.map(b => b.n || 1)) });
+  Y.books.forEach((b, i) => { if (!i) Y.paper = b.paper || 'lined'; if (b.font) Y.hands[b.who] = b.font; }); delete Y.books; delete Y.desk;
+}
 /** 换到另一个窗口（w = bridge 的 chatWindow()，没开聊天是 null）。真的换了返回 true */
 export async function enterWindow(w) {
   w = w || { key: '', card: '', label: '没有打开聊天' };
@@ -124,6 +131,7 @@ export async function enterWindow(w) {
   if (entered) await saveNow();
   const d = (await kvGet('win:' + w.key).catch(() => null)) || {}, def = defaults();
   SCOPED.forEach(k => { state[k] = merge(def[k], d[k]); });
+  oneDiary(state.diary);
   // 「TA 说的语言」以前默认就存着英语，分不出是不是本人选的 → 换成 speak，英语和中文都算没选（跟着聊天 App / 总的）
   state.chats.forEach(c => { if (c.type === 'dm' && !('speak' in c.cfg)) c.cfg.speak = ['en', 'zh-CN'].includes(c.cfg.theirLang) ? '' : c.cfg.theirLang || ''; });
   const V = state.voice || (state.voice = { mode: 'one', useDefault: true, people: {}, readings: [] }), C = state.voiceCards || (state.voiceCards = {});
@@ -245,7 +253,7 @@ export async function exportAll({ withKeys = false, apps = null } = {}) {
 export async function importAll(data) {
   if (!data || data.app !== 'AsterPhone') throw new Error('这不是 AsterPhone 的备份文件');
   const keep = state.connections;
-  Object.assign(state, merge(defaults(), data.state));
+  Object.assign(state, merge(defaults(), data.state)); oneDiary(state.diary);
   // 备份里没带密钥的连接，保留本机原来的密钥
   for (const kind of ['text', 'image', 'tts', 'embed']) (state.connections[kind] || []).forEach(c => {
     const old = (keep[kind] || []).find(o => o.id === c.id); if (!old) return;

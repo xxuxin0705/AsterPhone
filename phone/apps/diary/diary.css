@@ -6,8 +6,10 @@
 .as-dy-win > canvas { opacity: 0; transition: opacity .5s; -webkit-tap-highlight-color: transparent; }
 .as-dy-win > canvas.is-on { opacity: 1; }
 
-/* 从书桌点进来的那一页：背景就是虚掉的书桌 */
-.as-dy-desk.is-one .as-dy-bg img { inset: -24px; width: calc(100% + 48px); height: calc(100% + 48px); object-position: center; filter: blur(12px); }
+/* 顶栏浮在画面上 */
+.as-dy-win .as-navbar, .as-dy-book .as-navbar { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; position: relative; z-index: 1; }
+.as-phone[data-mode="night"] :is(.as-dy-win, .as-dy-book) .as-navbar { color: #fff; text-shadow: 0 1px 6px rgba(20, 24, 50, .6); }
+.as-phone[data-mode="night"] :is(.as-dy-win, .as-dy-book) :is(.as-navbar__back, .as-navbar__btn) { color: #fff; }
 
 /* 照片摊在桌上：从相框那里飞出来，散开 */
 .as-dy-photos { position: absolute; inset: 0; z-index: 5; overflow-y: auto; background: rgba(214, 235, 246, 0); transition: background .22s; }
@@ -22,52 +24,27 @@
 .as-dy-ph__pic i { display: grid; place-items: center; width: 100%; height: 100%; color: #fff; font: 600 34px/1 system-ui, sans-serif; }
 .as-dy-ph__name { display: block; height: 32px; line-height: 32px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; font-size: 13px; color: #45597a; }
 .as-dy-ph.is-on { box-shadow: 0 0 0 2.5px #e78aa2, 0 6px 16px rgba(52, 92, 130, .24); }
-.as-dy-ph.is-add { background: rgba(255, 253, 248, .8); } .as-dy-ph.is-add .as-dy-ph__pic { background: none; border: 1.5px dashed #9fb4cb; box-sizing: border-box; color: #6f8aa8; }
+
 .as-dy-ph em { position: absolute; top: -5px; right: -5px; width: 13px; height: 13px; border: 2px solid #fffdf8; border-radius: 50%; background: #f0506a; }
 
-/* 书桌铺满整页（顶栏也在上面），顶栏透明 */
-.as-dy-desk { background: #e9e6e1; }
-.as-dy-desk .as-navbar { background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; position: relative; z-index: 1; }
-.as-dy-desk .as-page__body { position: relative; z-index: 1; }
-.as-dy-bg { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
-/* 用原图：按高铺满，靠左上对齐（窗户和树叶在左上角，别裁掉） */
-.as-dy-bg img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: left top; transition: opacity 1.2s ease; }
-.as-dy-bg img.is-night { opacity: 0; }
-.as-phone[data-mode="night"] .as-dy-bg img.is-night { opacity: 1; }
-.as-phone[data-mode="night"] .as-dy-desk .as-navbar { color: #fff; text-shadow: 0 1px 6px rgba(20,24,50,.6); }
-.as-phone[data-mode="night"] .as-dy-desk .as-navbar__back, .as-phone[data-mode="night"] .as-dy-desk .as-navbar__btn { color: #fff; }
-.as-dy-desk .as-page__body { overflow: hidden; }
-.as-dy-desk .as-page__body > .as-empty { position: absolute; inset: 0; margin: auto; height: max-content; }
-
-/* 桌上的本子：躺着（往后倒、转一点、缩小），翻开时立起来铺满 */
-.as-dy-table { position: absolute; inset: 0; perspective: 1100px; perspective-origin: 50% 30%; }
-.as-dy-vol { position: absolute; left: 50%; top: 50%; width: var(--w, 340px); height: calc(var(--w, 340px) / .734); perspective: 2000px;
-  transform: translate(-50%, -50%) translate(calc(var(--W, 400px) * var(--dx, 0) / 100), calc(var(--H, 700px) * var(--dy, 0) / 100)) rotateX(52deg) rotateZ(var(--rz, 0deg)) scale(.52);
-  transition: transform 1s cubic-bezier(.32, .72, .2, 1), width 1s cubic-bezier(.32, .72, .2, 1), height 1s cubic-bezier(.32, .72, .2, 1), opacity .45s; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-/* 翻开后铺满（顶栏下面整块），字多就在页里上下滑 */
-.as-dy-vol.is-open { transform: translate(-50%, -50%); width: calc(var(--W, 400px) - 10px); height: calc(var(--H, 700px) - 8px); z-index: 20 !important; cursor: auto; }
-.as-dy-table.is-reading .as-dy-vol:not(.is-open) { opacity: 0; pointer-events: none; }
-/* 一页（封面也是一页）：绕书脊（左边）翻，正面背面各一张 */
+/* 翻开的手帐：书桌还在底下，纸从桌上那本的位置浮上来铺满，返回时落回去 */
+.as-dy-book.as-stack__page { background: rgba(214, 235, 246, .5); }
+.as-phone[data-mode="night"] .as-dy-book.as-stack__page { background: rgba(18, 26, 58, .5); }
+.as-dy-book.as-stack__page { transition: opacity .26s ease; }
+.as-dy-book.as-stack__page:is(.is-entering, .is-leaving) { transform: none; opacity: 0; }
+.as-dy-book .as-page__body { position: relative; overflow: hidden; perspective: 2000px; transition: transform .32s cubic-bezier(.2, .8, .3, 1); transform-origin: 50% 40%; }
+.as-dy-book:is(.is-entering, .is-leaving) .as-page__body { transform: scale(.84); }
+/* 一页：绕书脊（左边）翻，正面背面各一张 */
 .as-dy-sheet { position: absolute; inset: 0; transform-origin: left center; transform-style: preserve-3d; transition: transform .75s cubic-bezier(.3, .7, .2, 1); }
 .as-dy-sheet.is-turned { transform: rotateY(-180deg); }
-.as-dy-sheet.is-cover { z-index: 600; transition-duration: 1s; }
 .as-dy-pages.is-still .as-dy-sheet { transition: none; }
 .as-dy-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .as-dy-face.is-back { transform: rotateY(180deg); background: #f4f1ec url(../../assets/diary/paper-plain.webp) 0 0 / 100% auto; border-radius: 10px 4px 4px 10px; box-shadow: inset -10px 0 14px -10px rgba(80,70,60,.25); }
-.as-dy-sheet.is-cover > .as-dy-face:first-child { filter: drop-shadow(0 18px 18px rgba(40,40,60,.32)); }
-.as-dy-sheet.is-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.as-dy-plate { position: absolute; left: 50%; bottom: 16%; translate: -50%; max-width: 70%; padding: 4px 14px; border-radius: 4px; background: rgba(255,253,248,.92); box-shadow: 0 1px 3px rgba(0,0,0,.15);
-  color: #5a4650; font: 15px/1.4 "LXGW WenKai", "Kaiti SC", STKaiti, serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.as-dy-pages { position: absolute; inset: 1.5% 2.5% 1.5% 1%; }
+.as-dy-pages { position: absolute; inset: 6px 12px 12px 10px; }
 /* 竖着滑给这一页滚字，横着拖留给翻页。手机上 preserve-3d 里面的页手指滑不动，所以停着的那页压平，只有翻动的时候才立体 */
 .as-dy-leaf { touch-action: pan-y; }
 .as-dy-pages > .as-dy-sheet:not(.is-turned):not(.is-flip) { transform-style: flat; }
 
-/* 选封面 */
-.as-dy-covers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; padding: 4px 2px 12px; }
-.as-dy-cover { padding: 4px; border: 2px solid transparent; border-radius: 10px; background: none; cursor: pointer; }
-.as-dy-cover img { width: 100%; aspect-ratio: 470 / 640; object-fit: contain; display: block; }
-.as-dy-cover.is-on { border-color: var(--as-color-accent); }
 .as-dy-acts { display: flex; padding: 8px 2px 0; }
 .as-dy-acts > * { flex: 1; }
 
@@ -95,8 +72,14 @@
 .as-dy-leaf.is-blank { display: grid; place-content: center; justify-items: center; gap: 14px; font-size: 16px; color: #8a7d84; }
 .as-dy-tape { position: absolute; top: -12px; left: 50%; width: 34%; translate: -50%; rotate: var(--r); pointer-events: none; opacity: .92; }
 .as-dy-leaf__head { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 0 12px; }
-.as-dy-leaf__head b { font-size: 19px; font-weight: 600; }
-.as-dy-leaf__head span { flex: 1; color: #8a7d84; font-size: 13px; }
+.as-dy-leaf__face { flex: none; display: block; width: 38px; height: 38px; border-radius: 50%; overflow: hidden; }
+.as-dy-leaf__face img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.as-dy-leaf__face i { display: grid; place-items: center; width: 100%; height: 100%; color: #fff; font: 600 17px/1 system-ui, sans-serif; }
+.as-dy-leaf__who { flex: 1; min-width: 0; }
+.as-dy-leaf__who b, .as-dy-leaf__who span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.as-dy-leaf__who b { font-size: 18px; line-height: 24px; font-weight: 600; }
+.as-dy-leaf__who span { color: #8a7d84; font-size: 12.5px; line-height: 18px; }
+.as-dy-hand { font-size: 17px; }
 .as-dy-leaf__wx { width: 40px; height: 40px; object-fit: contain; }
 .as-dy-leaf__more { margin-right: -8px; padding: 6px; border: 0; background: none; color: #8a7d84; cursor: pointer; }
 .as-dy-lace { width: calc(100% + 40px); margin: -4px -20px 12px; pointer-events: none; }

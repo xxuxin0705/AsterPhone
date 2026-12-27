@@ -10,7 +10,7 @@ import { log } from './log.js';
 import * as time from './time.js';
 import { compose, myName } from './promptstore.js';
 import { forAI } from '../apps/chat/msgtypes.js';
-import { themeNames } from './diary.js';
+import { themeNames, pickText, withWriter, fromStory as diaryFrom } from './diary.js';
 import { lineNames, bigNames, goneNames, memoryForStory } from './memory.js';
 
 const KEY_TAGS = 'asterphone_tags', KEY_CHAT = 'asterphone_chat', KEY_MEM = 'asterphone_mem', KEY_RECALL = 'asterphone_recall';
@@ -54,13 +54,13 @@ export function tagInstruction() {
   const mem = state.apps.memory, gone = goneNames(), people = [...new Set([myName(), ...friends().map(c => c.name), ...gone])].filter(Boolean).map(n => gone.includes(n) ? n + '（已故）' : n).join('、');
   return `[AsterPhone 格式说明]\n${text}` + (mem.on && (mem.story === 'every' || mem.story === 'maybe') ? '\n' + compose(mem.story === 'every' ? 'memEvery' : 'memMaybe', { people, lines: lineNames(), bigs: bigNames() }) : '') + diaryNote() + (state.music.storySongs ? '\n' + compose(state.music.songFreq === 'maybe' ? 'songMaybe' : 'songEvery', { lists: songLists() }) : '') + (groups.length ? `\n手机里现在的群：${groups.join('；')}。发在群里的，group 照这里的群名写；正文没说是哪个群，就按前后文和谁在群里挑最合适的：熟人之间的小事发小群，正式的事和通知才发大群，有长辈、老师在的群说话会拘谨。` : '');
 }
-// 跟着剧情写日记：每隔几楼写一篇。这次要生成的是第几楼（重新生成 / 换 swipe 时最后一楼就是它自己），轮到谁就列谁的名字
+// 跟着剧情写日记：每隔几楼写一篇，谁写由 AI 挑。这次要生成的是第几楼（重新生成 / 换 swipe 时最后一楼就是它自己）
 function diaryNote() {
+  if (state.diary.mode !== 'every') return '';
   const chat = (ctx() || {}).chat || [];
   let k = chat.filter(m => !m.is_user && !m.is_system).length;
   if (chat.length && !chat[chat.length - 1].is_user) k--;
-  const who = state.diary.books.filter(b => b.mode !== 'hand' && (k + 1) % (b.n || 1) === 0).map(b => (contact(b.who) || {}).name).filter(Boolean).join('、');
-  return who ? '\n' + compose('diaryEvery', { people: who, palettes: themeNames() }) : '';
+  return (k + 1) % state.diary.n ? '' : '\n' + withWriter('diaryEvery', pickText(), { palettes: themeNames() });
 }
 // 随剧情加歌：能加的人和 TA 们现在的歌单名（歌单按心情分，AI 照着挑放进哪个）
 const songLists = () => friends().filter(c => !state.music.storyWho || state.music.storyWho.includes(c.id))
@@ -91,8 +91,8 @@ async function readMessage(id) {
     M.autoSort().catch(e => log('warn', '岁岁砂', '这次没自动整理成：' + e.message));   // 选了「每隔几轮」才会真的整理
   }
   if (state.apps.peek && state.apps.peek.every) import('../apps/peek/gen.js').then(g => g.auto());   // 查手机：选了「每隔几楼」才自动生成
-  // 日记：同上，换了 swipe 就换成新的那几篇
-  if (state.diary.books.length) (await import('./diary.js')).fromStory(id, [...text.matchAll(/<asterdiary\b([^>]*)>([\s\S]*?)<\/asterdiary>/gi)]
+  // 日记：同上，换了 swipe 就换成新的那篇
+  diaryFrom(id, [...text.matchAll(/<asterdiary\b([^>]*)>([\s\S]*?)<\/asterdiary>/gi)]
     .map(x => [((/from\s*=\s*["“']?([^"”'>]+)/.exec(x[1]) || [])[1] || '').trim(), x[2].trim()]).filter(x => x[0] && x[1]))
     .catch(e => log('warn', '日记', '收不下这一楼的日记：' + e.message));
   const re = /<asterphone\b([^>]*)>([\s\S]*?)<\/asterphone>/gi;

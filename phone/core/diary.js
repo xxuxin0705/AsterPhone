@@ -1,28 +1,33 @@
-// 日记：角色用自己的口吻写的日记（方案见 docs/pages-diary.md）。
-// 谁有本子、封面、什么时候写在 state.diary.books（跟着窗口走）；一篇篇日记带着图，存在 kv 的 diary:窗口 里。
+// 日记：一本手帐，大家轮流写，每篇用那个人自己的口吻（方案见 docs/pages-diary.md）。
+// 设置在 state.diary（跟着窗口走）；一篇篇日记带着图，存在 kv 的 diary:窗口 里：who 是联系人的 id（我是 'me'，不在联系人里的是空的），by 是名字。
 // 日记从两处来：① 正文里的 <asterdiary> 暗号（core/sync.js 读到交给 fromStory，不另外花钱）；② 手动「写一篇」（write）。
-import { state, win, kvGet, kvSet, commit, contact, chatForContact, getMsgs } from './store.js';
+import { state, win, kvGet, kvSet, commit, contact, chatForContact, getMsgs, friends } from './store.js';
 import { uid, pad } from './util.js';
 import { generate, generateImage, resolveConn, lookOf } from './api.js';
-import { compose, myName } from './promptstore.js';
-import { personaOf } from '../apps/chat/engine.js';
+import { compose, myName, myAvatar, myPersona } from './promptstore.js';
+import { personaOf, nameOf, avatarOf } from '../apps/chat/engine.js';
 import { C as ctxCfg, storyText, worldText } from './context.js';
-import { memoryFor, floorsText, chatMsgs } from './memory.js';
+import { memoryFor, floorsText, chatMsgs, namesOf, load as loadMem } from './memory.js';
+import { log } from './log.js';
 import * as time from './time.js';
 
 let D = null, Dkey = null;
 export let ver = 0;   // 改过一次加一：页面返回时看它变没变，没变就不重画
 export async function load() {
   if (D && Dkey === win.key) return D;
-  const k = win.key, d = await kvGet('diary:' + k);
+  const k = win.key, d = await kvGet('diary:' + k); await loadMem().catch(() => {});   // 认人要用岁岁砂里记的别名
   if (k !== win.key) return load();
   D = Object.assign({ pages: [] }, d); Dkey = k; ver++;
+  const old = D.pages.filter(p => !p.by && contact(p.who)); old.forEach(p => { p.by = contact(p.who).name; }); if (old.length) kvSet('diary:' + k, D);   // 以前的只记了是哪个联系人
+  recent();
   return D;
 }
-export const save = async () => { ver++; await kvSet('diary:' + Dkey, D); commit('diary'); };
+export const save = async () => { ver++; recent(); await kvSet('diary:' + Dkey, D); commit('diary'); };
+// 最近几篇是谁写的：送进正文的提示词要用，那会儿不一定读过日记，所以记在 state 里
+const recent = () => { if (Dkey === win.key) state.diary.last = [...D.pages].sort((a, b) => b.ts - a.ts).slice(0, 4).map(p => p.by).filter(Boolean); };
 // 等 AI 的时候酒馆换了聊天窗口：存回当初那个窗口，不存进现在这个
 const saveTo = (d, k) => k === Dkey ? save() : kvSet('diary:' + k, d);
-/** 清掉这个窗口写过的日记（日记本、封面不动） */
+/** 清掉这个窗口写过的日记（设置、字迹不动） */
 export async function wipe() { await load(); D.pages = []; await save(); }
 // 主题色：作者挑的淡色（中国传统色 · 春季篇 + Vainny 的色卡，见 docs/credits.md）。AI 写日记时按剧情挑一个，胶带、蕾丝、邮票框、便签都换成它的淡色
 export const THEMES = {
@@ -36,58 +41,82 @@ export const THEMES = {
 export const themeNames = () => Object.keys(THEMES).join('、');
 /** 这一篇的主题色：AI 挑的名字、自己调的颜色（#xxxxxx），都没有就按这一篇定一个 */
 export const themeOf = p => THEMES[p.pal] || (/^#[0-9a-f]{6}$/i.test(p.pal || '') ? p.pal : Object.values(THEMES)[[...p.id].reduce((a, c) => a + c.charCodeAt(0), 0) % Object.keys(THEMES).length]);
-export const bookOf = id => state.diary.books.find(b => b.who === id);
-export const pagesOf = id => D.pages.filter(p => p.who === id).sort((a, b) => (a.at + a.hm).localeCompare(b.at + b.hm) || a.ts - b.ts);
+/** 这篇是谁写的：同一个人的都一样 */
+export const keyOf = p => p.who === 'me' || contact(p.who) ? p.who : idOf(p.by || '') || 'n:' + p.by;
+const whoIs = k => k === 'me' ? { name: myName(), pic: myAvatar() } : contact(k) ? { name: nameOf(contact(k)), pic: avatarOf(contact(k)) } : { name: ((D.pages.find(p => keyOf(p) === k) || {}).by) || '不知道是谁', pic: '' };
+/** 按日子排好的一篇篇；k：只要这个人写的 */
+export const list = k => D.pages.filter(p => !k || keyOf(p) === k).sort((a, b) => (a.at + a.hm).localeCompare(b.at + b.hm) || a.ts - b.ts);
+/** 写过的人，最近写的在前面：[{ key, name, pic, fresh 有没看过的 }] */
+export const authors = () => [...new Set([...D.pages].sort((a, b) => b.ts - a.ts).map(keyOf))].map(key => ({ key, ...whoIs(key), fresh: D.pages.some(p => p.fresh && keyOf(p) === key) }));
+export const author = k => ({ key: k, ...whoIs(k) });
+/** 让 AI 挑谁来写的那段规矩 */
+export const pickText = () => compose('diaryPick', { recent: state.diary.last.length ? `最近几篇是这些人写的：${state.diary.last.join('、')}。这次换一个人。` : '', notme: state.diary.me ? '' : `不要挑 ${myName()}。` });
+
+/** 带上「谁来写」的提示词。以前自己复制的方案里没有 {{writer}}：接在后面，不然 AI 不知道该谁写 */
+export function withWriter(cat, writer, vars) {
+  const t = compose(cat, { people: '由你挑的一个人', ...vars, writer });
+  return !t || t.includes(writer) ? t : `${t}\n${writer}\n${cat === 'diaryWrite' ? '第一行先写「写的人：名字」。' : '只写一篇。'}`;
+}
 
 /** 一段日记 → 天气、正文、配图的画面、生图提示词 */
 export function parse(body) {
-  const o = { weather: '', desc: '', prompt: '', pal: '' };
+  const o = { by: '', weather: '', desc: '', prompt: '', pal: '' };
   const take = (re, k) => s => s.replace(re, (_, v) => { o[k] = v.trim(); return ''; });
-  const text = [take(/^\s*天气[:：]\s*(.+)$/m, 'weather'), take(/^\s*\[图片(?:\]|[:：])\s*(.+?)\]?\s*$/m, 'desc'), take(/^\s*\[生图(?:\]|[:：])\s*(.+?)\]?\s*$/m, 'prompt'), take(/^\s*(?:主题色|配色)[:：]\s*(.+)$/m, 'pal')]
+  const text = [take(/^\s*写的人[:：]\s*(.+)$/m, 'by'), take(/^\s*天气[:：]\s*(.+)$/m, 'weather'), take(/^\s*\[图片(?:\]|[:：])\s*(.+?)\]?\s*$/m, 'desc'), take(/^\s*\[生图(?:\]|[:：])\s*(.+?)\]?\s*$/m, 'prompt'), take(/^\s*(?:主题色|配色)[:：]\s*(.+)$/m, 'pal')]
     .reduce((s, f) => f(s), String(body)).trim();
   if (!THEMES[o.pal]) o.pal = Object.keys(THEMES).find(k => o.pal.includes(k)) || '';
   return { ...o, text };
 }
 const nowAt = () => { const s = time.isStory() ? time.story() : null, d = s ? s.date : new Date();
   return { at: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, hm: s ? `${pad(s.hh)}:${pad(s.mm)}` : `${pad(d.getHours())}:${pad(d.getMinutes())}` }; };
-const page = (who, src, raw) => ({ id: uid('dy'), who, src, raw, ...parse(raw), ...nowAt(), pic: '', ts: Date.now() });
+const isMe = n => ['我', '{{user}}', myName(), state.me.nick].includes(n);
+const idOf = n => !n ? '' : isMe(n) ? 'me' : (state.contacts.find(c => namesOf(c).has(n)) || {}).id || '';
+const bare = n => n.replace(/[（(【\[].*$|\*/g, '').trim();   // 名字后面带的（身份）、星号
+const page = (by, src, raw) => ({ id: uid('dy'), src, raw, ...parse(raw), by, who: idOf(by), ...nowAt(), pic: '', ts: Date.now(), fresh: 1 });
 
 /** 正文第 floor 层里的 <asterdiary>：[[名字, 内容]…]。没变就不动；换了 swipe、改了内容就换成新的（没变的那篇连图一起留着） */
 export async function fromStory(floor, found) {
   const d = await load(), src = 'story:' + floor, old = d.pages.filter(p => p.src === src);
-  const byName = n => state.contacts.find(c => [c.name, c.nick, c.remark].includes(n));
-  const next = found.map(([n, raw]) => { const c = byName(n); if (!c || !bookOf(c.id)) return null;
-    return old.find(p => p.who === c.id && p.raw === raw) || page(c.id, src, raw); }).filter(Boolean);
+  const next = found.map(([name, raw]) => {
+    const n = bare(name) || name, had = old.find(p => p.raw === raw && (p.by === n || p.who && p.who === idOf(n)));
+    if (had || !isMe(n) || state.diary.me) return had || page(n, src, raw);
+    log('warn', '日记', 'AI 挑了你来写，这篇没收（日记的设置里可以改成能挑中你）'); return null;
+  }).filter(Boolean);
   if (old.length === next.length && old.every(p => next.includes(p))) return;
   d.pages = d.pages.filter(p => p.src !== src).concat(next);
   await save();
 }
 
-/** 手动写一篇：挑了岁岁砂里的事就写那几件；挑了楼层就写那几层正文；都没挑就按最近的正文和手机聊天写。photos：自己放的照片（放了就不生图） */
+/** 手动写一篇。c：谁来写（联系人 / { me, name } / { name }），null 是让 AI 挑。挑了岁岁砂里的事就写那几件；挑了楼层就写那几层正文；都没挑就按最近的正文和手机聊天写。photos：自己放的照片（放了就不生图） */
 export async function write(c, { events = [], floors = null, photos = [] }, stop) {
-  const name = c.name || c.nick || c.remark, story = storyText() || '（暂无）';
+  const name = c && (c.name || c.nick || c.remark), story = storyText() || '（暂无）';
   let about;
   if (floors) about = '【这篇写这几层正文里的事】\n' + floorsText(chatMsgs(), { from: floors[0], to: floors[1] }).join('\n\n').slice(-12000);
   else if (events.length) about = '【这篇写这几件事】\n' + events.map(e => `${e.at || ''} ${e.part || ''} ${e.place || ''}：${e.title}。${e.text}${e.quote ? `（原话：${e.quote}）` : ''}`).join('\n');
   else {
-    const chat = chatForContact(c.id, false), msgs = chat ? (await getMsgs(chat.id)).filter(m => !m.recalled && m.text).slice(-20) : [];
+    const chat = c && c.id ? chatForContact(c.id, false) : null, msgs = chat ? (await getMsgs(chat.id)).filter(m => !m.recalled && m.text).slice(-20) : [];
     about = `【最近的事】\n${story}` + (msgs.length ? `\n\n【手机里最近的聊天】\n${msgs.map(m => `${m.from === 'me' ? myName() : m.from === 'them' ? name : ''}：${m.text}`).join('\n')}` : '');
   }
-  const scan = floors || events.length ? about : story;
-  const w = await worldText(scan, [c], 'diary').catch(() => ''), mem = await memoryFor([c], scan).then(x => x.join(''), () => '');
-  const d = await load(), dk = Dkey;
+  const scan = floors || events.length ? about : story, d = await load(), dk = Dkey;
+  const cast = c ? [c] : friends().filter(x => [...namesOf(x)].some(n => scan.includes(n)));   // AI 挑的时候：把剧情里提到的联系人都带上
+  const who = x => x.me ? myPersona() : x.id && ctxCfg().charPersona ? personaOf(x) : '';
+  const persona = c ? who(c) : cast.map(x => who(x) && `${x.name}：${who(x).slice(0, 600)}`).filter(Boolean).join('\n\n');
+  const w = await worldText(scan, cast.filter(x => x.id), 'diary').catch(() => ''), mem = await memoryFor(cast, scan).then(x => x.join(''), () => '');
+  const at = nowAt();   // 等的时候可能换了聊天窗口：时间按现在的算
+  const writer = c ? `写日记的人：${name}` : pickText();
   const raw = await generate({ conn: resolveConn('text', 'diary'), system: '', app: '日记', stop,
-    prompt: compose('diaryWrite', { palettes: themeNames(), char: name, persona: (ctxCfg().charPersona && personaOf(c)) || '（没有更多资料）', world: (w ? `\n【世界书】\n${w}\n` : '') + mem, about, time: time.forPrompt() }) });
+    prompt: withWriter('diaryWrite', writer, { palettes: themeNames(), char: name || '你挑的那个人', persona: persona || '（没有更多资料，照剧情和世界书里的 TA 来写）', world: (w ? `\n【世界书】\n${w}\n` : '') + mem, about, time: time.forPrompt() }) });
   const body = String(raw).replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
   if (!body) throw new Error('AI 回了空的');
-  const p = Object.assign(page(c.id, 'hand', body), photos.length ? { pic: photos[0], more: photos.slice(1) } : {});
+  const by = name || bare(parse(body).by) || '不知道是谁';
+  const p = Object.assign(page(by, 'hand', body), at, { who: c ? (c.me ? 'me' : c.id || '') : dk === win.key ? idOf(by) : '' }, photos.length ? { pic: photos[0], more: photos.slice(1) } : {});
   d.pages.push(p); await saveTo(d, dk);
   return p;
 }
 
 /** 给一篇配图：用它的生图提示词（没有就用画面描述） */
 export async function draw(p, stop) {
-  const conn = resolveConn('image', 'diary'), [pr, ref, cn] = lookOf(contact(p.who), p.desc || p.text.slice(0, 80), p.prompt, conn);
+  const conn = resolveConn('image', 'diary'), [pr, ref, cn] = lookOf(p.who === 'me' ? state.me : contact(p.who), p.desc || p.text.slice(0, 80), p.prompt, conn);
   const d = await load(), dk = Dkey, src = await generateImage(pr, '日记', cn, stop, ref);
   p.pic = src; await saveTo(d, dk);
 }

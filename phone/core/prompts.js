@@ -16,7 +16,7 @@ export const VAR_INFO = {
   entries: '世界书条目', board: '这次刷论坛的哪一块（本地版 / 全球版 / 匿名区）', platform: '论坛现在像哪个平台（跟着资源库里选的样子）', setup: '还缺地区、营销号、热榜时，要 AI 先写的那几行（自动填）',
   thread: '整条帖子和已有的楼层', focus: '你刚回了哪一楼（没有就是空的）', atme: '你在论坛的网名，和别人什么时候会 @ 你（匿名区是空的）', likes: '要不要写谁给你的帖子、评论点了赞（跟你无关就是空的）', count: '要几个（挑几首歌、发几条动态）', song: '歌名', artist: '歌手', lyrics: '这首歌开头几句歌词', contacts: '所有联系人：真名、网名、人设',
   threads: '你写了新评论 / 回复的那几楼', must: '一定要回你的人；也指：回合用完时要求结束本幕 / 给结局的那句话（自动填）', tag: '暗号的标签名', lists: '能加歌的人和 TA 们现在的歌单',
-  source: '要整理的这一批内容（世界书条目、正文、文件）', about: '这篇写什么：从岁岁砂挑的事、挑的几层正文；都没挑就是最近的正文和手机聊天', palettes: '能挑的主题色名字', 
+  source: '要整理的这一批内容（世界书条目、正文、文件）', about: '这篇写什么：从岁岁砂挑的事、挑的几层正文；都没挑就是最近的正文和手机聊天', palettes: '能挑的主题色名字', writer: '这篇日记谁来写：选了人就是名字，没选就是「挑谁来写」那段', recent: '最近几篇日记是谁写的，让 AI 换一个人（还没写过就是空的）', notme: '不要挑你来写（日记设置里开了「可以挑中我来写」就是空的）',
   ask: '想听什么样的故事', len: '故事大概多长', zh: '角色不说中文时，要 AI 配中文翻译的那句话（自动填）',
   recall: '讲回忆时才有：最近的剧情、手机聊天、世界书和岁岁砂里 TA 记得的事', title: '故事的名字 / 这局的名字', tale: '故事全文', act: '让 AI 每段开头标 [语气] 的那句话（自动填，念的时候按语音接口换写法）',
   apps: '这次要写的那几个应用和各自一行怎么写（自动填）',
@@ -49,8 +49,8 @@ export const PROMPT_CATS = [
     { id: 'memMaybe', name: '跟着剧情记 · 有值得记的才记', vars: ['user', 'people', 'lines', 'bigs'] }, { id: 'memEvery', name: '跟着剧情记 · 每楼都记', vars: ['user', 'people', 'lines', 'bigs'] },
     { id: 'memChat', name: '手机聊天时顺手记', vars: ['user', 'lines', 'bigs'] }, { id: 'memFill', name: '重新填', vars: ['user', 'want', 'people', 'world', 'places', 'events', 'pairs', 'source'] },
     { id: 'memPair', name: '单独生成关系', vars: ['user', 'people', 'world', 'events', 'pairs'] }] },
-  { app: '日记', items: [{ id: 'diaryWrite', name: '写一篇', vars: ['char', 'user', 'persona', 'world', 'about', 'time', 'palettes'] },
-    { id: 'diaryEvery', name: '跟着剧情写', vars: ['user', 'people', 'palettes'] }] },
+  { app: '日记', items: [{ id: 'diaryWrite', name: '写一篇', vars: ['char', 'user', 'writer', 'persona', 'world', 'about', 'time', 'palettes'] },
+    { id: 'diaryEvery', name: '跟着剧情写', vars: ['user', 'writer', 'palettes'] }, { id: 'diaryPick', name: '挑谁来写', vars: ['user', 'recent', 'notme'] }] },
   { app: '幕间', items: [{ id: 'intCards', name: '车卡', vars: ['story', 'memory', 'scenario', 'notice', 'roster', 'mode', 'jobs', 'skills'] }, { id: 'intMeet', name: '车卡会', vars: ['user', 'kp', 'mood', 'story', 'memory', 'scenario', 'roster', 'mode', 'jobs', 'skills'] }, { id: 'intStart', name: '开局', vars: ['user', 'kp', 'mood', 'know', 'story', 'memory', 'cast', 'pc', 'rels', 'scenario', 'meet', 'places', 'run'] },
     { id: 'intRound', name: '一回合', vars: ['user', 'kp', 'mood', 'know', 'title', 'secret', 'acts', 'actNo', 'act', 'goal', 'exit', 'left', 'must', 'checks', 'foes', 'fight', 'pc', 'cast', 'rels', 'log', 'input', 'places'] },
     { id: 'intReview', name: '复盘会', vars: ['user', 'kp', 'mood', 'title', 'ending', 'secret', 'acts', 'pc', 'cast', 'players', 'rels', 'log'] }] },
@@ -670,7 +670,8 @@ ${REL_VOICE}
 - 地点：「在哪」里写到的每个地点写一行（名字和「在哪」里的一模一样）。地点最多三层：城市（某座城市、某个镇）→ 大地方（学校、街区、一栋楼）→ 具体地点（教室、天台）。归哪个大地方写它直接在哪个地方里面（教室归学校，学校归它所在的城市），那个大地方自己也写一行、写它在哪个城市，城市自己那一行归属空着；最顶上一层只能是城市，一个地方只有一个上级，同一个地方每次归一样的，两个地方不能互相归。同一个大地方用最常见的那个叫法，不要一会儿全称一会儿简称。
 - 全部写完以后，最后单独一行写：【整理完了】` },
   diaryWrite: { name: '写一篇', cats: ['diaryWrite'], on: true, main: true,
-    text: `你是 {{char}}，现在在写自己的日记。
+    text: `有一本手帐，故事里的人轮流在上面写日记。这一篇由{{char}}来写。
+{{writer}}
 
 【人设】
 {{persona}}
@@ -679,16 +680,20 @@ ${REL_VOICE}
 
 【现在】{{time}}
 
-日记是 {{char}} 自己写给自己看的：第一人称「我」，用 TA 的口吻和性格；写今天发生的事和当时没说出口的心情，提到 {{user}} 就直接写名字或 TA 平时怎么叫。300～600 字，像真人写日记：写清楚今天发生了什么、自己怎么想的、哪句话哪个画面一直记着；不要写成小说，不要旁白。
-只写真发生过的事，不编造没发生的。
+只写 TA 自己看到、听到、知道的：不在场的事只能写听说的、猜的，猜错了也没关系；别人的心里话、TA 不可能知道的细节都不写。
+日记是 TA 自己写给自己看的：第一人称「我」，用 TA 的口吻和性格；写今天发生的事和当时没说出口的心情，提到 {{user}} 就直接写名字或 TA 平时怎么叫。300～600 字，像真人写日记：写清楚今天发生了什么、自己怎么想的、哪句话哪个画面一直记着；不要写成小说，不要旁白。
+剧情里没写到的大事不编造。
 格式：
+写的人：名字
 天气：晴 / 晴转多云 / 多云 / 阴 / 小雨 / 雨 / 太阳雨 / 夜雨 / 雷雨 / 雪 / 雾 / 风 / 台风 / 彩虹 / 夜晚 / 夜晚多云，挑一个
 日记正文
 [图片] 配图的画面（中文，一句话：拍了什么、在哪；拍到人就写名字；横着拍的在最后加「〔横〕」）
 [生图] 同一个画面的生图提示词（英文，逗号隔开的短词：先写人数 1girl、1boy……，没有人写 no humans；再写在做什么、镜头、地点、光线；不写名字和长相）
 主题色：从这些颜色里挑一个最合这篇心情和剧情氛围的，只写名字：{{palettes}}` },
   diaryEvery: { name: '跟着剧情写', cats: ['diaryEvery'], on: true, main: true,
-    text: `这些人在记日记：{{people}}。这一楼在回复最后另起一行，用 <asterdiary from="名字">……</asterdiary> 替 TA 们各写一篇这一楼的日记，一个人一个标签；TA 不在场就写 TA 此刻在做什么、在想什么。
+    text: `有一本手帐，故事里的人轮流在上面写日记。这一楼在回复最后另起一行，用 <asterdiary from="名字">……</asterdiary> 写一篇这一楼的日记，只写一篇，from 里是写的人。
+{{writer}}
+只写 TA 自己看到、听到、知道的：不在场的事只能写听说的、猜的，猜错了也没关系；别人的心里话、TA 不可能知道的细节都不写。
 日记是 TA 自己写给自己看的：第一人称「我」，用 TA 的口吻和性格；写今天发生的事和当时没说出口的心情，提到 {{user}} 就直接写名字或 TA 平时怎么叫。300～600 字，像真人写日记：写清楚今天发生了什么、自己怎么想的、哪句话哪个画面一直记着；不要写成小说，不要旁白。
 格式：
 天气：晴 / 晴转多云 / 多云 / 阴 / 小雨 / 雨 / 太阳雨 / 夜雨 / 雷雨 / 雪 / 雾 / 风 / 台风 / 彩虹 / 夜晚 / 夜晚多云，挑一个
@@ -696,6 +701,9 @@ ${REL_VOICE}
 [图片] 配图的画面（中文，一句话：拍了什么、在哪；拍到人就写名字；横着拍的在最后加「〔横〕」）
 [生图] 同一个画面的生图提示词（英文，逗号隔开的短词：先写人数 1girl、1boy……，没有人写 no humans；再写在做什么、镜头、地点、光线；不写名字和长相）
 主题色：从这些颜色里挑一个最合这篇心情和剧情氛围的，只写名字：{{palettes}}` },
+  diaryPick: { name: '挑谁来写', cats: ['diaryPick'], on: true, main: true,
+    text: `谁来写由你按这段剧情挑一个人，用 TA 的全名：可以是正在经历的人，也可以是在旁边看着的、被提到却不在场的、事后才听说的、只露过一面的路人（没有名字就写身份）。挑谁写最有意思、最能让人看到这件事的另一面就挑谁，不看戏份多少。已经死去的人不能写。{{notme}}
+{{recent}}` },
   // ---------- 幕间（跑团）：骰子由手机掷，AI 只收结果；整局不进正文、不进记忆 ----------
   intCards: { name: '车卡', cats: ['intCards'], on: true, main: true,
     text: `你是一位《克苏鲁的呼唤》第七版的守秘人（KP），要给下面这几个人各车一张调查员卡。卡要贴着正文里现在的剧情和每个人的人设来写：他们在这一局里大概就是「换了个身份的自己」。

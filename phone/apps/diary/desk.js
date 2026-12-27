@@ -33,7 +33,7 @@ export async function mountDesk(canvas, look, night, win, tell) {
   // 白天 / 夜里：dark 是该变成哪个，nk 是正变到哪（0 白天，1 夜里）
   let dark = night, nk = night ? 1 : 0;
   const things = [], springs = [], acts = new Set(), shadow = () => { renderer.shadowMap.needsUpdate = true; };
-  const thing = (balls, fn) => things.push({ balls, fn });
+  const thing = (balls, fn, name = 'thing') => things.push({ balls, fn, name });
   const spring = (k, c, set) => { const o = { a: 0, v: 0, step: dt => { if (!o.a && !o.v) return; for (let i = 0; i < 4; i++){ o.v -= (o.a * k + o.v * c) * dt / 4; o.a += o.v * dt / 4; } if (Math.abs(o.a) < .003 && Math.abs(o.v) < .03){ o.a = o.v = 0; touch(); } set(o.a); } }; springs.push(o); return v => { const w = o.v + (o.a > 0 ? v : -v); o.v = Math.max(-v * 1.3, Math.min(v * 1.3, w)); }; };
   const act = (len, f) => { const o = { t: 0, on: false, step: dt => { o.t = Math.min(len, o.t + dt); f(o.t / len); if (o.t === len){ o.on = false; acts.delete(o); } } }; return () => { if (o.on) return false; o.t = 0; o.on = true; acts.add(o); return true; }; };
 
@@ -252,7 +252,7 @@ export async function mountDesk(canvas, look, night, win, tell) {
   const pen = (x, z, a, c, cap) => { const g = group(x, TOP + .1, z, a), turn = new THREE.Group(), rod = (r, l, m, at) => { add(new THREE.CylinderGeometry(r, r, l, 14), m, at, 0, 0, turn).rotation.z = PI / 2; }; g.add(turn);
     const body = fine({color: c}), dark = fine({color: cap}), steel = fine({color: '#f3ead6'}); rod(.08, 1.15, body, .12); rod(.095, .62, dark, -.6); rod(.1, .06, steel, -.27); rod(.085, .05, steel, .5); rod(.07, .1, dark, -.95); box(.5, .03, .05, steel, -.62, .105, 0, turn);
     const tip = add(new THREE.ConeGeometry(.08, .28, 14), steel, .83, 0, 0, turn); tip.rotation.z = -PI / 2; const nib = add(new THREE.ConeGeometry(.026, .1, 8), dark, .97, 0, 0, turn); nib.rotation.z = -PI / 2;
-    const push = spring(42, 4.2, k => { turn.position.z = k; turn.rotation.x = k / .1; touch(); }), dx = Math.cos(a), dz = -Math.sin(a); thing([-.8, 0, .8].map(k => [x + dx * k, TOP + .1, z + dz * k, .3]), () => push(1.1)); };
+    const push = spring(42, 4.2, k => { turn.position.z = k; turn.rotation.x = k / .1; touch(); }), dx = Math.cos(a), dz = -Math.sin(a); thing([-.8, 0, .8].map(k => [x + dx * k, TOP + .1, z + dz * k, .3]), () => push(1.1), 'pen'); };
   pen(-3.15, 4.6, 1.15, '#f2b84e', '#e08a4a'); pen(-2.85, 5.0, 1.3, '#6fa6d8', '#3f74ae');
   /* 台灯 */
   let glow = null, lit = night, was = '';
@@ -427,7 +427,7 @@ export async function mountDesk(canvas, look, night, win, tell) {
   const gl = renderer.getContext(), dot = new Uint8Array(4); gl.readPixels(canvas.width >> 1, canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
   if (!(dot[0] + dot[1] + dot[2])) throw new Error('这台手机画不出 3D');
   // 点得不准也算：离手指那条线最近的一个
-  const poke = (x, y) => { const { ray: l } = aim(x, y); let best = 1, hit = null; for (const o of things) for (const [a, b, c, r] of o.balls){ const d = Math.sqrt(l.distanceSqToPoint(V(a, b, c))) / r; if (d < best){ best = d; hit = o; } } hit && hit.fn(); return !!hit; };
+  const poke = (x, y) => { const { ray: l } = aim(x, y); let best = 1, hit = null; for (const o of things) for (const [a, b, c, r] of o.balls){ const d = Math.sqrt(l.distanceSqToPoint(V(a, b, c))) / r; if (d < best){ best = d; hit = o; } } hit && hit.fn(); return hit ? hit.name : ''; };
   return {
     /** 回到没推近的样子，先画一帧（还没动，等 run） */
     play: () => { zoom = goal = 0; dirty = true; draw(); tell('shown'); },
@@ -436,8 +436,8 @@ export async function mountDesk(canvas, look, night, win, tell) {
     fit: (w, h) => { win.w = w; win.h = h; if (!active) draw(); },
     /** 换白天 / 夜里；fast 是直接换，不慢慢变 */
     setNight: (on, fast) => { if (on === dark) return; dark = lit = on; if (fast || still){ nk = on ? 1 : 0; dusk(nk); glow(1); } },
-    /** 点了这里：'frame' 相框、'book' 手帐、'thing' 小东西（自己会动一下）、'' 什么都没点到 */
-    tap: (x, y) => (onFrame(x, y) ? 'frame' : poke(x, y) ? 'thing' : onBook(x, y) ? 'book' : ''),
+    /** 点了这里：'frame' 相框、'book' 手帐、'pen' 笔、'thing' 小东西（自己会动一下）、'' 什么都没点到 */
+    tap: (x, y) => (onFrame(x, y) ? 'frame' : poke(x, y) || (onBook(x, y) ? 'book' : '')),
     /** 换一本：{ cover 封面色, ribbon 书签色, deco 页上小花胶带的四个颜色, img 头像, name 名字, col 没头像时的底色 }；fast 是直接换，不翻 */
     setBook: (c, fast) => { if (fast || still){ flip = null; half.rotation.z = 0; setLook(c); touch(); } else flip = {t: flip ? Math.min(flip.t, 1 - flip.t, .45) : 0, c}; },
     wag: () => { if (!still) wag = 1.2; },

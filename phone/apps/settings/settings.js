@@ -15,7 +15,7 @@ import { themeName } from '../../core/skin.js';
 import { LANGS, langName, relang } from '../../core/translate.js';
 import { tavernRegex, regexed, myRegex } from '../../core/regex.js';
 
-export const VERSION = '0.8.817';
+export const VERSION = '0.8.818';
 export const FABS = [['forest', '森林小芽'], ['candy', '糖果'], ['ocean', '海洋'], ['sunflower', '向日葵'], ['neon', '霓虹'], ['iphone', 'iPhone'],
   ['ancient', '古风'], ['xianxia', '仙侠'], ['magic', '魔法'], ['steampunk', '蒸汽朋克'], ['retro', '复古游戏机'], ['autumn', '秋日']];
 const MODE_LABEL = { day: '日间', night: '夜间', auto: '跟随系统' };
@@ -761,7 +761,7 @@ function openData() {
         if (!c || k[4] === 'p') return !!c && !state.moments.some(m => m.pk === k); if (k[5] === 'p') return true; const { wall, apps, ...x } = v || {}; return { ...apps, ...x }; },
         async () => { await (await import('../peek/gen.js')).wipe(); (await import('../peek/apps.js')).PICS.clear(); }],
       ['岁岁砂', '记下的记忆。\n岁岁砂的设置不动。', (k, v) => k === 'mem:' + W ? Object.values(v || {}).filter(Array.isArray).flat() : ['memvec:', 'memjob:'].some(x => k === x + W), async () => { const M = await import('../../core/memory.js'); if (M.running()) throw new Error('岁岁砂正在整理，等它弄完'); await M.wipe(); }],
-      ['日记', '写过的日记。\n日记本和封面不动。', (k, v) => k === 'diary:' + W && (v.pages || []), async () => (await import('../../core/diary.js')).wipe()],
+      ['日记', '写过的日记。\n设置和字迹不动。', (k, v) => k === 'diary:' + W && (v.pages || []), async () => (await import('../../core/diary.js')).wipe()],
       ['幕间', '玩过的局和里面合成的语音，卡上的结局、战绩也跟着没。\n调查员卡、房规不动。', (k, v) => k === 'int:' + W ? v.games || [] : games.some(id => k.startsWith(`int:a:${id}:`)), async () => (await import('../interlude/game.js')).wipe()],
       ['备忘录', '所有备忘录和里面的画、照片。', k => nk.has(k), async () => { for (const k of notesKeys()) await kvDel(k); state.notes.length = 0; commit('notes'); shell.refreshBadges(); }],
       ['音乐', '存的歌（所有窗口共用），还有这个窗口电台里的故事。\n歌单、喜欢、本地导入的都不动。', (k, v) => (k.startsWith('musong:') && k !== 'musong:idx') || (k === 'radio:' + W ? v.books || [] : books.some(id => k.startsWith(`radio:a:${id}:`))),
