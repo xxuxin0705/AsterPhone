@@ -95,14 +95,18 @@
 .as-dy-photo__img, .as-dy-photo__none { position: absolute; left: 10.5%; top: 15.3%; width: 78.6%; height: 63%; box-sizing: border-box; }
 .as-dy-photo.is-stamp .as-dy-photo__img, .as-dy-photo.is-stamp .as-dy-photo__none { left: 13%; top: 13%; width: 74%; height: 74%; z-index: 1; }
 .as-dy-photo__img { object-fit: cover; display: block; }
-/* 没图时写画面和提示词：装不下就在里面上下滑，底边淡出去表示下面还有；短的居中 */
-.as-dy-photo__none { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 8px 0; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; background: #f3eee6; color: #6d6168; font-size: 12px; line-height: 1.5; text-align: center; }
-.as-dy-photo__none::after { content: ''; flex: none; position: sticky; bottom: 0; width: 100%; height: 16px; margin-top: -22px; background: linear-gradient(rgba(243, 238, 230, 0), #f3eee6); pointer-events: none; }
-.as-dy-photo__none::-webkit-scrollbar { display: none; }
-.as-dy-photo__none > :first-child { margin-top: auto; } .as-dy-photo__none > :last-child { margin-bottom: auto; padding-bottom: 10px; }
+/* 没图时写画面和提示词：要一眼看全（作者定的），字多少相框就跟着多高。相框四个角不变，只接长中间，所以宽度写死 px，切的位置才对得上 */
+.as-dy-pages .as-dy-leaf .as-dy-photo:has(> .as-dy-photo__none) { display: flow-root; width: 216px; }
+.as-dy-pages .as-dy-leaf .as-dy-photo.is-stamp:has(> .as-dy-photo__none) { width: 184px; }
+.as-dy-photo > .as-dy-photo__none { position: relative; z-index: 1; left: 0; top: 0; width: auto; height: auto; aspect-ratio: 1.03; margin: 40px 23px 57px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px; background: #f3eee6; color: #6d6168; font-size: 12px; line-height: 1.5; text-align: center; }
+.as-dy-photo.is-stamp > .as-dy-photo__none { left: 0; top: 0; width: auto; height: auto; aspect-ratio: 1.4; margin: 22px 21px; padding: 5px; gap: 5px; font-size: 11px; line-height: 1.45; }
 .as-dy-photo__none p { margin: 0; }
-.as-dy-photo__none small { color: #a0959b; font: 10px/1.4 ui-monospace, Menlo, monospace; word-break: break-word; }
-.as-dy-photo.is-stamp .as-dy-photo__none { font-size: 11px; line-height: 1.45; padding: 4px 4px 0; gap: 4px; }
+.as-dy-photo__none small { color: #978b91; font: 10px/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
+.as-dy-photo__none ~ .as-dy-photo__frame { position: absolute; inset: 0; height: 100%; }
+.as-dy-photo__none ~ img.as-dy-photo__frame { box-sizing: border-box; object-position: -999px 0; border: 1px solid transparent; border-image: url(../../assets/diary/paper1.webp) 68 27 66 27 / 59px 24px 57px 24px stretch; }
+.as-dy-photo__none ~ .as-dy-tint img { visibility: hidden; }
+.as-dy-photo__none ~ .as-dy-tint::before { content: ''; position: absolute; inset: 0; border: 1px solid transparent; border-image: var(--m) 36 fill / 21px round; filter: grayscale(1) contrast(.6) brightness(1.38); }
+.as-dy-photo__none ~ .as-dy-tint::after { -webkit-mask: none; mask: none; -webkit-mask-box-image: var(--m) 36 fill / 21px round; }
 .as-dy-leaf__text { white-space: pre-wrap; font-size: 16px; line-height: 30px; }
 /* 横线纸：线只画在字底下（一行 30px，和图里的线距对上） */
 .as-dy-pages.is-lined .as-dy-leaf__text { background: url(../../assets/diary/paper-lined.webp) 0 15px / 377px 450px; }
