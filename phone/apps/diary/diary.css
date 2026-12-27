@@ -11,6 +11,12 @@
 .as-phone[data-mode="night"] :is(.as-dy-win, .as-dy-book) .as-navbar { color: #fff; text-shadow: 0 1px 6px rgba(20, 24, 50, .6); }
 .as-phone[data-mode="night"] :is(.as-dy-win, .as-dy-book) :is(.as-navbar__back, .as-navbar__btn) { color: #fff; }
 
+/* 书桌上的按钮垫一小块白，压在叶子上也看得清；手帐翻开时书桌的顶栏收起来，不然会透出影子 */
+.as-dy-win .as-navbar { transition: opacity .2s; } .as-dy-win.is-behind .as-navbar { opacity: 0; }
+.as-dy-win :is(.as-navbar__back, .as-navbar__btn) { background: radial-gradient(circle, rgba(255, 255, 255, .66) 17px, transparent 17.6px); }
+.as-phone[data-mode="night"] .as-dy-win :is(.as-navbar__back, .as-navbar__btn) { background: radial-gradient(circle, rgba(24, 34, 72, .42) 17px, transparent 17.6px); }
+.as-phone:not([data-mode="night"]) .as-dy-win .as-navbar__title { text-shadow: 0 0 8px rgba(255, 255, 255, .9), 0 0 3px rgba(255, 255, 255, .8); }
+
 /* 照片摊在桌上：从相框那里飞出来，散开 */
 .as-dy-photos { position: absolute; inset: 0; z-index: 5; overflow-y: auto; background: rgba(214, 235, 246, 0); transition: background .22s; }
 .as-dy-photos.is-out { background: rgba(214, 235, 246, .62); } .as-phone[data-mode="night"] .as-dy-photos.is-out { background: rgba(18, 26, 58, .6); }

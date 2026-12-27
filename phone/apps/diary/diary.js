@@ -157,7 +157,8 @@ function build(el, look) {
   return p;
 }
 export function open() {
-  const p = page({ app: 'diary', id: 'diary-window', title: '日记', large: true, cls: 'as-dy-win' }), el = p.el;
+  const wr = navBtn('edit', '写一篇', () => writeSheet()); wr.classList.add('as-dy-write'); wr._idle = [...wr.childNodes]; if (job) wr.replaceChildren(h('span.as-spin'));
+  const p = page({ app: 'diary', id: 'diary-window', title: '日记', large: true, cls: 'as-dy-win', right: [wr, navBtn('gear', '设置', setSheet)] }), el = p.el;
   p.body.remove();
   el.prepend(h('img', { src: BASE + 'window.webp', alt: '' }), h('img.is-night', { src: BASE + 'window-night.webp', alt: '' }));
   let it = null, canvas = null, desk = null, left = false, going = false, asking = false;
@@ -248,8 +249,7 @@ function setSheet() {
 
 /* ---------- 手帐：桌上那本推近了，纸直接浮上来，停在最新一篇；往左拖翻下一页，往右拖翻回去 ---------- */
 function journal() {
-  const wr = navBtn('edit', '写一篇', () => writeSheet()); wr.classList.add('as-dy-write'); wr._idle = [...wr.childNodes]; if (job) wr.replaceChildren(h('span.as-spin'));
-  const p = page({ app: 'diary', id: 'diary-book', title: '日记', large: true, cls: 'as-dy-book', right: [wr, navBtn('gear', '设置', setSheet)] });
+  const p = page({ app: 'diary', id: 'diary-book', title: '日记', large: true, cls: 'as-dy-book' });
   // 在页上横着拖是翻页，不是返回（no-swipe）
   const pages = h('div.as-dy-pages', { dataset: { noSwipe: '' } }), els = new Map(), shs = new Map();
   const sheetOf = el => h('div.as-dy-sheet', h('div.as-dy-face', el), h('div.as-dy-face.is-back'));
@@ -263,7 +263,6 @@ function journal() {
   const layout = () => { [...pages.children].forEach((s, i) => { if (s.classList.contains('is-turned') !== i < idx) s.classList.add('is-flip'); s.classList.toggle('is-turned', i < idx); s.style.zIndex = i < idx ? i : 500 - i; s.hidden = i < idx ? i < idx - 1 : i > idx + 1; });
     if (shown[idx]?.fresh) { delete shown[idx].fresh; read = true; } };
   async function draw() {
-    ping();
     await Dy.load(); const v = Dy.ver + state.diary.only; if (v === seen) return;
     const first = seen === -1, atEnd = idx >= pages.children.length - 1; seen = v;
     if (state.diary.only && !Dy.list(state.diary.only).length) state.diary.only = '';   // TA 写的都删了
@@ -272,7 +271,7 @@ function journal() {
     list.forEach(x => { const ph = els.get(x).querySelector('.as-dy-photo'); if (ph._k !== key(x)) fill(x, ph); });   // 配好图、在配图：只换拍立得里面
     [...pages.children].forEach(el => { if (!want.includes(el)) el.remove(); });
     want.forEach((el, i) => { if (pages.children[i] !== el) pages.insertBefore(el, pages.children[i] || null); });
-    if (first) { pages.classList.add('is-still'); idx = want.length - 1; layout(); pages.offsetWidth; pages.classList.remove('is-still'); }
+    if (first) { pages.classList.add('is-still'); idx = list.findLastIndex(x => x.fresh); if (idx < 0) idx = want.length - 1; layout(); pages.offsetWidth; pages.classList.remove('is-still'); }
     else { idx = nw >= 0 ? nw : list.includes(now) ? list.indexOf(now) : Math.min(idx, want.length - 1); layout(); }   // 手动写好了一篇、正看着最后一页时来了新的：翻过去；不然停在原来那篇
   }
   // 拖着翻页：横着拖才翻（竖着拖是滚这一页的字）；过了一小半就翻过去，不然弹回来
