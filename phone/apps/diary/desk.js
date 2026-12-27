@@ -69,46 +69,50 @@ export async function mountDesk(canvas, look, night, win, tell) {
   const seaM = new THREE.ShaderMaterial({uniforms: {t: uT, n: {value: 0}, w: {value: water}}, vertexShader: 'varying vec3 vP; void main(){vP=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}', fragmentShader: `
     uniform float t, n; uniform sampler2D w; varying vec3 vP;
     float rnd(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-    float shore(float x){return -45.+sin(x*.09+.6)*2.4+sin(x*.23+2.)*.9+sin(x*.57)*.28;}
+    float shore(float x){return -45.+sin(x*.09+.6)*2.+sin(x*.23+2.)*.7;}
     vec3 sky(vec3 r){float h=clamp(r.y,0.,1.); vec3 a=mix(vec3(.80,.92,.98),vec3(.16,.45,.86),pow(h,.55)),b=mix(vec3(.10,.17,.40),vec3(.012,.03,.12),pow(h,.6)); return mix(a,b,n);}
+    // 一道浪的一生：从远处匀速推过来（9 秒），到岸边冲上沙滩、慢下来、再退回去（7 秒）。每 5.6 秒来一道，同时有三道。
+    // x：浪头离岸多远（负的是冲到沙滩上了）；y：上岸几秒了（没到是负的）；z：这道多大
+    vec3 wave(int k,float x){float m=floor(t/5.6)-float(k),z=.82+.18*sin(m*2.3+1.),a=t-m*5.6-sin(x*.055+m*1.7)*.6-sin(x*.15+m*3.1)*.22-(texture2D(w,vec2(x/46.+m*.37,m*.21)).r-.5)*1.1-(texture2D(w,vec2(x/15.+m*.61,m*.43)).g-.5)*.2,u=a-9.; return vec3(u<0.?4.-u*5.2:4.-u*5.2+u*u*(.50+.12/z),u,z);}
+    float down(float a,float b,float x){return 1.-smoothstep(b,a,x);}
+    float lift(vec3 v){return v.z*down(43.,20.,v.x)*smoothstep(-1.5,5.,v.x)*step(v.y,4.);}
+    float hill(float e){return e>0.?exp(-e*e/22.):exp(-e*e/5.);}
     void main(){
-      vec3 d=normalize(vP-cameraPosition); float k=(cameraPosition.y+6.)/-d.y; vec2 p=cameraPosition.xz+d.xz*k;
-      float s=shore(p.x)-p.y;
-      // 几层波纹朝不同方向漂
-      vec3 a=texture2D(w,p/71.+vec2(.004,.011)*t).rgb,b=texture2D(w,p.yx/29.+vec2(.017,-.006)*t).rgb,c=texture2D(w,p/11.+vec2(-.02,.035)*t).rgb;
+      vec3 d=normalize(vP-cameraPosition); vec2 c0=cameraPosition.xz,dd=d.xz/-d.y; float top=cameraPosition.y+6.; vec2 p=c0+dd*top,o=p;
+      vec3 v[3]; for(int k=0;k<3;k++) v[k]=wave(k,p.x);
+      // 浪是鼓起来的：鼓起的地方先挡住视线，后面的被它遮住
+      float s=shore(p.x)-p.y,h0=0.; for(int i=0;i<3;i++){ float h=0.; for(int k=0;k<3;k++) h+=lift(v[k])*hill(s-v[k].x); if(i>0) h=(h+h0)*.5; h0=h; p=c0+dd*(top-h*1.35); s=shore(p.x)-p.y; }
+      vec3 a=texture2D(w,o/71.+vec2(.004,.011)*t).rgb,b=texture2D(w,o.yx/29.+vec2(.017,-.006)*t).rgb,c=texture2D(w,o/11.+vec2(-.02,.035)*t).rgb;
       vec2 g=(a.rg-.5)*1.+(b.gr-.5)*.9+(c.rg-.5)*.7;
-      float slow=texture2D(w,vec2(p.x/160.,t*.004)).r-.5;
-      // 冲上沙滩又退下去的水
-      float beat=t*.5+slow*7., run=1.6+1.9*sin(beat)+.5*sin(beat*.5+p.x*.13), up=s+run+(a.g-.5)*1.2;
-      float wet=smoothstep(-2.6,1.,s+3.2+(b.r-.5)*1.5);
-      float far=smoothstep(0.,70.,s);
-      // 沙
-      vec3 sand=mix(vec3(1.,.85,.63),vec3(.62,.47,.32),wet*.62); sand*=.96+(texture2D(w,p/19.).r-.5)*.5*(1.-wet*.6)+(texture2D(w,p.yx/41.).g-.5)*.22+(texture2D(w,p/3.1).g-.5)*.34+(rnd(floor(p*9.))-.5)*.05;
-      // 一排一排推过来的浪：f=0 是浪头，后面拖着碎沫
-      float q=s/11.+t*.075+slow*.75+sin(p.x*.07+1.)*.12+(a.r-.5)*.16, f=fract(q), band=(1.-smoothstep(9.,27.,s))*smoothstep(-1.,2.5,up), id=.55+.45*sin(floor(q)*2.4+p.x*.16);
-      float hump=exp(-f*f*70.)+exp(-(1.-f)*(1.-f)*26.);
-      g.y+=band*id*(exp(-(1.-f)*(1.-f)*26.)*.9-exp(-f*f*60.)*.5);
+      float far=smoothstep(0.,70.,s), line=1.2, body=0., glow=0., I=0., edge=0., rag=(b.r-.5)*2.+(texture2D(w,o/17.+vec2(0.,.02)*t).g-.5)*1.5+(c.g-.5)*.35, dim=0.;
+      for(int k=0;k<3;k++){ float F=v[k].x,u=v[k].y,z=v[k].z,e=s-F,A=lift(v[k]),H=hill(e);
+        body+=A*H; g.y+=A*H*e*(e>0.?.13:.5); glow+=A*exp(-(e+1.1)*(e+1.1)*.8);
+        // 离岸近了浪头开始翻白，后面拖一片碎沫
+        float br=down(34.,14.,F+(texture2D(w,vec2(p.x/60.+z*7.,z*3.)).g-.5)*34.)*down(2.6,.6,u), q=e+rag;
+        I+=br*z*smoothstep(-1.3,-.2,q)*(exp(-max(q,0.)*.95)*.95+exp(-max(q,0.)*.11)*.74*down(28.,14.,F)); dim+=br*z*smoothstep(-3.2,-1.,q)*down(.2,-.6,q);
+        // 上了沙滩：最前面一道白边，往上冲时厚，退的时候散开
+        if(u>-.4){ line=min(line,F+rag*.55); float rush=down(4.6,1.,u); edge+=smoothstep(-.7,.1,q)*(exp(-max(q,0.)*1.5)*(.35+.95*rush)+exp(-max(q,0.)*.10)*.74*down(7.4,2.6,u))*smoothstep(-.4,.6,u)*down(6.3,4.5,u); } }
+      float up=s-line, wet=smoothstep(-9.,-5.4,s+(b.r-.5)*2.2);
+      vec3 sand=mix(vec3(1.,.85,.63),vec3(.60,.46,.31),wet*.66); sand*=.96+(texture2D(w,o/19.).r-.5)*.5*(1.-wet*.6)+(texture2D(w,o.yx/41.).g-.5)*.22+(texture2D(w,o/3.1).g-.5)*.34+(rnd(floor(o*9.))-.5)*.05;
       vec3 N=normalize(vec3(-g.x*.42,1.,-g.y*.42)), V=-d;
       // 水有多深：越深吃掉的红光越多
-      float dep=max(0.,up)*.085+max(0.,s-14.)*.10; dep+=band*id*hump*.25;
-      float l1=texture2D(w,(p+g*1.2)/9.+vec2(.012,.02)*t).b,l2=texture2D(w,(p.yx+g.yx)/12.-vec2(.016,.011)*t).b;
+      float dep=max(0.,up)*.075+max(0.,s-14.)*.10+body*.35;
+      float l1=texture2D(w,(o+g*1.2)/9.+vec2(.012,.02)*t).b,l2=texture2D(w,(o.yx+g.yx)/12.-vec2(.016,.011)*t).b;
       float cau=min(l1,l2)*2.6+l1*l2; vec3 bed=sand*(.8+cau*.85*exp(-dep*.9)*(1.-n*.75));
       vec3 T=exp(-dep*vec3(1.35,.30,.20)*1.25), deep=mix(vec3(.010,.33,.56),vec3(.0,.17,.47),far);
-      vec3 water=bed*T+deep*(1.-T)*(1.+(a.r-.5)*.5+(b.g-.5)*.35)+vec3(.02,.20,.20)*band*id*exp(-(1.-f)*(1.-f)*30.)*.8;
+      vec3 water=bed*T+deep*(1.-T)*(1.+(a.r-.5)*.5+(b.g-.5)*.35)+vec3(.02,.24,.22)*glow*.55; water*=1.-dim*.32;
       // 夜里：东西都暗下来，只剩天光
-      vec3 nt=vec3(.040,.075,.185); water=mix(water,water*nt*2.2+vec3(.002,.008,.03),n); 
+      vec3 nt=vec3(.040,.075,.185); water=mix(water,water*nt*2.2+vec3(.002,.008,.03),n);
       vec3 r=reflect(d,N); r.y=abs(r.y); float F=.02+.98*pow(max(0.,1.-max(dot(N,V),0.)),5.); F=min(F,.62);
       water=mix(water,sky(r),F);
       // 太阳 / 月亮在水面上碎成一片光
       vec3 L=normalize(vec3(mix(-.35,.06,n),.50,-1.)); vec3 H=normalize(L+V); vec3 N2=normalize(vec3(-g.x*.62-(c.g-.5)*.5,1.,-g.y*.62-(c.r-.5)*.5));
       float mx=(d.x/-d.z-.05)*8.; float sp=pow(max(dot(N2,H),0.),mix(420.,190.,n)); water+=mix(vec3(1.,.95,.84)*2.2,vec3(.62,.76,1.)*1.25*(.12+.88*exp(-mx*mx)),n)*sp*smoothstep(3.,22.,s);
       // 白沫：用光斑那张网当泡沫的花边
-      float net=texture2D(w,p/6.5+g*.05+vec2(0.,.015)*t).b*.75+texture2D(w,p.yx/2.7).b*.45;
-      float I=band*id*(exp(-f*11.)*1.0+exp(-f*2.4)*.34+exp(-(1.-f)*60.)*.8), edge=exp(-abs(up-.25)*2.6)*1.1+exp(-max(up,0.)*.34)*.60*step(0.,up);
-      float fo=smoothstep(.78,1.18,net+I*1.1)*.92+smoothstep(.80,1.2,net+edge);
-      fo=clamp(fo,0.,1.)*.93; vec3 foam=mix(vec3(.97,.985,1.)*(.90+(b.g-.5)*.3),vec3(.20,.30,.52),n);
+      float net=texture2D(w,o/6.5+g*.05+vec2(0.,.015)*t).b*.75+texture2D(w,o.yx/2.7).b*.45;
+      float fo=clamp(smoothstep(.72,1.12,net+I)+smoothstep(.76,1.14,net+edge),0.,1.)*.95; vec3 foam=mix(vec3(.97,.985,1.)*(.84+(c.r-.5)*.45+(texture2D(w,o/2.3).b-.2)*.35),vec3(.30,.42,.68)*(.82+(c.r-.5)*.5+(texture2D(w,o/2.3).b-.2)*.35),n);
       // 湿沙：刚退水的地方发亮
-      vec3 land=mix(sand,sand*nt*1.7,n); land=mix(land,sky(reflect(d,normalize(vec3(-g.x*.05,1.,-g.y*.05)))),wet*.30*smoothstep(-4.5,-.2,s+run));
+      vec3 land=mix(sand,sand*nt*1.7,n); land=mix(land,sky(reflect(d,normalize(vec3(-g.x*.05,1.,-g.y*.05)))),wet*.34*smoothstep(-6.,-.2,up));
       float in_=smoothstep(-.12,.12,up); land*=1.-.22*exp(-max(-up,0.)*1.6)*(1.-in_);
       gl_FragColor=vec4(mix(land,mix(water,foam,fo),in_),1.);
     }`});
