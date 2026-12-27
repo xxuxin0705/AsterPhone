@@ -38,18 +38,24 @@
 .as-phone[data-mode="night"] .as-dy-book.as-stack__page { background: rgba(18, 26, 58, .5); }
 .as-dy-book.as-stack__page { transition: opacity .26s ease; }
 .as-dy-book.as-stack__page:is(.is-entering, .is-leaving) { transform: none; opacity: 0; }
-.as-dy-book .as-page__body { position: relative; overflow: hidden; perspective: 2000px; transition: transform .32s cubic-bezier(.2, .8, .3, 1); transform-origin: 50% 40%; }
+.as-dy-book .as-page__body { position: relative; overflow: hidden; transition: transform .32s cubic-bezier(.2, .8, .3, 1); transform-origin: 50% 40%; }
 .as-dy-book:is(.is-entering, .is-leaving) .as-page__body { transform: scale(.84); }
-/* 一页：绕书脊（左边）翻，正面背面各一张 */
-.as-dy-sheet { position: absolute; inset: 0; transform-origin: left center; transform-style: preserve-3d; transition: transform .75s cubic-bezier(.3, .7, .2, 1); }
-.as-dy-sheet.is-turned { transform: rotateY(-180deg); }
-.as-dy-pages.is-still .as-dy-sheet { transition: none; }
-.as-dy-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.as-dy-face.is-back { transform: rotateY(180deg); background: #f4f1ec url(../../assets/diary/paper-plain.webp) 0 0 / 100% auto; border-radius: 10px 4px 4px 10px; box-shadow: inset -10px 0 14px -10px rgba(80,70,60,.25); }
+/* 一页 */
+.as-dy-sheet { position: absolute; inset: 0; }
+.as-dy-sheet.is-off { visibility: hidden; }
+/* 翻页时折过来的那半张纸和影子（位置、形状由 diary.js 的 peel 算） */
+.as-dy-curl { position: absolute; inset: 6px 12px 12px 10px; z-index: 5; pointer-events: none; }
+.as-dy-curl > *, .as-dy-curl i { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.as-dy-flap { width: 100%; height: 100%; background: #f6f3ee url(../../assets/diary/paper-plain.webp) 0 0 / 100% auto; }
+.as-dy-curl i { top: 0; height: 400vh; margin-top: -200vh; transform-origin: 0 200vh; }
+.as-dy-flap i { width: 100%; background: linear-gradient(90deg, rgba(92, 78, 70, .34) 0, rgba(120, 104, 94, .12) 9px, rgba(255, 255, 255, .75) 26px, rgba(255, 255, 255, .1) 52px, rgba(120, 104, 94, .07) 110px, rgba(90, 78, 72, .16) 100%); }
+.as-dy-gap { width: 100%; height: 100%; overflow: hidden; border-radius: 4px 10px 10px 4px; }
+.as-dy-gap i { width: 90px; background: linear-gradient(90deg, rgba(52, 42, 38, .38), rgba(52, 42, 38, .12) 30px, transparent); }
+.as-dy-rim { width: 34px; height: 100%; left: 100% !important; background: linear-gradient(90deg, rgba(52, 42, 38, .26), rgba(52, 42, 38, .07) 14px, transparent); }
+.as-phone[data-mode="night"] .as-dy-flap { filter: brightness(.92); }
 .as-dy-pages { position: absolute; inset: 6px 12px 12px 10px; }
-/* 竖着滑给这一页滚字，横着拖留给翻页。手机上 preserve-3d 里面的页手指滑不动，所以停着的那页压平，只有翻动的时候才立体 */
+/* 竖着滑给这一页滚字，横着拖留给翻页 */
 .as-dy-leaf { touch-action: pan-y; }
-.as-dy-pages > .as-dy-sheet:not(.is-turned):not(.is-flip) { transform-style: flat; }
 
 .as-dy-acts { display: flex; padding: 8px 2px 0; }
 .as-dy-acts > * { flex: 1; }

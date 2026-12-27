@@ -252,18 +252,19 @@ function journal() {
   const p = page({ app: 'diary', id: 'diary-book', title: '日记', large: true, cls: 'as-dy-book' });
   // 在页上横着拖是翻页，不是返回（no-swipe）
   const pages = h('div.as-dy-pages', { dataset: { noSwipe: '' } }), els = new Map(), shs = new Map();
-  const sheetOf = el => h('div.as-dy-sheet', h('div.as-dy-face', el), h('div.as-dy-face.is-back'));
+  const sheetOf = el => h('div.as-dy-sheet', el);
   const blank = sheetOf(h('article.as-dy-leaf.is-blank', h('p', '还没写过'), btn('写一篇', 'secondary', () => writeSheet())));
   // 换纸、换字迹只改这两样，不重画
   const dress = () => { pages.className = 'as-dy-pages is-' + state.diary.paper; els.forEach((el, x) => useFont(el, handOf(Dy.keyOf(x)))); };
-  p.body.append(pages);
+  const curl = peel(pages); p.body.append(pages, curl.el);
   let shown = [], read = false;
   let seen = -1, idx = 0;
-  // 翻到第 idx 页：前面的都翻过去了；只留眼前这页和前后各一页，别的先不画
-  const layout = () => { [...pages.children].forEach((s, i) => { if (s.classList.contains('is-turned') !== i < idx) s.classList.add('is-flip'); s.classList.toggle('is-turned', i < idx); s.style.zIndex = i < idx ? i : 500 - i; s.hidden = i < idx ? i < idx - 1 : i > idx + 1; });
+  // 只看得见第 idx 页；前后各一页先备好（看不见），别的不画
+  const layout = () => { [...pages.children].forEach((s, i) => { s.hidden = Math.abs(i - idx) > 1; s.classList.toggle('is-off', i !== idx); });
     if (shown[idx]?.fresh) { delete shown[idx].fresh; read = true; } };
   async function draw() {
     await Dy.load(); const v = Dy.ver + state.diary.only; if (v === seen) return;
+    finish?.(); if (drag?.s) curl.off(drag.s); drag = null;   // 正翻着的时候来了变化：先放平
     const first = seen === -1, atEnd = idx >= pages.children.length - 1; seen = v;
     if (state.diary.only && !Dy.list(state.diary.only).length) state.diary.only = '';   // TA 写的都删了
     p.setTitle(state.diary.only ? Dy.author(state.diary.only).name + '写的' : '日记');
@@ -271,34 +272,50 @@ function journal() {
     list.forEach(x => { const ph = els.get(x).querySelector('.as-dy-photo'); if (ph._k !== key(x)) fill(x, ph); });   // 配好图、在配图：只换拍立得里面
     [...pages.children].forEach(el => { if (!want.includes(el)) el.remove(); });
     want.forEach((el, i) => { if (pages.children[i] !== el) pages.insertBefore(el, pages.children[i] || null); });
-    if (first) { pages.classList.add('is-still'); idx = list.findLastIndex(x => x.fresh); if (idx < 0) idx = want.length - 1; layout(); pages.offsetWidth; pages.classList.remove('is-still'); }
+    if (first) { idx = list.findLastIndex(x => x.fresh); if (idx < 0) idx = want.length - 1; layout(); }
+    else if (nw >= 0 && list.includes(now)) { idx = list.indexOf(now); layout(); flip(nw); }
     else { idx = nw >= 0 ? nw : list.includes(now) ? list.indexOf(now) : Math.min(idx, want.length - 1); layout(); }   // 手动写好了一篇、正看着最后一页时来了新的：翻过去；不然停在原来那篇
   }
-  // 拖着翻页：横着拖才翻（竖着拖是滚这一页的字）；过了一小半就翻过去，不然弹回来
-  let drag = null, dragged = 0;
-  pages.addEventListener('pointerdown', e => { if (!e.target.closest('button, .as-dy-st, .as-dy-photo')) drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
+  // 拖着翻页：横着拖才翻（竖着拖是滚这一页的字）；过了一小半、或者甩得快就翻过去，不然落回来。
+  // 往后翻是掀起眼前这页，往前翻是把上一页盖回来：都是上面那张 top 在动，t 从 0（平放）到 1（翻过去了）
+  let drag = null, dragged = 0, finish = null;   // finish：正在自己翻的，马上翻完
+  const lift = (a, b) => { const up = pages.children[Math.min(a, b)], low = pages.children[Math.max(a, b)]; [up, low].forEach((s, i) => { s.hidden = false; s.classList.remove('is-off'); s.style.zIndex = 2 - i; }); return up; };
+  const land = (top, t, to, y, n) => {
+    const t0 = performance.now(), ms = 160 + 420 * Math.abs(to - t); let raf = 0;
+    finish = () => { cancelAnimationFrame(raf); finish = null; curl.off(top); [...pages.children].forEach(s => { s.style.zIndex = ''; }); idx = n; layout(); };
+    const step = now => {
+      const k = Math.min(1, Math.max(0, now - t0) / ms), e = 1 - (1 - k) ** 3;
+      if (k === 1) { finish(); return; }
+      curl.at(top, t + (to - t) * e, y * (1 - e)); raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+  };
+  function flip(n) { if (n === idx) return; const back = n < idx; curl.from(true); land(lift(idx, n), back ? 1 : 0, back ? 0 : 1, 0, n); }
+  pages.addEventListener('pointerdown', e => { finish?.(); if (!drag && !e.target.closest('button, .as-dy-st, .as-dy-photo')) drag = { x: e.clientX, y: e.clientY, id: e.pointerId }; });
   pages.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.s) {
       if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
       if (Math.abs(dx) < 12) return;
-      drag.back = dx > 0; drag.s = pages.children[drag.back ? idx - 1 : idx < pages.children.length - 1 ? idx : -1];
-      if (!drag.s) { drag = null; return; }
-      pages.setPointerCapture(e.pointerId); drag.W = pages.clientWidth; drag.s.classList.add('is-flip'); drag.s.style.transition = 'none'; drag.s.style.zIndex = 999;
+      const n = idx + (dx > 0 ? -1 : 1); if (!pages.children[n]) { drag = null; return; }
+      const r = pages.getBoundingClientRect(); drag.k = pages.clientWidth / r.width; drag.back = dx > 0; drag.n = n; drag.x += Math.sign(dx) * 12;
+      pages.setPointerCapture(e.pointerId); curl.from(drag.y > r.top + r.height * .35); drag.s = lift(idx, n); drag.last = [e.clientX, e.timeStamp];
     }
-    drag.a = drag.back ? Math.min(0, -180 + dx / drag.W * 180) : Math.max(-180, Math.min(0, dx / drag.W * 180));
-    drag.s.style.transform = `rotateY(${drag.a}deg)`;
+    const go = (e.clientX - drag.x) * drag.k / pages.clientWidth;
+    drag.t = Math.max(0, Math.min(1, drag.back ? 1 - go : -go)); drag.dy = dy * drag.k;
+    drag.v = (e.clientX - drag.last[0]) / Math.max(1, e.timeStamp - drag.last[1]); if (e.timeStamp - drag.last[1] > 40) drag.last = [e.clientX, e.timeStamp];
+    curl.at(drag.s, drag.t, drag.dy);
   });
-  const up = () => {
-    if (drag?.s) {
-      if (drag.back ? drag.a > -150 : drag.a < -30) idx += drag.back ? -1 : 1;
-      drag.s.style.transition = ''; drag.s.style.transform = ''; layout(); dragged = Date.now();
+  const up = e => {
+    if (e.pointerId !== drag?.id) return;
+    if (drag.s) {
+      const { back, t, v } = drag, done = back ? v > .35 || (t < .75 && v > -.35) : v < -.35 || (t > .25 && v < .35);
+      dragged = Date.now(); land(drag.s, t, done === back ? 0 : 1, drag.dy, done ? drag.n : idx);
     }
     drag = null;
   };
   pages.addEventListener('pointerup', up); pages.addEventListener('pointercancel', up);
-  pages.addEventListener('transitionend', e => e.target.parentNode === pages && e.target.classList.remove('is-flip'));
   pages.addEventListener('click', e => { if (Date.now() - dragged < 300) e.stopPropagation(); }, true);   // 刚翻完页别当成点了按钮
   // 一篇：改了就把这一页换掉
   const redo = x => { const o = els.get(x), nw = leaf(x); els.set(x, nw); swap(o, nw); };
@@ -386,8 +403,41 @@ function journal() {
   const show = () => draw().catch(e => { toast('日记打不开，详情见日志'); log('error', '日记', '翻开失败：' + e.message, e.stack); });
   const off = subscribe(w => { if (w === 'diary') show(); if (w === 'hands') dress(); });
   dress(); show();
-  p.el._onLeave = () => { off(); if (read) Dy.save(); };
+  p.el._onLeave = () => { finish?.(); off(); if (read) Dy.save(); };
   return p.el;
+}
+
+/* 掀纸：右边的一个角被拉到左边去，纸就沿着「原来的角和现在的角正中间」那条线折过来。
+   没折的那半用 clip-path 留下；折过来的那半是把背面沿折线照镜子；再加三道影子：折痕上的明暗、纸边落在这页上的、底下那页被挡住的光 */
+function peel(pages) {
+  const shade = h('i'), flap = h('div.as-dy-flap', shade), rim = h('div.as-dy-rim'), dim = h('i'), gap = h('div.as-dy-gap', dim), el = h('div.as-dy-curl', { hidden: true }, gap, rim, flap);
+  let low = true;
+  // 一个长方形被直线切开，留下 side 那边（1 折起来的 / -1 没折的）
+  const cut = (x0, y0, x1, y1, f, side) => { const q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], out = [];
+    q.forEach((a, i) => { const b = q[(i + 1) % 4], u = f(a) * side, v = f(b) * side; if (u >= 0) out.push(a); if (u * v < 0) { const k = u / (u - v); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); } });
+    return out; };
+  const poly = (q, dx = 0) => q.length > 2 ? `polygon(${q.map(([x, y]) => `${(x - dx).toFixed(1)}px ${y.toFixed(1)}px`)})` : 'polygon(0 0)';
+  return {
+    el,
+    /** 从下面的角掀还是上面的角 */
+    from: bottom => { low = bottom; },
+    at(top, t, dy) {
+      const W = pages.clientWidth, H = pages.clientHeight, cy = low ? H : 0, arc = Math.sin(Math.PI * t);
+      let px = W - 2 * W * t, py = (low ? -1 : 1) * H * .13 * arc + dy * .5 * arc;
+      const far = Math.hypot(px, py); if (far > W) { px *= W / far; py *= W / far; }   // 纸钉在书脊上，角拉不了那么远
+      let nx = W - px, ny = -py; const L = Math.hypot(nx, ny);
+      el.hidden = L < 1; if (L < 1) { top.style.clipPath = ''; return; }
+      nx /= L; ny /= L;
+      const mx = (W + px) / 2, my = cy + py / 2, d = mx * nx + my * ny, f = ([x, y]) => x * nx + y * ny - d;
+      rim.style.transformOrigin = `${-W}px 0`;
+      const mirror = `matrix(${1 - 2 * nx * nx},${-2 * nx * ny},${-2 * nx * ny},${1 - 2 * ny * ny},${2 * d * nx},${2 * d * ny})`, line = `translate(${mx}px,${my}px) rotate(${Math.atan2(ny, nx)}rad)`;
+      top.style.clipPath = poly(cut(-30, -30, W + 30, H + 30, f, -1));
+      flap.style.transform = rim.style.transform = mirror; flap.style.clipPath = poly(cut(0, 0, W, H, f, 1));
+      rim.style.clipPath = poly(cut(W, 0, W + 34, H, f, 1), W); rim.style.opacity = Math.min(1, arc * 1.6);
+      shade.style.transform = dim.style.transform = line; dim.style.opacity = Math.min(1, arc * 1.4);
+    },
+    off(top) { el.hidden = true; top.style.clipPath = ''; },
+  };
 }
 
 /* ---------- 写一篇：最近的事 / 从岁岁砂挑几件事 / 选楼层；能先放几张自己的照片 ---------- */
