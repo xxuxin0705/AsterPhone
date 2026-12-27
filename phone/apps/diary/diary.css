@@ -40,20 +40,25 @@
 .as-dy-book.as-stack__page:is(.is-entering, .is-leaving) { transform: none; opacity: 0; }
 .as-dy-book .as-page__body { position: relative; overflow: hidden; transition: transform .32s cubic-bezier(.2, .8, .3, 1); transform-origin: 50% 40%; }
 .as-dy-book:is(.is-entering, .is-leaving) .as-page__body { transform: scale(.84); }
-/* 一页 */
-.as-dy-sheet { position: absolute; inset: 0; }
-.as-dy-sheet.is-off { visibility: hidden; }
-/* 翻页时折过来的那半张纸和影子（位置、形状由 diary.js 的 peel 算） */
-.as-dy-curl { position: absolute; inset: 6px 12px 12px 10px; z-index: 5; pointer-events: none; }
-.as-dy-curl > *, .as-dy-curl i { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.as-dy-flap { width: 100%; height: 100%; background: #f6f3ee url(../../assets/diary/paper-plain.webp) 0 0 / 100% auto; }
-.as-dy-curl i { top: 0; height: 400vh; margin-top: -200vh; transform-origin: 0 200vh; }
-.as-dy-flap i { width: 100%; background: linear-gradient(90deg, rgba(92, 78, 70, .34) 0, rgba(120, 104, 94, .12) 9px, rgba(255, 255, 255, .75) 26px, rgba(255, 255, 255, .1) 52px, rgba(120, 104, 94, .07) 110px, rgba(90, 78, 72, .16) 100%); }
-.as-dy-gap { width: 100%; height: 100%; overflow: hidden; border-radius: 4px 10px 10px 4px; }
-.as-dy-gap i { width: 90px; background: linear-gradient(90deg, rgba(52, 42, 38, .38), rgba(52, 42, 38, .12) 30px, transparent); }
-.as-dy-rim { width: 34px; height: 100%; left: 100% !important; background: linear-gradient(90deg, rgba(52, 42, 38, .26), rgba(52, 42, 38, .07) 14px, transparent); }
-.as-phone[data-mode="night"] .as-dy-flap { filter: brightness(.92); }
-.as-dy-pages { position: absolute; inset: 6px 12px 12px 10px; }
+/* 一页：外面是一扇窗（平放时比纸大，翻的时候右边贴着折线），里面才是纸；怎么转由 diary.js 的 peel 算。
+   .999 是为了让垫在底下的前后两页也提前画好（完全不透明的话浏览器会跳过它们） */
+.as-dy-sheet, .as-dy-flap { position: absolute; left: -300%; top: -150%; width: 300%; height: 300%; overflow: clip; transform-origin: 100% 50%; transform: translateX(50%); will-change: transform; pointer-events: none; }
+.as-dy-sheet { z-index: 1; opacity: .999; }
+.as-dy-sheet:not(.is-off) { z-index: 2; }
+.as-dy-in, .as-dy-rim, .as-dy-back { position: absolute; left: 100%; top: 50%; width: calc(100% / 3); height: calc(100% / 3); transform-origin: 0 0; transform: translateX(-150%); will-change: transform; }
+.as-dy-in > .as-dy-leaf { pointer-events: auto; }
+/* 折过来的纸背、折痕、影子。平时淡到看不见但留着，翻的第一下就有 */
+.as-dy-curl { position: absolute; inset: 6px 12px 12px 10px; z-index: 5; overflow-y: clip; pointer-events: none; opacity: .002; will-change: opacity; }
+/* back 只管裁折痕，不能有圆角（带圆角的裁切一转就要重画） */
+.as-dy-back { overflow: clip; }
+.as-dy-rim { border-radius: 4px 10px 10px 4px; background: #f6f3ee url(../../assets/diary/paper-plain.webp) 0 0 / 100% auto; box-shadow: 0 0 26px 2px rgba(52, 42, 38, .42); }
+.as-dy-gap { position: absolute; inset: 0; overflow: clip; }
+.as-dy-curl i { position: absolute; left: 0; top: -900px; height: 1800px; transform-origin: 3px 50%; margin-left: -3px; will-change: transform, opacity; }
+.as-dy-back i { width: 150px; background: linear-gradient(90deg, rgba(70, 58, 52, .42) 3px, rgba(96, 82, 74, .24) 9px, rgba(130, 114, 104, .08) 17px, rgba(255, 255, 255, .8) 34px, rgba(255, 255, 255, .25) 60px, rgba(120, 104, 94, .08) 100px, transparent); }
+.as-dy-gap i { width: 80px; background: linear-gradient(90deg, rgba(42, 34, 30, .5) 3px, rgba(42, 34, 30, .2) 20px, rgba(42, 34, 30, .06) 46px, transparent); }
+.as-phone[data-mode="night"] :is(.as-dy-in, .as-dy-rim)::after { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: 3; background: rgba(0, 0, 0, .08); pointer-events: none; }
+/* 圆角和书的影子放在这个不动的框上：放在纸上的话，纸一转圆角就要重画 */
+.as-dy-pages { position: absolute; inset: 6px 12px 12px 10px; border-radius: 4px 10px 10px 4px; overflow: clip; box-shadow: 0 10px 24px rgba(40,40,60,.22); }
 /* 竖着滑给这一页滚字，横着拖留给翻页 */
 .as-dy-leaf { touch-action: pan-y; }
 
@@ -76,11 +81,10 @@
 .as-dy-src { padding: 0 0 10px; }
 
 /* 一页日记 */
-.as-dy-leaf { position: relative; height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: 30px 20px 26px; border-radius: 4px 10px 10px 4px;
-  background: #fbfaf7 url(../../assets/diary/paper-plain.webp) 0 0 / 100% auto repeat-y local; box-shadow: 0 10px 24px rgba(40,40,60,.22), inset 10px 0 14px -10px rgba(80,70,60,.25);
+.as-dy-leaf { position: relative; height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: 30px 20px 26px;
+  background: #fbfaf7 url(../../assets/diary/paper-plain.webp) 0 0 / 100% auto repeat-y local; box-shadow: inset 10px 0 14px -10px rgba(80,70,60,.25);
   color: #4a3f45; user-select: none; -webkit-user-select: none; }
 .as-dy-pages.is-dots .as-dy-leaf { background-image: url(../../assets/diary/paper-dots.webp); }
-.as-phone[data-mode="night"] .as-dy-leaf { filter: brightness(.92); }
 .as-dy-leaf.is-blank { display: grid; place-content: center; justify-items: center; gap: 14px; font-size: 16px; color: #8a7d84; }
 .as-dy-tape { position: absolute; top: -12px; left: 50%; width: 34%; translate: -50%; rotate: var(--r); pointer-events: none; opacity: .92; }
 .as-dy-leaf__head { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 0 12px; }

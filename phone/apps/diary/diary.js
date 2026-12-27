@@ -252,19 +252,19 @@ function journal() {
   const p = page({ app: 'diary', id: 'diary-book', title: '日记', large: true, cls: 'as-dy-book' });
   // 在页上横着拖是翻页，不是返回（no-swipe）
   const pages = h('div.as-dy-pages', { dataset: { noSwipe: '' } }), els = new Map(), shs = new Map();
-  const sheetOf = el => h('div.as-dy-sheet', el);
+  const sheetOf = el => h('div.as-dy-sheet', h('div.as-dy-in', el));
   const blank = sheetOf(h('article.as-dy-leaf.is-blank', h('p', '还没写过'), btn('写一篇', 'secondary', () => writeSheet())));
   // 换纸、换字迹只改这两样，不重画
   const dress = () => { pages.className = 'as-dy-pages is-' + state.diary.paper; els.forEach((el, x) => useFont(el, handOf(Dy.keyOf(x)))); };
   const curl = peel(pages); p.body.append(pages, curl.el);
   let shown = [], read = false;
   let seen = -1, idx = 0;
-  // 只看得见第 idx 页；前后各一页先备好（看不见），别的不画
-  const layout = () => { [...pages.children].forEach((s, i) => { s.hidden = Math.abs(i - idx) > 1; s.classList.toggle('is-off', i !== idx); });
+  // 只看得见第 idx 页；前后各一页垫在它底下先画好（翻的时候才不用现画），别的不画
+  const layout = () => { [...pages.children].forEach((s, i) => { s.hidden = Math.abs(i - idx) > 1; s.classList.toggle('is-off', s.inert = i !== idx); });
     if (shown[idx]?.fresh) { delete shown[idx].fresh; read = true; } };
   async function draw() {
     await Dy.load(); const v = Dy.ver + state.diary.only; if (v === seen) return;
-    finish?.(); if (drag?.s) curl.off(drag.s); drag = null;   // 正翻着的时候来了变化：先放平
+    finish?.(); if (drag?.s) settle(drag.s); drag = null;   // 正翻着的时候来了变化：先放平
     const first = seen === -1, atEnd = idx >= pages.children.length - 1; seen = v;
     if (state.diary.only && !Dy.list(state.diary.only).length) state.diary.only = '';   // TA 写的都删了
     p.setTitle(state.diary.only ? Dy.author(state.diary.only).name + '写的' : '日记');
@@ -279,10 +279,11 @@ function journal() {
   // 拖着翻页：横着拖才翻（竖着拖是滚这一页的字）；过了一小半、或者甩得快就翻过去，不然落回来。
   // 往后翻是掀起眼前这页，往前翻是把上一页盖回来：都是上面那张 top 在动，t 从 0（平放）到 1（翻过去了）
   let drag = null, dragged = 0, finish = null;   // finish：正在自己翻的，马上翻完
-  const lift = (a, b) => { const up = pages.children[Math.min(a, b)], low = pages.children[Math.max(a, b)]; [up, low].forEach((s, i) => { s.hidden = false; s.classList.remove('is-off'); s.style.zIndex = 2 - i; }); return up; };
+  const lift = (a, b) => { const up = pages.children[Math.min(a, b)], low = pages.children[Math.max(a, b)]; [up, low].forEach((s, i) => { s.hidden = false; s.style.zIndex = 4 - i; }); return up; };
+  const settle = top => { curl.off(top); [...pages.children].forEach(s => { s.style.zIndex = ''; }); };
   const land = (top, t, to, y, n) => {
-    const t0 = performance.now(), ms = 160 + 420 * Math.abs(to - t); let raf = 0;
-    finish = () => { cancelAnimationFrame(raf); finish = null; curl.off(top); [...pages.children].forEach(s => { s.style.zIndex = ''; }); idx = n; layout(); };
+    const t0 = performance.now(), ms = 200 + 340 * Math.abs(to - t); let raf = 0;
+    finish = () => { cancelAnimationFrame(raf); finish = null; settle(top); idx = n; layout(); };
     const step = now => {
       const k = Math.min(1, Math.max(0, now - t0) / ms), e = 1 - (1 - k) ** 3;
       if (k === 1) { finish(); return; }
@@ -408,35 +409,30 @@ function journal() {
 }
 
 /* 掀纸：右边的一个角被拉到左边去，纸就沿着「原来的角和现在的角正中间」那条线折过来。
-   没折的那半用 clip-path 留下；折过来的那半是把背面沿折线照镜子；再加三道影子：折痕上的明暗、纸边落在这页上的、底下那页被挡住的光 */
+   全程只改 transform，页面自己一次都不重画（用 clip-path 切会每帧重画整页，手机上会一块新一块旧）：
+   .as-dy-sheet 是一扇很大的窗，右边贴着折线，窗外的看不见；里面的 .as-dy-in 反着转回去，所以字原地不动。
+   折过来的那半（flap）用同一扇窗，里面是沿折线照了镜子的纸背 */
 function peel(pages) {
-  const shade = h('i'), flap = h('div.as-dy-flap', shade), rim = h('div.as-dy-rim'), dim = h('i'), gap = h('div.as-dy-gap', dim), el = h('div.as-dy-curl', { hidden: true }, gap, rim, flap);
-  let low = true;
-  // 一个长方形被直线切开，留下 side 那边（1 折起来的 / -1 没折的）
-  const cut = (x0, y0, x1, y1, f, side) => { const q = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]], out = [];
-    q.forEach((a, i) => { const b = q[(i + 1) % 4], u = f(a) * side, v = f(b) * side; if (u >= 0) out.push(a); if (u * v < 0) { const k = u / (u - v); out.push([a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]); } });
-    return out; };
-  const poly = (q, dx = 0) => q.length > 2 ? `polygon(${q.map(([x, y]) => `${(x - dx).toFixed(1)}px ${y.toFixed(1)}px`)})` : 'polygon(0 0)';
+  const shade = h('i'), rim = h('div.as-dy-rim'), back = h('div.as-dy-back', shade), flap = h('div.as-dy-flap', rim, back), dim = h('i'), el = h('div.as-dy-curl', h('div.as-dy-gap', dim), flap);
+  let low = true, W = 1, H = 1;
   return {
     el,
     /** 从下面的角掀还是上面的角 */
-    from: bottom => { low = bottom; },
+    from: bottom => { low = bottom; W = pages.clientWidth; H = pages.clientHeight; },
     at(top, t, dy) {
-      const W = pages.clientWidth, H = pages.clientHeight, cy = low ? H : 0, arc = Math.sin(Math.PI * t);
-      let px = W - 2 * W * t, py = (low ? -1 : 1) * H * .13 * arc + dy * .5 * arc;
-      const far = Math.hypot(px, py); if (far > W) { px *= W / far; py *= W / far; }   // 纸钉在书脊上，角拉不了那么远
-      let nx = W - px, ny = -py; const L = Math.hypot(nx, ny);
-      el.hidden = L < 1; if (L < 1) { top.style.clipPath = ''; return; }
-      nx /= L; ny /= L;
-      const mx = (W + px) / 2, my = cy + py / 2, d = mx * nx + my * ny, f = ([x, y]) => x * nx + y * ny - d;
-      rim.style.transformOrigin = `${-W}px 0`;
-      const mirror = `matrix(${1 - 2 * nx * nx},${-2 * nx * ny},${-2 * nx * ny},${1 - 2 * ny * ny},${2 * d * nx},${2 * d * ny})`, line = `translate(${mx}px,${my}px) rotate(${Math.atan2(ny, nx)}rad)`;
-      top.style.clipPath = poly(cut(-30, -30, W + 30, H + 30, f, -1));
-      flap.style.transform = rim.style.transform = mirror; flap.style.clipPath = poly(cut(0, 0, W, H, f, 1));
-      rim.style.clipPath = poly(cut(W, 0, W + 34, H, f, 1), W); rim.style.opacity = Math.min(1, arc * 1.6);
-      shade.style.transform = dim.style.transform = line; dim.style.opacity = Math.min(1, arc * 1.4);
+      const cy = low ? H : 0, arc = Math.sin(Math.PI * t);
+      let px = W - 2 * W * t, py = (low ? -1 : 1) * H * .07 * arc + dy * .8 * Math.min(1, arc * 1.4);
+      // 纸钉在书脊上：角离书脊的上下两头都不能比原来远
+      [[cy, W], [H - cy, Math.hypot(W, H)]].forEach(([y, max]) => { const v = cy + py - y, far = Math.hypot(px, v); if (far > max) { px *= max / far; py = y + v * max / far - cy; } });
+      let nx = W - px, ny = -py; const L = Math.hypot(nx, ny); if (L < 1) { nx = 1; ny = 0; } else { nx /= L; ny /= L; }
+      const mx = (W + px) / 2, my = cy + py / 2, d = mx * nx + my * ny, m = (...a) => `matrix(${a.map(v => v.toFixed(6))})`;
+      const line = m(nx, ny, -ny, nx, mx, my), undo = m(nx, -ny, ny, nx, -d, mx * ny - my * nx);
+      top.style.transform = flap.style.transform = shade.style.transform = dim.style.transform = line;
+      top.firstChild.style.transform = undo;
+      rim.style.transform = back.style.transform = undo + m(1 - 2 * nx * nx, -2 * nx * ny, -2 * nx * ny, 1 - 2 * ny * ny, 2 * d * nx, 2 * d * ny);
+      el.style.opacity = Math.min(1, L / 12, (1 - t) * 12); dim.style.opacity = Math.min(1, arc * 1.6);
     },
-    off(top) { el.hidden = true; top.style.clipPath = ''; },
+    off(top) { el.style.opacity = top.style.transform = top.firstChild.style.transform = ''; },
   };
 }
 
