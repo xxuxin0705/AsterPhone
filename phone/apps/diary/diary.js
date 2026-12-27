@@ -332,17 +332,20 @@ function journal() {
     const s = sheet({ title: '加贴纸', content: h('div.as-dy-addgrid', ...STICKERS.map(k => opt(k, 1)), ...TAPES.map(k => opt(k, 0)), ...['snow', 'leaf', 'petal'].flatMap(k => n_(k, 4)).map(k => opt(k)), ...PAPERS_ST.map(k => opt(k))) });
     s.el.style.setProperty('--t', Dy.themeOf(x));
   }
-  // 拍立得里面：有图放图；在生图放转圈（点一下取消）；没图写画面和提示词
+  // 拍立得里面：有图放图；在生图放转圈（点一下取消）；没图写画面（英文提示词点开看）
   const photo = x => drawing.has(x.id) ? h('div.as-dy-photo__none', h('span.as-spin'), h('small', '在生图，点一下取消'))
     : x.pic ? h('img.as-dy-photo__img', { src: x.pic, alt: flat(x.desc) || '配图' })
-      : h('div.as-dy-photo__none', h('p', flat(x.desc) || '还没有配图'), x.prompt ? h('small', x.prompt) : null);
+      : h('div.as-dy-photo__none', h('p', flat(x.desc) || '还没有配图'));
   const key = x => (drawing.has(x.id) ? '~' : '') + x.pic;
   const fill = (x, ph) => { ph._k = key(x); const nw = photo(x), im = nw.tagName === 'IMG' ? nw : null; (im ? im.decode().catch(() => {}) : Promise.resolve()).then(() => ph.firstChild.replaceWith(nw)); };
   async function picMenu(x, ph) {
     if (drawing.has(x.id)) { drawing.get(x.id).abort(); return; }
-    const v = await actionSheet('配图', [{ value: 'gen', label: x.pic ? '重新生图' : '生图' }, { value: 'up', label: x.pic ? '换一张' : '上传' },
-      x.prompt ? { value: 'copy', label: '复制提示词' } : null, x.pic ? { value: 'del', label: '删除图片', danger: true } : null].filter(Boolean));
-    if (v === 'copy') navigator.clipboard?.writeText(x.prompt).then(() => toast('已复制'), () => toast('复制失败'));
+    const v = await new Promise(res => {
+      const pick = k => { res(k); s.close(); }, part = (t, text, right) => text ? h('div.as-dy-say', h('div.as-dy-say__head', t, right), h('p', text)) : null;
+      const s = sheet({ title: '配图', onClose: () => res(null), content: [part('画面', flat(x.desc)),
+        part('英文提示词', x.prompt, h('button', { onclick: () => navigator.clipboard?.writeText(x.prompt).then(() => toast('已复制'), () => toast('复制失败')) }, '复制')),
+        h('div.as-prompt-bar', x.pic ? btn('删除', 'danger', () => pick('del')) : null, btn(x.pic ? '换一张' : '上传', 'secondary', () => pick('up')), btn(x.pic ? '重新生图' : '生图', 'primary', () => pick('gen')))].filter(Boolean) });
+    });
     if (v === 'del') { x.pic = ''; await Dy.save(); fill(x, ph); }
     if (v === 'up') { const src = await pickImage('配图', { ratio: 1, size: 900, has: !!x.pic }); if (src == null) return; x.pic = src; await Dy.save(); fill(x, ph); }
     if (v !== 'gen') return;

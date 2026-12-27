@@ -86,6 +86,11 @@
 .as-dy-leaf__who b { font-size: 18px; line-height: 24px; font-weight: 600; }
 .as-dy-leaf__who span { color: #8a7d84; font-size: 11.5px; letter-spacing: -.2px; line-height: 18px; }
 .as-dy-hand { font-size: 17px; }
+/* 点照片弹出来的：画面和英文提示词都写全 */
+.as-dy-say { margin: 0 2px 12px; padding: 12px 14px; border-radius: 14px; background: var(--as-color-surface-2); }
+.as-dy-say__head { display: flex; justify-content: space-between; align-items: center; height: 24px; color: var(--as-color-text-2, inherit); font-size: 13px; opacity: .8; }
+.as-dy-say__head button { height: 40px; margin: -8px -10px; padding: 0 10px; border: 0; background: none; color: var(--as-color-accent); font-size: 14px; cursor: pointer; }
+.as-dy-say p { margin: 4px 0 0; color: var(--as-color-text); font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .as-dy-leaf__wx { width: 40px; height: 40px; object-fit: contain; }
 .as-dy-leaf__more { margin-right: -8px; padding: 6px; border: 0; background: none; color: #8a7d84; cursor: pointer; }
 .as-dy-lace { width: calc(100% + 40px); margin: -4px -20px 12px; pointer-events: none; }
@@ -95,18 +100,21 @@
 .as-dy-photo__img, .as-dy-photo__none { position: absolute; left: 10.5%; top: 15.3%; width: 78.6%; height: 63%; box-sizing: border-box; }
 .as-dy-photo.is-stamp .as-dy-photo__img, .as-dy-photo.is-stamp .as-dy-photo__none { left: 13%; top: 13%; width: 74%; height: 74%; z-index: 1; }
 .as-dy-photo__img { object-fit: cover; display: block; }
-/* 没图时写画面和提示词：要一眼看全（作者定的），字多少相框就跟着多高。相框四个角不变，只接长中间，所以宽度写死 px，切的位置才对得上 */
+/* 没图时写画面（中文）：要一眼看全（作者定的），字多少相框就跟着多高。相框四个角不变，只接长中间，所以宽度写死 px，切的位置才对得上 */
 .as-dy-pages .as-dy-leaf .as-dy-photo:has(> .as-dy-photo__none) { display: flow-root; width: 216px; }
-.as-dy-pages .as-dy-leaf .as-dy-photo.is-stamp:has(> .as-dy-photo__none) { width: 184px; }
+.as-dy-pages .as-dy-leaf .as-dy-photo.is-stamp:has(> .as-dy-photo__none) { width: 164px; }
+.as-dy-pages .as-dy-leaf.is-l2 .as-dy-photo:has(> .as-dy-photo__none) { width: 180px; }
 .as-dy-photo > .as-dy-photo__none { position: relative; z-index: 1; left: 0; top: 0; width: auto; height: auto; aspect-ratio: 1.03; margin: 40px 23px 57px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px; background: #f3eee6; color: #6d6168; font-size: 12px; line-height: 1.5; text-align: center; }
-.as-dy-photo.is-stamp > .as-dy-photo__none { left: 0; top: 0; width: auto; height: auto; aspect-ratio: 1.4; margin: 22px 21px; padding: 5px; gap: 5px; font-size: 11px; line-height: 1.45; }
+.as-dy-photo.is-stamp > .as-dy-photo__none { left: 0; top: 0; width: auto; height: auto; aspect-ratio: 1.4; margin: 19px 18px; padding: 5px; font-size: 11px; line-height: 1.45; }
 .as-dy-photo__none p { margin: 0; }
-.as-dy-photo__none small { color: #978b91; font: 10px/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
+.as-dy-photo__none small { color: #978b91; font-size: 11px; }
 .as-dy-photo__none ~ .as-dy-photo__frame { position: absolute; inset: 0; height: 100%; }
 .as-dy-photo__none ~ img.as-dy-photo__frame { box-sizing: border-box; object-position: -999px 0; border: 1px solid transparent; border-image: url(../../assets/diary/paper1.webp) 68 27 66 27 / 59px 24px 57px 24px stretch; }
+.as-dy-leaf.is-l2 .as-dy-photo > .as-dy-photo__none { margin: 34px 19px 48px; padding: 6px; }
+.as-dy-leaf.is-l2 .as-dy-photo__none ~ img.as-dy-photo__frame { border-image-width: 49px 20px 48px 20px; }
 .as-dy-photo__none ~ .as-dy-tint img { visibility: hidden; }
-.as-dy-photo__none ~ .as-dy-tint::before { content: ''; position: absolute; inset: 0; border: 1px solid transparent; border-image: var(--m) 36 fill / 21px round; filter: grayscale(1) contrast(.6) brightness(1.38); }
-.as-dy-photo__none ~ .as-dy-tint::after { -webkit-mask: none; mask: none; -webkit-mask-box-image: var(--m) 36 fill / 21px round; }
+.as-dy-photo__none ~ .as-dy-tint::before { content: ''; position: absolute; inset: 0; border: 1px solid transparent; border-image: var(--m) 36 fill / 18px round; filter: grayscale(1) contrast(.6) brightness(1.38); }
+.as-dy-photo__none ~ .as-dy-tint::after { -webkit-mask: none; mask: none; -webkit-mask-box-image: var(--m) 36 fill / 18px round; }
 .as-dy-leaf__text { white-space: pre-wrap; font-size: 16px; line-height: 30px; }
 /* 横线纸：线只画在字底下（一行 30px，和图里的线距对上） */
 .as-dy-pages.is-lined .as-dy-leaf__text { background: url(../../assets/diary/paper-lined.webp) 0 15px / 377px 450px; }
