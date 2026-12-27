@@ -103,8 +103,8 @@ function stick(o, done, tap) {
 /* ---------- 窗边书桌：点相框挑只看谁写的，点笔换字迹，点手帐推近、翻开 ---------- */
 // 最多等 1.5 秒，先用名字顶着；后来才加载好的交给 late 换上
 const loadPic = (url, late) => new Promise(res => { if (!url) { res(null); return; } let over = false; const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => (over ? late(i) : res(i)); i.onerror = () => res(null); i.src = url; setTimeout(() => { over = true; res(null); }, 1500); });
-/** 相框里是谁：只看谁写的就是谁，不然是最近写的那个人 */
-const inFrame = () => { const k = state.diary.only || (Dy.authors()[0] || {}).key; return k ? Dy.author(k) : null; };
+/** 相框里是谁：只看谁写的就是谁；看全部时没有人，放蓝天那张（desk.js 的 picT） */
+const inFrame = () => state.diary.only ? Dy.author(state.diary.only) : null;
 async function lookOf(a, late) {
   const img = a && await loadPic(a.pic, late);
   return { cover: '#e6d3b3', deco: ['#c6b8ea', '#f3a184', '#ffd98a', '#a9d6d2'], img: img && await createImageBitmap(img).catch(() => null), name: a ? a.name : '', col: colorFor(a ? a.name : '') };
@@ -216,7 +216,7 @@ function photos(el, x, y, choose) {
   const card = (i, inner, a) => h('button.as-dy-ph' + (a.key === on ? '.is-on' : ''), { style: `--r:${(i * 37) % 11 - 5}deg;--d:${Math.min(i, 9) * 22}ms`, 'aria-label': a.name, onclick: e => { e.stopPropagation(); if (!early()) shut(a.key); } },
     h('span.as-dy-ph__pic', inner), h('span.as-dy-ph__name', a.name), a.fresh ? h('em', { 'aria-label': '有新的' }) : null);
   const box = h('div.as-dy-photos', { style: `--x:${x}px`, dataset: { noSwipe: '' }, onclick: () => early() || shut() }, h('div.as-dy-photos__in',
-    card(0, icon('users', 34), { key: '', name: '全部' }), list.map((a, i) => card(i + 1, face(a), a))));
+    card(0, h('img', { src: BASE + 'frame-sky.webp', alt: '' }), { key: '', name: '全部' }), list.map((a, i) => card(i + 1, face(a), a))));
   el.append(box); box.offsetWidth; box.classList.add('is-out');
 }
 const face = a => a.pic ? h('img', { src: a.pic, alt: '' }) : h('i', { style: `background:${colorFor(a.name)}` }, [...a.name].at(-1));
