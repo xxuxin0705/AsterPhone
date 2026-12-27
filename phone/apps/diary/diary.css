@@ -84,7 +84,7 @@
 .as-dy-leaf__who { flex: 1; min-width: 0; }
 .as-dy-leaf__who b, .as-dy-leaf__who span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .as-dy-leaf__who b { font-size: 18px; line-height: 24px; font-weight: 600; }
-.as-dy-leaf__who span { color: #8a7d84; font-size: 12.5px; line-height: 18px; }
+.as-dy-leaf__who span { color: #8a7d84; font-size: 11.5px; letter-spacing: -.2px; line-height: 18px; }
 .as-dy-hand { font-size: 17px; }
 .as-dy-leaf__wx { width: 40px; height: 40px; object-fit: contain; }
 .as-dy-leaf__more { margin-right: -8px; padding: 6px; border: 0; background: none; color: #8a7d84; cursor: pointer; }

@@ -308,7 +308,7 @@ function journal() {
       lay === 1 ? tint(BASE + 'stamp' + (r >>> 3) % 4 + '.webp', '.as-dy-photo__frame', 0) : h('img.as-dy-photo__frame', { src: BASE + 'paper1.webp', alt: '' }));
     ph._k = key(x);
     const a = Dy.author(Dy.keyOf(x)), zone = h('div.as-dy-zone'), el = h('article.as-dy-leaf.is-l' + lay, { style: `--t:${Dy.themeOf(x)}` },
-      h('header.as-dy-leaf__head', h('span.as-dy-leaf__face', face(a)), h('div.as-dy-leaf__who', h('b', a.name), h('span', `${ymd(x.at)} 星期${WEEK[d.getDay()] || ''} ${x.hm}`)),
+      h('header.as-dy-leaf__head', h('span.as-dy-leaf__face', face(a)), h('div.as-dy-leaf__who', h('b', a.name), h('span', `${ymd(x.at)} 周${WEEK[d.getDay()] || ''} ${x.hm}`)),
         wx ? h('img.as-dy-leaf__wx', { src: BASE + 'weather-' + wx + '.webp', alt: x.weather }) : null,
         h('button.as-dy-leaf__more', { 'aria-label': '更多', onclick: () => leafMenu(x) }, icon('more', 18, 3.2))),
       tint(BASE + LACES[(r >>> 10) % LACES.length] + '.webp', '.as-dy-lace', 1),
@@ -431,7 +431,7 @@ async function run(who, opts) {
   if (job) return;
   const ac = job = new AbortController(), k = win.key; ping();
   try {
-    const x = await waiting('在写日记…', sig => Dy.write(who, opts, sig), ac);
+    const x = await waiting(who ? `${who.id ? nameOf(who) : who.name}在写日记…` : 'AI 在挑人写日记…', sig => Dy.write(who, opts, sig), ac);
     if (!x) return;
     if (win.key !== k) { toast('日记写好了，在刚才那个聊天窗口里'); return; }
     if (state.diary.only && state.diary.only !== Dy.keyOf(x)) { state.diary.only = ''; commit('diary'); }   // 正只看别人写的：回到大家，看得到新的这篇
