@@ -67,6 +67,31 @@
 .as-dy-add-st img { display: block; max-width: 100%; max-height: 64px; object-fit: contain; }
 .as-dy-src { padding: 0 0 10px; }
 
+/* 目录：高度按总篇数定，换人时抽屉不会忽高忽低 */
+.as-dy-toc { height: min(78%, calc(var(--n) * 58px + 236px)); box-sizing: border-box; }
+.as-dy-toc .as-sheet__body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; margin: 0 -16px; padding: 0 8px; }
+.as-dy-toc__whos { flex: none; display: flex; gap: 4px; margin: 0 -8px; padding: 2px 12px 10px; overflow-x: auto; scrollbar-width: none; }
+.as-dy-toc__whos[hidden] { display: none; }
+.as-dy-toc__who { flex: none; width: 64px; padding: 4px 0; border: 0; background: none; color: var(--as-color-text-2); cursor: pointer; }
+.as-dy-toc__who > span { display: grid; place-items: center; width: 46px; height: 46px; margin: 0 auto 6px; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--as-color-text) 8%, transparent); }
+.as-dy-toc__who img { width: 100%; height: 100%; object-fit: cover; }
+.as-dy-toc__who i { display: grid; place-items: center; width: 100%; height: 100%; color: #fff; font: 600 19px/1 system-ui, sans-serif; }
+.as-dy-toc__who small { display: block; padding: 0 3px; font-size: 12px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.as-dy-toc__who.is-on { color: var(--as-color-accent); font-weight: 600; }
+.as-dy-toc__who.is-on > span { box-shadow: 0 0 0 2px var(--as-color-surface-solid), 0 0 0 4px var(--as-color-accent); }
+.as-dy-toc__list { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.as-dy-toc__month { position: sticky; top: 0; z-index: 1; padding: 8px 8px 4px; background: var(--as-color-surface-solid); font-size: 13px; line-height: 18px; color: var(--as-color-text-2); }
+.as-dy-toc__row { display: flex; align-items: center; gap: 12px; width: 100%; height: 58px; box-sizing: border-box; padding: 0 8px; border: 0; border-radius: 14px; background: none; color: var(--as-color-text); text-align: left; cursor: pointer; }
+.as-dy-toc__row.is-on { background: color-mix(in srgb, var(--as-color-accent) 13%, transparent); }
+.as-dy-toc__row small { display: block; font-size: 12px; line-height: 16px; color: var(--as-color-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.as-dy-toc__day { flex: none; width: 30px; text-align: center; }
+.as-dy-toc__day b { display: block; font-size: 19px; line-height: 23px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.as-dy-toc__row.is-on b { color: var(--as-color-accent); }
+.as-dy-toc__main { flex: 1; min-width: 0; }
+.as-dy-toc__main > span { display: block; font-size: 15px; line-height: 22px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.as-dy-toc__row em { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #f0506a; }
+.as-dy-toc__row img { flex: none; width: 28px; height: 28px; object-fit: contain; }
+
 /* 一页日记 */
 .as-dy-leaf { position: relative; height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: 30px 20px 26px;
   background: #fbfaf7 url(../../assets/diary/paper-plain.webp) 0 0 / 100% auto repeat-y local; box-shadow: inset 10px 0 14px -10px rgba(80,70,60,.25);

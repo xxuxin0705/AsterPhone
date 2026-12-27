@@ -22,6 +22,7 @@ const TAPES = [...n_('tape', 8), ...n_('tape-pink', 8)], LACES = [...n_('lace', 
 const PAPERS_ST = n_('paper', 17, [1, 9, 10, 14]);   // 纸片小物（拍立得框、回形针、干花不当贴纸）
 const WEATHER = [[/台风/, 'typhoon'], [/雷/, 'thunder'], [/雪/, 'snow'], [/雾|霾/, 'fog'], [/太阳雨/, 'sun-rain'], [/夜.*雨/, 'night-rain'], [/小雨|毛毛|阵雨/, 'drizzle'], [/雨/, 'rain'],
   [/彩虹/, 'rainbow'], [/风/, 'wind'], [/夜.*[云阴]/, 'night-cloud'], [/夜|月|星/, 'moon'], [/晴.*云|云.*晴/, 'sunny-cloud'], [/云|阴/, 'cloudy'], [/晴|阳/, 'sun']];
+const wxOf = x => (WEATHER.find(([re]) => re.test(x.weather)) || [])[1];
 const PAPERS = [['lined', '横线'], ['dots', '点点'], ['plain', '白纸']];
 // 三种排版（参考手帐的「贴 + 便」）：0 拍立得在上、字在下；1 邮票贴在右边、字绕着走；2 小拍立得在左上、字写在一块便签上
 const MODES = [['every', '跟着剧情'], ['hand', '只手动写']];
@@ -250,7 +251,7 @@ function setSheet() {
 
 /* ---------- 手帐：桌上那本推近了，纸直接浮上来，停在最新一篇；往左拖翻下一页，往右拖翻回去 ---------- */
 function journal() {
-  const p = page({ app: 'diary', id: 'diary-book', title: '日记', large: true, cls: 'as-dy-book' });
+  const p = page({ app: 'diary', id: 'diary-book', title: '日记', large: true, cls: 'as-dy-book', right: navBtn('list', '目录', () => tocSheet()) });
   // 在页上横着拖是翻页，不是返回（no-swipe）
   const pages = h('div.as-dy-pages', { dataset: { noSwipe: '' } }), els = new Map(), shs = new Map();
   const sheetOf = el => h('div.as-dy-sheet', el);
@@ -259,7 +260,8 @@ function journal() {
   const dress = () => { pages.className = 'as-dy-pages is-' + state.diary.paper; els.forEach((el, x) => useFont(el, handOf(Dy.keyOf(x)))); };
   const curl = peel(pages); p.body.append(pages, curl.el);
   let shown = [], read = false;
-  let seen = -1, idx = 0;
+  let toc = null;   // 目录开着时：日记变了跟着更新
+  let seen = -1, idx = 0, stay = false;   // stay：在目录里换了只看谁，别跳去没看过的那篇
   // 只看得见第 idx 页；前后各一页先备好（看不见），别的不画
   const layout = () => { [...pages.children].forEach((s, i) => { s.hidden = Math.abs(i - idx) > 1; s.classList.toggle('is-off', i !== idx); });
     curl.warm([idx, idx + 1, idx - 1].map(leafAt).filter(Boolean));
@@ -268,21 +270,21 @@ function journal() {
   async function draw() {
     await Dy.load(); const v = Dy.ver + state.diary.only; if (v === seen) return;
     finish?.(); if (drag?.s) curl.off(); drag = null;   // 正翻着的时候来了变化：先放平
-    const first = seen === -1, atEnd = idx >= pages.children.length - 1; seen = v;
+    const first = seen === -1, held = stay, atEnd = idx >= pages.children.length - 1; seen = v; stay = false;
     if (state.diary.only && !Dy.list(state.diary.only).length) state.diary.only = '';   // TA 写的都删了
     p.setTitle(state.diary.only ? Dy.author(state.diary.only).name + '写的' : '日记');
-    const was = shown, now = shown[idx], list = shown = Dy.list(state.diary.only), nw = list.findIndex(x => x.fresh && !was.includes(x) && (atEnd || x.src === 'hand')), want = list.length ? list.map(x => shs.get(x) || shs.set(x, sheetOf(els.set(x, leaf(x)).get(x))).get(x)) : [blank];
+    const was = shown, now = shown[idx], list = shown = Dy.list(state.diary.only), nw = held ? -1 : list.findIndex(x => x.fresh && !was.includes(x) && (atEnd || x.src === 'hand')), want = list.length ? list.map(x => shs.get(x) || shs.set(x, sheetOf(els.set(x, leaf(x)).get(x))).get(x)) : [blank];
     list.forEach(x => { const ph = els.get(x).querySelector('.as-dy-photo'); if (ph._k !== key(x)) fill(x, ph); });   // 配好图、在配图：只换拍立得里面
     [...pages.children].forEach(el => { if (!want.includes(el)) el.remove(); });
     want.forEach((el, i) => { if (pages.children[i] !== el) pages.insertBefore(el, pages.children[i] || null); });
     if (first) { idx = list.findLastIndex(x => x.fresh); if (idx < 0) idx = want.length - 1; layout(); }
     else if (nw >= 0 && list.includes(now)) { idx = list.indexOf(now); layout(); flip(nw); }
-    else { idx = nw >= 0 ? nw : list.includes(now) ? list.indexOf(now) : Math.min(idx, want.length - 1); layout(); }   // 手动写好了一篇、正看着最后一页时来了新的：翻过去；不然停在原来那篇
+    else { idx = nw >= 0 ? nw : list.includes(now) ? list.indexOf(now) : held ? Math.max(0, list.findLastIndex(x => x.at + x.hm <= now.at + now.hm)) : Math.min(idx, want.length - 1); layout(); }   // 手动写好了一篇、正看着最后一页时来了新的：翻过去；不然停在原来那篇（目录里换了人、原来那篇不在了：停在日子最近的那篇）
   }
   // 拖着翻页：横着拖才翻（竖着拖是滚这一页的字）；过了一小半、或者甩得快就翻过去，不然落回来。
   // 往后翻是掀起眼前这页，往前翻是把上一页盖回来：都是上面那张在动，t 从 0（平放）到 1（翻过去了）
   let drag = null, dragged = 0, finish = null;   // finish：正在自己翻的，马上翻完
-  const lift = (n, bottom) => { pages.children[n].hidden = false; curl.open(leafAt(Math.min(idx, n)), leafAt(Math.max(idx, n)), bottom); };
+  const lift = (n, bottom) => { pages.children[n].hidden = false; pages.children[n].querySelectorAll('img').forEach(i => i.decode().catch(() => {})); curl.open(leafAt(Math.min(idx, n)), leafAt(Math.max(idx, n)), bottom); };
   const land = (t, to, y, n) => {
     let t0 = performance.now(), raf = 0; const ms = curl.dead() ? 0 : 200 + 340 * Math.abs(to - t);
     finish = () => { cancelAnimationFrame(raf); finish = null; curl.at(to, 0); curl.off(); idx = n; layout(); };
@@ -320,10 +322,36 @@ function journal() {
   };
   pages.addEventListener('pointerup', up); pages.addEventListener('pointercancel', up);
   pages.addEventListener('click', e => { if (Date.now() - dragged < 300) e.stopPropagation(); }, true);   // 刚翻完页别当成点了按钮
+  /* 目录：上面挑只看谁写的（和书桌上的相框是同一个设置），下面一行一篇，点了直接翻过去 */
+  function tocSheet() {
+    const total = Dy.list().length; if (!total) { toast('还没有人写过'); return; }
+    const whos = h('div.as-dy-toc__whos', { dataset: { noSwipe: '' } }), box = h('div.as-dy-toc__list'); let name, had, was;
+    const rows = () => {
+      const only = state.diary.only, now = shown[idx]; let ym = '', here;
+      box.replaceChildren(...Dy.list(only).flatMap(x => {
+        const [y, m, d] = x.at.split('-').map(Number), wx = wxOf(x), k = `${y}年${m}月`, cap = k === ym ? null : h('div.as-dy-toc__month', ym = k);
+        const row = h('button.as-dy-toc__row' + (x === now ? '.is-on' : ''), { onclick: () => { s.close(); const n = shown.indexOf(x); if (n >= 0 && !drag) { finish?.(); flip(n); } } },
+          h('span.as-dy-toc__day', h('b', String(d)), h('small', '周' + WEEK[new Date(y, m - 1, d).getDay()])),
+          h('span.as-dy-toc__main', h('span', flat(x.text)), h('small', only ? x.hm : `${name.get(Dy.keyOf(x))} · ${x.hm}`)),
+          x.fresh ? h('em', { 'aria-label': '没看过' }) : null, wx ? h('img', { src: BASE + 'weather-' + wx + '.webp', alt: x.weather, loading: 'lazy' }) : null);
+        if (x === now) here = row; return cap ? [cap, row] : [row];
+      }));
+      if (only !== was) box.scrollTop = here ? here.offsetTop - box.clientHeight / 2 + here.offsetHeight / 2 : 0;
+      was = only;
+    };
+    const chip = (a, inner) => h('button.as-dy-toc__who', { dataset: { key: a.key }, onclick: () => { if (a.key !== state.diary.only) { state.diary.only = a.key; stay = true; commit('diary'); } } }, h('span', inner), h('small', a.name));
+    toc = () => {
+      const who = Dy.authors(), sig = who.map(a => a.key).join('|');
+      if (sig !== had) { had = sig; name = new Map(who.map(a => [a.key, a.name])); whos.hidden = who.length < 2; whos.replaceChildren(chip({ key: '', name: '全部' }, icon('users', 22)), ...who.map(a => chip(a, face(a)))); }
+      [...whos.children].forEach(b => b.classList.toggle('is-on', b.dataset.key === state.diary.only)); rows();
+    };
+    const s = sheet({ title: '目录', cls: 'as-dy-toc', content: [whos, box], onClose: () => { toc = null; } });
+    s.el.style.setProperty('--n', total); toc();
+  }
   // 一篇：改了就把这一页换掉
   const redo = x => { const o = els.get(x), nw = leaf(x); els.set(x, nw); swap(o, nw).then(layout); };
   function leaf(x) {
-    const r = hash(x.id), lay = x.lay ?? r % 3, wx = (WEATHER.find(([re]) => re.test(x.weather)) || [])[1], d = new Date(x.at.replace(/-/g, '/'));
+    const r = hash(x.id), lay = x.lay ?? r % 3, wx = wxOf(x), d = new Date(x.at.replace(/-/g, '/'));
     const ph = h('div.as-dy-photo' + (lay === 1 ? '.is-stamp' : ''), { style: `--r:${r % 9 - 4}deg`, onclick: () => picMenu(x, ph) }, photo(x),
       lay === 1 ? tint(BASE + 'stamp' + (r >>> 3) % 4 + '.webp', '.as-dy-photo__frame', 0) : h('img.as-dy-photo__frame', { src: BASE + 'paper1.webp', alt: '' }));
     ph._k = key(x);
@@ -403,7 +431,7 @@ function journal() {
     } }, h('i', { style: `background:${c}` }), h('span', k))));
     sheet({ title: '换主题色', content: [grid, field('自己调', colorWheel(Dy.themeOf(x), v => { grid.querySelector('.is-on')?.classList.remove('is-on'); set(v.slice(0, 7)); }))] });
   }
-  const show = () => draw().catch(e => { toast('日记打不开，详情见日志'); log('error', '日记', '翻开失败：' + e.message, e.stack); });
+  const show = () => draw().then(() => toc?.()).catch(e => { toast('日记打不开，详情见日志'); log('error', '日记', '翻开失败：' + e.message, e.stack); });
   const off = subscribe(w => { if (w === 'diary') show(); if (w === 'hands') dress(); });
   dress(); show();
   p.el._onLeave = () => { finish?.(); off(); curl.end(); if (read) Dy.save(); };
