@@ -65,7 +65,8 @@
 
 ## 日记的字体（apps/diary/diary.js 的 FONTS，从 jsDelivr 上「中文网字计划」@chinese-fonts 按需下载）
 - 小赖字体（xiaolai）、悠哉字体（yozai，SIL OFL）、猫啃珠圆体（mkzyt，基于 RocknRoll，OFL）、霞鹜文楷（lxgwwenkai，OFL）
-- 千图笔锋手写体（qtbfsxt）：千图网出的，声明免费商用；包里没有正式的授权文件
+- 上面四款的常用字裁成 `phone/assets/diary/hand-*.woff2` 放进了仓库，都是 OFL，授权全文和作者在同一个文件夹的 `hand-OFL.txt`
+- 千图笔锋手写体（qtbfsxt）：千图网出的，声明免费商用；包里没有正式的授权文件，所以没放进仓库，只按需下载
 
 ## 电台的图和故事（phone/assets/radio/、apps/music/radiolib.js）
 - 书店白天 / 夜里（bg-*）、摊开的书（book）、怀表（watch，表盘挖空放头像）、「喝我」小瓶子（bottle*）、飘落的小东西（prop*）、书脊（spine*）：作者用 GPT 生成，抠成了透明底。

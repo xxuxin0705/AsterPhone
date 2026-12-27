@@ -47,7 +47,7 @@
 .as-dy-curl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; visibility: hidden; }
 .as-phone[data-mode="night"] .as-dy-leaf { filter: brightness(.92); }
 /* 竖着滑给这一页滚字，横着拖留给翻页 */
-.as-dy-leaf { touch-action: pan-y; }
+.as-dy-leaf { isolation: isolate; touch-action: pan-y; }
 
 .as-dy-acts { display: flex; padding: 8px 2px 0; }
 .as-dy-acts > * { flex: 1; }
@@ -57,15 +57,22 @@
   --c0: color-mix(in srgb, var(--t, #f3c6cf) 55%, #fff); --c1: color-mix(in srgb, var(--t, #f3c6cf) 38%, #fff); --c2: color-mix(in srgb, var(--t, #f3c6cf) 46%, #fff6ee); }
 .as-dy-tint img { display: block; width: 100%; filter: grayscale(1) contrast(.6) brightness(1.38); }
 .as-dy-tint::after { content: ''; position: absolute; inset: 0; background: var(--c, transparent); mix-blend-mode: multiply; -webkit-mask: var(--m) center / 100% 100% no-repeat; mask: var(--m) center / 100% 100% no-repeat; pointer-events: none; }
-.as-dy-pals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 2px 12px; }
+.as-dy-pals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 4px 2px 12px; }
 .as-dy-pal { display: grid; justify-items: center; gap: 5px; padding: 8px 2px; border: 2px solid transparent; border-radius: 12px; background: var(--as-color-surface-2); color: var(--as-color-text); font-size: 11px; line-height: 1.2; cursor: pointer; }
 .as-dy-pal.is-on { border-color: var(--as-color-accent); }
 .as-dy-pal i { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
-.as-dy-addgrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px 2px 12px; }
-.as-dy-add-st { display: grid; place-items: center; aspect-ratio: 1; padding: 8px; border: 0; border-radius: 12px; background: var(--as-color-surface-2); cursor: pointer; }
+.as-dy-addgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 4px 2px 12px; }
+.as-dy-add-st { display: grid; place-items: center; aspect-ratio: 1; min-width: 0; padding: 8px; border: 0; border-radius: 12px; overflow: hidden; background: var(--as-color-surface-2); cursor: pointer; }
 .as-dy-add-st > * { max-width: 100%; max-height: 100%; }
 .as-dy-add-st img { display: block; max-width: 100%; max-height: 64px; object-fit: contain; }
+.as-dy-add-st.is-photo { align-content: center; gap: 4px; color: var(--as-color-text-2); font-size: 12px; }
 .as-dy-src { padding: 0 0 10px; }
+/* 改样式：高度固定，换一栏时不会忽高忽低；上半页露出来看效果 */
+.as-dy-look { height: 54%; box-sizing: border-box; }
+.as-dy-look .as-sheet__body { flex: 1; min-height: 0; overflow: hidden; }
+.as-dy-look__in { display: flex; flex-direction: column; height: 100%; }
+.as-dy-look__pane { flex: 1; min-height: 0; margin: 12px 0 0; overflow: hidden auto; overscroll-behavior: contain; }
+.as-dy-look .as-prompt-bar { flex: none; }
 
 /* 目录：高度按总篇数定，换人时抽屉不会忽高忽低 */
 .as-dy-toc { height: min(78%, calc(var(--n) * 58px + 236px)); box-sizing: border-box; }
@@ -93,6 +100,10 @@
 .as-dy-toc__row img { flex: none; width: 28px; height: 28px; object-fit: contain; }
 
 /* 一页日记 */
+@font-face { font-family: "AsterHand-xiaolai"; src: url(../../assets/diary/hand-xiaolai.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "AsterHand-yozai"; src: url(../../assets/diary/hand-yozai.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "AsterHand-mkzyt"; src: url(../../assets/diary/hand-mkzyt.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "AsterHand-wenkai"; src: url(../../assets/diary/hand-wenkai.woff2) format("woff2"); font-display: swap; }
 .as-dy-leaf { position: relative; height: 100%; box-sizing: border-box; overflow: hidden auto; overscroll-behavior: contain; padding: 30px 20px 26px;
   background: #fbfaf7 url(../../assets/diary/paper-plain.webp) 0 0 / 100% auto repeat-y local; box-shadow: inset 10px 0 14px -10px rgba(80,70,60,.25);
   color: var(--dy-ink, #4a3f45); user-select: none; -webkit-user-select: none; }
@@ -115,7 +126,7 @@
 .as-dy-say p { margin: 4px 0 0; color: var(--as-color-text); font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .as-dy-leaf__wx { width: 40px; height: 40px; object-fit: contain; }
 .as-dy-leaf__more { margin-right: -8px; padding: 6px; border: 0; background: none; color: var(--dy-mut, #8a7d84); cursor: pointer; }
-.as-dy-leaf__more.is-alone { position: absolute; top: 8px; right: 16px; z-index: 3; }
+.as-dy-leaf__more.is-alone { position: absolute; top: 8px; right: 16px; z-index: 99; }
 .as-dy-lace { width: calc(100% + 40px); margin: -4px -20px 12px; pointer-events: none; }
 .as-dy-photo { position: relative; width: 64%; margin: 2px auto 14px; rotate: var(--r); cursor: pointer; filter: drop-shadow(0 6px 10px rgba(40,40,60,.18)); }
 .as-dy-photo__frame { position: relative; display: block; width: 100%; pointer-events: none; }
@@ -157,6 +168,8 @@
 :is(.as-dy-pages .as-dy-leaf, .as-dy-pal i).is-p-stripe { background-color: #d3dff1; background-image: linear-gradient(45deg, rgba(255, 255, 255, .28) 25%, transparent 25% 50%, rgba(255, 255, 255, .28) 50% 75%, transparent 75%); background-size: 40px 40px; --dy-mut: #6b7690; --dy-acc: #4a68a8; }
 :is(.as-dy-pages .as-dy-leaf, .as-dy-pal i).is-p-memphis { background-color: #fff7ee; background-image: radial-gradient(circle at 316px 52px, #8ed1c6 0 25px, transparent 26px), linear-gradient(118deg, transparent 0 calc(50% - 7px), #f6b3a2 calc(50% - 7px) calc(50% + 7px), transparent calc(50% + 7px)); background-size: 368px 200px, 74px 40px; background-repeat: no-repeat; background-position: 0 0, 268px 74px; --dy-ink: #3a3f66; --dy-mut: #a07268; --dy-acc: #d8644e; }
 :is(.as-dy-pages .as-dy-leaf, .as-dy-pal i).is-p-night { background-color: #1f2a4d; background-image: radial-gradient(rgba(255, 255, 255, .42) 1px, transparent 1.5px), radial-gradient(rgba(255, 255, 255, .25) 1px, transparent 1.4px); background-size: 83px 91px, 57px 63px; background-position: 0 0, 21px 34px; --dy-ink: #e9ecf8; --dy-mut: #a9b5da; --dy-acc: #ffd48a; }
+/* 只有杂志的右上角是空的；别的版式那里有天气和「…」，几何图形挪到页尾 */
+.as-dy-pages .as-dy-leaf.is-p-memphis:not(.is-l7) { background-position: -250px 100%, 62px calc(100% - 78px); }
 .as-dy-leaf[class*="is-p-"] .as-dy-leaf__text { background-image: none; }
 
 /* 版式 3～10（lays.js 的 compose） */
@@ -234,6 +247,8 @@
 /* 拼贴 */
 .as-dy-bits { display: flow-root; padding-top: 6px; }
 .as-dy-pin { position: relative; width: 74%; }
+/* 夹子压着的那一条留出来，别挡住画面的字 */
+.as-dy-pages .as-dy-leaf .as-dy-pin .is-print > .as-dy-photo__none { padding-top: 34px; }
 .as-dy-bull { position: absolute; z-index: 1; left: 40%; top: -16px; width: 44px; rotate: -4deg; }
 .as-dy-bit { position: relative; width: 78%; margin: 0 0 14px; padding: 12px 14px 2px; box-sizing: border-box; color: #4a3f45; font-size: 15px; line-height: 25px; box-shadow: 0 3px 8px rgba(40, 40, 60, .13); }
 .as-dy-bit.is-b0 { margin-left: auto; background: color-mix(in srgb, var(--t) 34%, #fdf3d2); rotate: 1.4deg; }
@@ -245,6 +260,14 @@
 /* 贴纸：能拖、能捏着缩放旋转（手指按上去就不让这一页跟着滑） */
 .as-dy-zone { position: relative; height: 170px; }
 .as-dy-st { position: absolute; z-index: 2; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; filter: drop-shadow(0 2px 3px rgba(60,50,60,.12)); }
+/* 蕾丝小物本来是白的，贴在白纸上看不见：压到中间的深浅，色还是主题色；夜空那张纸是深的，留着白 */
+.as-dy-st .as-dy-tint, .as-dy-add-st .as-dy-tint { --c1: color-mix(in srgb, var(--t, #f3c6cf) 62%, #8791ad); }
+@supports (color: oklch(from red l c h)) { .as-dy-st .as-dy-tint, .as-dy-add-st .as-dy-tint { --c1: oklch(from var(--t, #f3c6cf) min(l, .76) max(c, .075) h); }
+  .as-dy-lace { --c1: oklch(from var(--t, #f3c6cf) min(l, .86) max(c, .05) h); } }
+.is-p-night .as-dy-st .as-dy-tint { --c1: color-mix(in srgb, var(--t, #f3c6cf) 26%, #fff); }
+/* 放到字下面：用混色让字透上来（不用层级，不然点不到它了）；夜空纸的字是浅的，反过来 */
+.as-dy-st.is-under { mix-blend-mode: multiply; }
+.as-dy-leaf.is-p-night:not(.is-l4, .is-l6, .is-l9, .is-l10) .as-dy-st.is-under { mix-blend-mode: lighten; }
 .as-dy-st img { display: block; width: 100%; pointer-events: none; -webkit-user-drag: none; }
 .as-dy-st.is-photo .as-dy-st__pic { position: absolute; inset: 13%; width: 74%; height: 74%; object-fit: cover; z-index: 1; }
 /* 纸上的按钮不跟着深色模式变（纸一直是浅色的） */

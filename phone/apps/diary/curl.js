@@ -67,13 +67,13 @@ async function shoot(leaf, cls, W, H, k) {
   const put = async extra => { const im = new Image(), w = document.createElement('style'); w.textContent = text + extra;
     im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${cv.width}" height="${cv.height}" viewBox="0 0 ${W} ${H}"><foreignObject width="${W}" height="${H}">${new XMLSerializer().serializeToString(w)}<div xmlns="http://www.w3.org/1999/xhtml" class="${cls}" style="position:relative;inset:0;width:${W}px;height:${H}px;overflow:hidden;border-radius:0;box-shadow:none">${body}</div></foreignObject></svg>`);
     await im.decode(); g.drawImage(im, 0, 0, cv.width, cv.height); };
-  await put('.as-dy-st{visibility:hidden}');
+  await put('.as-dy-st:not(.is-under){visibility:hidden}');
   g.save(); g.scale(k, k);
   texts.forEach(({ out, font, color, gap }) => { g.font = font; g.fillStyle = color; g.letterSpacing = gap;
     out.forEach(l => { if (l.y < -40 || l.y > H + 40) return; const m = g.measureText(l.ch); g.save(); g.translate(l.x, l.y); g.rotate(l.rot); g.fillText(l.t, -m.width / 2, base(font)); g.restore(); }); });
   g.restore();
-  // 贴纸在字上面，另拍一层盖上去
-  if (leaf.querySelector('.as-dy-st')) await put('.as-dy-leaf{visibility:hidden}.as-dy-st{visibility:visible}');
+  // 贴纸在字上面，另拍一层盖上去（放到字下面的跟着底图拍了）
+  if (leaf.querySelector('.as-dy-st:not(.is-under)')) await put('.as-dy-leaf{visibility:hidden}.as-dy-st:not(.is-under){visibility:visible}');
   return cv;
 }
 
