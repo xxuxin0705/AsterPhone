@@ -205,7 +205,7 @@ export function open() {
   el._onLeave = () => { left = true; mode.disconnect(); off(); if (desk && canvas.parentNode === el) { desk.pause(); bin = setTimeout(drop, KEEP); } };
   return el;
 }
-/* 照片摊在桌上：第一张是大家，后面一人一张，点了就只看 TA 写的 */
+/* 照片摊在桌上：第一张是全部，后面一人一张，点了就只看 TA 写的 */
 function photos(el, x, y, choose) {
   const list = Dy.authors(), on = state.diary.only;
   if (!list.length) { toast('还没有人写过'); return; }
@@ -214,7 +214,7 @@ function photos(el, x, y, choose) {
   const card = (i, inner, a) => h('button.as-dy-ph' + (a.key === on ? '.is-on' : ''), { style: `--r:${(i * 37) % 11 - 5}deg;--d:${Math.min(i, 9) * 22}ms`, 'aria-label': a.name, onclick: e => { e.stopPropagation(); if (!early()) shut(a.key); } },
     h('span.as-dy-ph__pic', inner), h('span.as-dy-ph__name', a.name), a.fresh ? h('em', { 'aria-label': '有新的' }) : null);
   const box = h('div.as-dy-photos', { style: `--x:${x}px`, dataset: { noSwipe: '' }, onclick: () => early() || shut() }, h('div.as-dy-photos__in',
-    card(0, icon('users', 34), { key: '', name: '大家' }), list.map((a, i) => card(i + 1, face(a), a))));
+    card(0, icon('users', 34), { key: '', name: '全部' }), list.map((a, i) => card(i + 1, face(a), a))));
   el.append(box); box.offsetWidth; box.classList.add('is-out');
 }
 const face = a => a.pic ? h('img', { src: a.pic, alt: '' }) : h('i', { style: `background:${colorFor(a.name)}` }, [...a.name].at(-1));
