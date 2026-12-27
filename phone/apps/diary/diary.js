@@ -15,6 +15,7 @@ import { userFonts, hanFonts } from '../../core/fonts.js';
 import { log } from '../../core/log.js';
 import { flat } from '../../core/api.js';
 import { peel } from './curl.js';
+import { LAYS, SKINS, fits, settle, shuffle, compose, parts } from './lays.js';
 
 const BASE = 'assets/diary/';
 const n_ = (k, n, skip = []) => [...Array(n).keys()].filter(i => !skip.includes(i)).map(i => k + i);
@@ -24,7 +25,6 @@ const WEATHER = [[/台风/, 'typhoon'], [/雷/, 'thunder'], [/雪/, 'snow'], [/�
   [/彩虹/, 'rainbow'], [/风/, 'wind'], [/夜.*[云阴]/, 'night-cloud'], [/夜|月|星/, 'moon'], [/晴.*云|云.*晴/, 'sunny-cloud'], [/云|阴/, 'cloudy'], [/晴|阳/, 'sun']];
 const wxOf = x => (WEATHER.find(([re]) => re.test(x.weather)) || [])[1];
 const PAPERS = [['lined', '横线'], ['dots', '点点'], ['plain', '白纸']];
-// 三种排版（参考手帐的「贴 + 便」）：0 拍立得在上、字在下；1 邮票贴在右边、字绕着走；2 小拍立得在左上、字写在一块便签上
 const MODES = [['every', '跟着剧情'], ['hand', '只手动写']];
 // 内置手写字体（中文网字计划，jsDelivr 按需下载，只在选中时才下）；字体库里导入的也能选（'u:id'）
 const CDN = 'https://cdn.jsdelivr.net/npm/';
@@ -57,8 +57,6 @@ let job = null;              // 正在写的那一篇，同上
 const tint = (src, cls, slot, style = '') => h('span.as-dy-tint' + cls, { style: `--m:url(${new URL(src, document.baseURI).href});--c:var(--c${slot});${style}` }, h('img', { src, alt: '' }));
 const pickPhotos = () => new Promise(res => { const i = h('input', { type: 'file', accept: 'image/*', multiple: true }); i.onchange = () => res([...i.files].slice(0, 4)); i.click(); })
   .then(fs => Promise.all(fs.map(f => fileToDataURL(f, 1024)))).catch(() => { toast('有照片读不出来'); return []; });
-// 图都解码好了再换上去，不闪
-const swap = (old, n) => Promise.all([...n.querySelectorAll('img')].map(i => i.decode().catch(() => {}))).then(() => old.replaceWith(n));
 
 /* ---------- 贴纸：能拖、两根手指缩放旋转（电脑上滚轮缩放，按住 Shift 滚轮旋转） ----------
    一张贴纸 { k 图, a 锚点('t' 从这一页顶上算 / 'e' 从正文后面那块空地算), x 横着的百分比, y 离锚点几 px, w 宽, r 转几度, s 放大几倍, t 换色用哪个颜色, src 照片 }
@@ -332,7 +330,7 @@ function journal() {
         const [y, m, d] = x.at.split('-').map(Number), wx = wxOf(x), k = `${y}年${m}月`, cap = k === ym ? null : h('div.as-dy-toc__month', ym = k);
         const row = h('button.as-dy-toc__row' + (x === now ? '.is-on' : ''), { onclick: () => { s.close(); const n = shown.indexOf(x); if (n >= 0 && !drag) { finish?.(); flip(n); } } },
           h('span.as-dy-toc__day', h('b', String(d)), h('small', '周' + WEEK[new Date(y, m - 1, d).getDay()])),
-          h('span.as-dy-toc__main', h('span', flat(x.text)), h('small', only ? x.hm : `${name.get(Dy.keyOf(x))} · ${x.hm}`)),
+          h('span.as-dy-toc__main', h('span', x.title || flat(x.text)), h('small', only ? x.hm : `${name.get(Dy.keyOf(x))} · ${x.hm}`)),
           x.fresh ? h('em', { 'aria-label': '没看过' }) : null, wx ? h('img', { src: BASE + 'weather-' + wx + '.webp', alt: x.weather, loading: 'lazy' }) : null);
         if (x === now) here = row; return cap ? [cap, row] : [row];
       }));
@@ -349,21 +347,23 @@ function journal() {
     s.el.style.setProperty('--n', total); toc();
   }
   // 一篇：改了就把这一页换掉
-  const redo = x => { const o = els.get(x), nw = leaf(x); els.set(x, nw); swap(o, nw).then(layout); };
+  const redo = x => { const nw = leaf(x); els.set(x, nw); Promise.all([...nw.querySelectorAll('img')].map(i => i.decode().catch(() => {}))).then(() => { if (els.get(x) === nw) { shs.get(x).replaceChildren(nw); layout(); } }); };   // 图解码好了再换上去，不闪
   function leaf(x) {
-    const r = hash(x.id), lay = x.lay ?? r % 3, wx = wxOf(x), d = new Date(x.at.replace(/-/g, '/'));
-    const ph = h('div.as-dy-photo' + (lay === 1 ? '.is-stamp' : ''), { style: `--r:${r % 9 - 4}deg`, onclick: () => picMenu(x, ph) }, photo(x),
-      lay === 1 ? tint(BASE + 'stamp' + (r >>> 3) % 4 + '.webp', '.as-dy-photo__frame', 0) : h('img.as-dy-photo__frame', { src: BASE + 'paper1.webp', alt: '' }));
+    const r = hash(x.id), st = x.st || defaults(x, r); if (x.lay == null && x.mix) settle(x, st, r >>> 3);
+    const lay = x.lay ?? r % 3, wx = wxOf(x), d = new Date(x.at.replace(/-/g, '/'));
+    const ph = h('div.as-dy-photo' + (lay === 1 ? '.is-stamp' : lay > 2 ? '.is-print' : ''), { style: `--r:${r % 9 - 4}deg`, onclick: () => picMenu(x, ph) }, photo(x),
+      lay > 2 ? null : lay === 1 ? tint(BASE + 'stamp' + (r >>> 3) % 4 + '.webp', '.as-dy-photo__frame', 0) : h('img.as-dy-photo__frame', { src: BASE + 'paper1.webp', alt: '' }));
     ph._k = key(x);
-    const a = Dy.author(Dy.keyOf(x)), zone = h('div.as-dy-zone'), el = h('article.as-dy-leaf.is-l' + lay, { style: `--t:${Dy.themeOf(x)}` },
-      h('header.as-dy-leaf__head', h('span.as-dy-leaf__face', face(a)), h('div.as-dy-leaf__who', h('b', a.name), h('span', `${ymd(x.at)} 周${WEEK[d.getDay()] || ''} ${x.hm}`)),
-        wx ? h('img.as-dy-leaf__wx', { src: BASE + 'weather-' + wx + '.webp', alt: x.weather }) : null,
-        h('button.as-dy-leaf__more', { 'aria-label': '更多', onclick: () => leafMenu(x) }, icon('more', 18, 3.2))),
-      tint(BASE + LACES[(r >>> 10) % LACES.length] + '.webp', '.as-dy-lace', 1),
-      ph, h('div.as-dy-leaf__text', lay === 2 ? tint(BASE + TAPES[(r >>> 6) % TAPES.length] + '.webp', '.as-dy-tape', 2) : null, x.text), zone);
+    const a = Dy.author(Dy.keyOf(x)), zone = h('div.as-dy-zone'), wk = '周' + (WEEK[d.getDay()] || ''), wxImg = wx && BASE + 'weather-' + wx + '.webp', more = h('button.as-dy-leaf__more', { 'aria-label': '更多', onclick: () => leafMenu(x) }, icon('more', 18, 3.2));
+    const head = h('header.as-dy-leaf__head', h('span.as-dy-leaf__face', face(a)), h('div.as-dy-leaf__who', h('b', a.name), h('span', `${ymd(x.at)} ${wk} ${x.hm}`)), wx ? h('img.as-dy-leaf__wx', { src: wxImg, alt: x.weather }) : null);
+    const lace = tint(BASE + LACES[(r >>> 10) % LACES.length] + '.webp', '.as-dy-lace', 1);
+    const el = h('article.as-dy-leaf.is-l' + lay + (x.skin ? '.is-p-' + x.skin : ''), { style: `--t:${Dy.themeOf(x)}` }, lay > 2
+      ? compose(x, { name: a.name, y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), wk, wx: wxImg, head, lace, ph, st, img: (k, cls) => h('img' + cls, { src: BASE + k + '.webp', alt: '' }), stamp: tint(BASE + 'stamp0.webp', '', 0) })
+      : [head, lace, ph, h('div.as-dy-leaf__text', lay === 2 ? tint(BASE + TAPES[(r >>> 6) % TAPES.length] + '.webp', '.as-dy-tape', 2) : null, x.text)], zone);
+    if (el.contains(head)) head.append(more); else { more.classList.add('is-alone'); el.append(more); }
     useFont(el, handOf(a.key));
-    el._st = x.st || defaults(x, r);
-    el._st.forEach(o => (o.a === 'e' ? zone : el).append(stickOf(x, el, o)));
+    el._st = st;
+    st.forEach(o => lay === 8 && o.k === 'photo' || (o.a === 'e' ? zone : el).append(stickOf(x, el, o)));
     return el;
   }
   const keep = (x, el) => { x.st = el._st; Dy.save(); };
@@ -373,8 +373,8 @@ function journal() {
     if (v === 'up') { const [src] = await pickPhotos(); if (!src) return; o.src = src; s.querySelector('.as-dy-st__pic').src = src; keep(x, el); }
   });
   // 加贴纸 / 照片：放在这一页现在看得到的正中间
-  const put = (x, list) => { const el = els.get(x), y = el.scrollTop + el.clientHeight / 2;
-    list.forEach((o, i) => { Object.assign(o, { a: 't', x: 50 + i * 8, y: y + i * 16, r: 0, s: 1 }); el._st.push(o); el.append(stickOf(x, el, o)); }); keep(x, el); };
+  const put = (x, list) => { let again = false; const el = els.get(x), y = el.scrollTop + el.clientHeight / 2;
+    list.forEach((o, i) => { Object.assign(o, { a: 't', x: 50 + i * 8, y: y + i * 16, r: 0, s: 1 }); el._st.push(o); if (el.classList.contains('is-l8') && o.k === 'photo') again = true; else el.append(stickOf(x, el, o)); }); keep(x, el); if (again) redo(x); };
   function addSheet(x) {
     const opt = (k, t) => h('button.as-dy-add-st', { onclick: () => { s.close(); put(x, [{ k, w: k.startsWith('tape') ? 120 : 90, t }]); } }, t != null ? tint(BASE + k + '.webp', '', t) : h('img', { src: BASE + k + '.webp', alt: '' }));
     const s = sheet({ title: '加贴纸', content: h('div.as-dy-addgrid', ...STICKERS.map(k => opt(k, 1)), ...TAPES.map(k => opt(k, 0)), ...['snow', 'leaf', 'petal'].flatMap(k => n_(k, 4)).map(k => opt(k)), ...PAPERS_ST.map(k => opt(k))) });
@@ -399,28 +399,41 @@ function journal() {
     if (v !== 'gen') return;
     const ac = new AbortController(); drawing.set(x.id, ac); fill(x, ph);
     try { await Dy.draw(x, ac.signal); toast('配好图了'); } catch (e) { toast(ac.signal.aborted ? '已取消' : '生图失败：' + e.message); }
-    drawing.delete(x.id); if (ph.isConnected) fill(x, ph); else commit('diary');   // 途中合上再翻开过：拍立得是新的，叫开着的那本重画
+    drawing.delete(x.id); if (ph.isConnected) fill(x, ph); else Dy.save();   // 途中换过排版、合上再翻开过：照片框是新的，叫开着的那本重画
   }
   async function leafMenu(x) {
-    const v = await actionSheet(ymd(x.at), [{ value: 'edit', label: '改' }, { value: 'lay', label: '换排版' }, { value: 'pal', label: '换主题色' },
+    const v = await actionSheet(ymd(x.at), [{ value: 'edit', label: '改' }, { value: 'mix', label: '洗牌' }, { value: 'lay', label: '换排版' }, { value: 'pal', label: '换主题色' },
       { value: 'st', label: '加贴纸' }, { value: 'add', label: '多贴几张照片' }, { value: 'del', label: '删除', danger: true }]);
-    if (v === 'lay') { x.lay = ((x.lay ?? hash(x.id) % 3) + 1) % 3; x.st = els.get(x)._st; await Dy.save(); redo(x); return; }
+    if (v === 'mix') { shuffle(x, els.get(x)._st); x.st = els.get(x)._st; await Dy.save(); redo(x); return; }
+    if (v === 'lay') { laySheet(x); return; }
     if (v === 'pal') { themeSheet(x); return; }
     if (v === 'st') { addSheet(x); return; }
     if (v === 'add') { const got = await pickPhotos(); if (got.length) put(x, got.map(src => ({ k: 'photo', src, w: 96 }))); return; }
     if (v === 'del' && await dialog({ title: '删除这一篇？', confirm: '删除', danger: true })) { const d = await Dy.load(); d.pages.splice(d.pages.indexOf(x), 1); await Dy.save(); }
     if (v !== 'edit') return;
-    const y = { weather: x.weather, text: x.text, desc: x.desc, prompt: x.prompt };
+    const y = { weather: x.weather, title: x.title || '', hl: x.hl || '', text: x.text, desc: x.desc, prompt: x.prompt };
     const s = sheet({ title: '改这一篇', content: [
       field('天气', input({ value: y.weather, onInput: v => { y.weather = v.trim(); } })),
+      field('标题', input({ value: y.title, onInput: v => { y.title = v.trim(); } })),
       field('正文', textarea({ value: y.text, rows: 8, onInput: v => { y.text = v.trim(); } })),
+      field('重点', input({ value: y.hl, onInput: v => { y.hl = v.trim(); } })),
       field('画面', textarea({ value: y.desc, rows: 2, onInput: v => { y.desc = v.trim(); } })),
       field('生图提示词', textarea({ value: y.prompt, rows: 2, onInput: v => { y.prompt = v.trim(); } })),
       h('div.as-prompt-bar', btn('取消', 'secondary', () => s.close()), btn('保存', 'primary', async () => {
         if (!y.text) { toast('正文不能空着'); return; }
-        Object.assign(x, y); x.st = els.get(x)._st; await Dy.save(); s.close(); redo(x);
+        const was = parts(x); Object.assign(x, y);
+        const now = parts(x); if (x.times && now.length !== was.length) x.times = now.map(p => x.times[was.indexOf(p)] || '');   // 加了段、删了段：时间跟着原来那段走
+        x.st = els.get(x)._st; await Dy.save(); s.close(); redo(x);
       })),
     ] });
+  }
+  // 换排版：版式和纸分开挑，点了就换；这一篇用不了的版式不列
+  function laySheet(x) {
+    const st = els.get(x)._st, r = hash(x.id), row = (list, k, dot) => h('div.as-dy-pals', list.map(([v, name]) => h('button.as-dy-pal', { dataset: { k, v }, onclick: () => { x[k] = v; go(); } }, dot ? h('i.is-p-' + (v || 'none')) : null, h('span', name))));
+    const lit = () => box.querySelectorAll('.as-dy-pal').forEach(b => b.classList.toggle('is-on', b.dataset.v === String(b.dataset.k === 'lay' ? x.lay ?? r % 3 : x.skin || '')));
+    const go = () => { x.st = st; Dy.save(); redo(x); lit(); };
+    const box = h('div', field('版式', row(fits(x, st).map(i => [i, LAYS[i]]), 'lay')), field('纸', row(SKINS, 'skin', true)), h('div.as-prompt-bar', btn('洗牌', 'primary', () => { shuffle(x, st); go(); })));
+    sheet({ title: '换排版', content: box }); lit();
   }
   // 换主题色：点一个颜色（或者自己调），这一页的胶带、蕾丝、邮票、便签跟着换成它的淡色（只改这一页的 --t，不重画）
   function themeSheet(x) {

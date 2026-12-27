@@ -93,9 +93,9 @@
 .as-dy-toc__row img { flex: none; width: 28px; height: 28px; object-fit: contain; }
 
 /* 一页日记 */
-.as-dy-leaf { position: relative; height: 100%; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; padding: 30px 20px 26px;
+.as-dy-leaf { position: relative; height: 100%; box-sizing: border-box; overflow: hidden auto; overscroll-behavior: contain; padding: 30px 20px 26px;
   background: #fbfaf7 url(../../assets/diary/paper-plain.webp) 0 0 / 100% auto repeat-y local; box-shadow: inset 10px 0 14px -10px rgba(80,70,60,.25);
-  color: #4a3f45; user-select: none; -webkit-user-select: none; }
+  color: var(--dy-ink, #4a3f45); user-select: none; -webkit-user-select: none; }
 .as-dy-pages.is-dots .as-dy-leaf { background-image: url(../../assets/diary/paper-dots.webp); }
 .as-dy-leaf.is-blank { display: grid; place-content: center; justify-items: center; gap: 14px; font-size: 16px; color: #8a7d84; }
 .as-dy-tape { position: absolute; top: -12px; left: 50%; width: 34%; translate: -50%; rotate: var(--r); pointer-events: none; opacity: .92; }
@@ -106,7 +106,7 @@
 .as-dy-leaf__who { flex: 1; min-width: 0; }
 .as-dy-leaf__who b, .as-dy-leaf__who span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .as-dy-leaf__who b { font-size: 18px; line-height: 24px; font-weight: 600; }
-.as-dy-leaf__who span { color: #8a7d84; font-size: 11.5px; letter-spacing: -.2px; line-height: 18px; }
+.as-dy-leaf__who span { color: var(--dy-mut, #8a7d84); font-size: 11.5px; letter-spacing: -.2px; line-height: 18px; }
 .as-dy-hand { font-size: 17px; }
 /* 点照片弹出来的：画面和英文提示词都写全 */
 .as-dy-say { margin: 0 2px 12px; padding: 12px 14px; border-radius: 14px; background: var(--as-color-surface-2); }
@@ -114,7 +114,8 @@
 .as-dy-say__head button { height: 40px; margin: -8px -10px; padding: 0 10px; border: 0; background: none; color: var(--as-color-accent); font-size: 14px; cursor: pointer; }
 .as-dy-say p { margin: 4px 0 0; color: var(--as-color-text); font-size: 15px; line-height: 1.55; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .as-dy-leaf__wx { width: 40px; height: 40px; object-fit: contain; }
-.as-dy-leaf__more { margin-right: -8px; padding: 6px; border: 0; background: none; color: #8a7d84; cursor: pointer; }
+.as-dy-leaf__more { margin-right: -8px; padding: 6px; border: 0; background: none; color: var(--dy-mut, #8a7d84); cursor: pointer; }
+.as-dy-leaf__more.is-alone { position: absolute; top: 8px; right: 16px; z-index: 3; }
 .as-dy-lace { width: calc(100% + 40px); margin: -4px -20px 12px; pointer-events: none; }
 .as-dy-photo { position: relative; width: 64%; margin: 2px auto 14px; rotate: var(--r); cursor: pointer; filter: drop-shadow(0 6px 10px rgba(40,40,60,.18)); }
 .as-dy-photo__frame { position: relative; display: block; width: 100%; pointer-events: none; }
@@ -147,6 +148,100 @@
 .as-dy-leaf.is-l2 .as-dy-leaf__text { position: relative; margin: 0 4px; padding: 34px 14px 12px; background-color: color-mix(in srgb, var(--t) 20%, transparent); rotate: -.6deg; }
 .as-dy-pages.is-lined .as-dy-leaf.is-l2 .as-dy-leaf__text { background-position: 0 19px; }
 .as-dy-leaf__text > .as-dy-tape { top: -14px; left: auto; right: 6%; width: 36%; translate: none; rotate: 4deg; }
+/* 纸：底色和花纹，跟版式分开（lays.js 的 SKINS）；--dy-ink 字、--dy-mut 小字、--dy-acc 点缀 */
+:is(.as-dy-pages .as-dy-leaf, .as-dy-pal i)[class*="is-p-"] { background-attachment: local; background-repeat: repeat; }
+:is(.as-dy-pages .as-dy-leaf, .as-dy-pal i).is-p-none { background: #f6f3ee; }
+:is(.as-dy-pages .as-dy-leaf, .as-dy-pal i).is-p-plain { background-color: #fcfbf8; background-image: none; --dy-acc: #3f5f9c; }
+:is(.as-dy-pages .as-dy-leaf, .as-dy-pal i).is-p-kraft { background-color: #cdae84; background-image: repeating-linear-gradient(92deg, transparent 0 3px, rgba(122, 85, 42, .05) 3px 4px), repeating-linear-gradient(3deg, transparent 0 5px, rgba(255, 242, 221, .08) 5px 6px); background-size: auto; --dy-ink: #46311d; --dy-mut: #745534; --dy-acc: #7c4a22; }
+:is(.as-dy-pages .as-dy-leaf, .as-dy-pal i).is-p-grid { background-color: #fdfcf6; background-image: linear-gradient(rgba(150, 185, 170, .33) 1px, transparent 1px), linear-gradient(90deg, rgba(150, 185, 170, .33) 1px, transparent 1px); background-size: 18px 18px; --dy-acc: #4c7f6c; }
+:is(.as-dy-pages .as-dy-leaf, .as-dy-pal i).is-p-stripe { background-color: #d3dff1; background-image: linear-gradient(45deg, rgba(255, 255, 255, .28) 25%, transparent 25% 50%, rgba(255, 255, 255, .28) 50% 75%, transparent 75%); background-size: 40px 40px; --dy-mut: #6b7690; --dy-acc: #4a68a8; }
+:is(.as-dy-pages .as-dy-leaf, .as-dy-pal i).is-p-memphis { background-color: #fff7ee; background-image: radial-gradient(circle at 316px 52px, #8ed1c6 0 25px, transparent 26px), linear-gradient(118deg, transparent 0 calc(50% - 7px), #f6b3a2 calc(50% - 7px) calc(50% + 7px), transparent calc(50% + 7px)); background-size: 368px 200px, 74px 40px; background-repeat: no-repeat; background-position: 0 0, 268px 74px; --dy-ink: #3a3f66; --dy-mut: #a07268; --dy-acc: #d8644e; }
+:is(.as-dy-pages .as-dy-leaf, .as-dy-pal i).is-p-night { background-color: #1f2a4d; background-image: radial-gradient(rgba(255, 255, 255, .42) 1px, transparent 1.5px), radial-gradient(rgba(255, 255, 255, .25) 1px, transparent 1.4px); background-size: 83px 91px, 57px 63px; background-position: 0 0, 21px 34px; --dy-ink: #e9ecf8; --dy-mut: #a9b5da; --dy-acc: #ffd48a; }
+.as-dy-leaf[class*="is-p-"] .as-dy-leaf__text { background-image: none; }
+
+/* 版式 3～10（lays.js 的 compose） */
+/* 带字的都要独占一块：翻页拍照时字另外描，行内的小字一抽走高度就塌，下面全错位（curl.js 的 shoot） */
+:is(.as-dy-mag, .as-dy-reel, .as-dy-slip) small { display: block; }
+.as-dy-leaf:is(.is-l3, .is-l4, .is-l5, .is-l6, .is-l7, .is-l8, .is-l9, .is-l10) { font-size: 16px; line-height: 28px; }
+.as-dy-leaf p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.as-dy-leaf .as-dy-photo__none p { margin: 0; }
+.as-dy-leaf:is(.is-l5, .is-l7, .is-l8, .is-l9) .as-dy-zone { margin-top: 26px; }
+.as-dy-leaf h2 { margin: 0 0 10px; font-size: 25px; line-height: 34px; font-weight: 600; }
+.as-dy-leaf hr { border: 0; border-top: 1.5px dashed rgba(120, 120, 120, .5); margin: 12px 0; }
+/* 照片不裁，整张放：一圈白边，没图时里面写画面 */
+.as-dy-pages .as-dy-leaf .as-dy-photo.is-print { display: block; float: none; width: auto; margin: 4px 2px 16px; padding: 7px; background: #fff; rotate: calc(var(--r) * .4); filter: none; box-shadow: 0 4px 12px rgba(40, 40, 60, .18); }
+.as-dy-pages .as-dy-leaf .is-print > .as-dy-photo__img { position: static; width: 100%; height: auto; }
+.as-dy-pages .as-dy-leaf .is-print > .as-dy-photo__none { position: static; aspect-ratio: auto; min-height: 104px; margin: 0; padding: 12px; font-size: 13px; }
+/* 时间线 */
+.as-dy-line { position: relative; padding-left: 62px; }
+.as-dy-line::before { content: ''; position: absolute; left: 48px; top: 10px; bottom: 0; border-left: 1.5px dashed color-mix(in srgb, var(--dy-acc, #7f9bd0) 60%, transparent); }
+.as-dy-line > div { position: relative; margin-bottom: 16px; }
+.as-dy-line u { position: absolute; left: -62px; top: 0; text-decoration: none; font-size: 14px; letter-spacing: -.3px; color: var(--dy-acc, #6f8bbd); }
+.as-dy-line > div::before { content: ''; position: absolute; left: -19px; top: 9px; width: 6px; height: 6px; border: 2.5px solid var(--dy-acc, #7f9bd0); border-radius: 50%; background: #fbfaf7; }
+/* 信纸 */
+.as-dy-letter { position: relative; margin: 6px -4px 0; padding: 27px 22px 74px; --dy-ink: #4a3f45; color: var(--dy-ink); background: #fffaf0 repeating-linear-gradient(transparent 0 29px, rgba(200, 178, 140, .45) 29px 30px) 0 -3px; line-height: 30px; box-shadow: 0 3px 10px rgba(70, 45, 15, .24); rotate: -.5deg; }
+.as-dy-letter > p { margin: 0; text-indent: 2em; }
+.as-dy-letter > small { display: block; text-align: right; font-size: 14px; line-height: 30px; color: #a07d52; }
+.as-dy-letter h2 { margin: 0; font-size: 21px; line-height: 30px; }
+.as-dy-pages .as-dy-letter .as-dy-photo.is-print { margin: 14px 18px; }
+.as-dy-sign { text-align: right; color: var(--dy-mut, #8a7d84); }
+.as-dy-clip { position: absolute; left: 18px; top: -16px; width: 24px; rotate: 8deg; }
+.as-dy-env { position: absolute; right: -18px; bottom: -34px; width: 132px; rotate: -8deg; pointer-events: none; }
+/* 只留重点 */
+.as-dy-big { display: flex; align-items: flex-end; gap: 12px; padding: 14px 0 6px; }
+.as-dy-big b { font-size: 78px; line-height: 80px; letter-spacing: -3px; }
+.as-dy-big small { padding-bottom: 8px; font-size: 15px; line-height: 21px; color: var(--dy-mut, #8a7d84); }
+.as-dy-leaf.is-l5 h2 { display: table; padding: 0 2px; background: linear-gradient(transparent 74%, color-mix(in srgb, var(--t) 80%, #ffd98a) 74% 94%, transparent 94%); }
+.as-dy-hl { margin: 16px 0 14px; padding-left: 12px; border-left: 4px solid var(--dy-acc, #3f5f9c); color: var(--dy-acc, #3f5f9c); font-size: 22px; line-height: 34px; }
+.as-dy-open { display: block; margin: 0 auto; padding: 8px 20px; border: 0; background: none; color: var(--dy-mut, #8a7d84); font: inherit; font-size: 15px; cursor: pointer; }
+/* 小票 */
+.as-dy-slip { position: relative; margin: 6px 14px 0; padding: 26px 20px 28px; --dy-ink: #333; --dy-mut: #777; color: var(--dy-ink); background: #fff; text-align: center; -webkit-mask: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) 50% 100% / 14px 51% repeat-x, conic-gradient(from 135deg at top, transparent, #000 1deg 89deg, transparent 90deg) 50% 0 / 14px 51% repeat-x; mask: conic-gradient(from -45deg at bottom, transparent, #000 1deg 89deg, transparent 90deg) 50% 100% / 14px 51% repeat-x, conic-gradient(from 135deg at top, transparent, #000 1deg 89deg, transparent 90deg) 50% 0 / 14px 51% repeat-x; }
+.as-dy-slip h2 { margin-bottom: 4px; }
+.as-dy-slip small { font: 11px/18px ui-monospace, monospace; color: var(--dy-mut); }
+.as-dy-slip > p { text-align: left; }
+.as-dy-slip__row { display: flex; justify-content: space-between; gap: 12px; text-align: left; font-size: 15px; line-height: 25px; }
+.as-dy-slip__row span + span { max-width: 58%; text-align: right; }
+.as-dy-slip__row.is-sum { font-weight: 600; }
+.as-dy-bar { display: block; height: 36px; margin: 14px 22px 4px; background: repeating-linear-gradient(90deg, #222 0 2px, transparent 2px 4px, #222 4px 5px, transparent 5px 9px, #222 9px 12px, transparent 12px 14px); }
+/* 杂志 */
+.as-dy-mag { padding: 4px 64px 12px 0; }
+.as-dy-mag h2 { margin: 2px 0; font-size: 35px; line-height: 43px; text-wrap: balance; }
+.as-dy-mag small { font-size: 13px; line-height: 18px; letter-spacing: .5px; color: var(--dy-acc, #8a7d84); }
+.as-dy-pages .is-l7 .as-dy-photo.is-print { margin: 0 -20px 16px; padding: 0; rotate: none; box-shadow: none; }
+.is-l7 .as-dy-hl { padding: 8px 14px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--t) 22%, #ffdc78); color: #3a3f55; font-size: 18px; line-height: 28px; rotate: -.8deg; }
+.as-dy-cols { columns: 2; column-gap: 18px; font-size: 15px; line-height: 25px; }
+.as-dy-cap { float: left; padding-right: 6px; font-size: 45px; line-height: 48px; color: var(--dy-acc, #d8644e); }
+/* 胶片：照片整张放进格子里，不裁 */
+.as-dy-reel { padding: 6px 34px 12px 0; }
+.as-dy-reel h2 { margin: 0; }
+.as-dy-reel small { font-size: 13px; line-height: 20px; color: var(--dy-mut, #8a7d84); }
+.as-dy-film { position: relative; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 -20px 18px; padding: 18px 10px; background: #0c0f1b; }
+.as-dy-film::before, .as-dy-film::after { content: ''; position: absolute; left: 0; right: 0; height: 7px; background: repeating-linear-gradient(90deg, transparent 0 6px, #e6e9f5 6px 14px); }
+.as-dy-film::before { top: 6px; } .as-dy-film::after { bottom: 6px; }
+.as-dy-film > * { flex: 1 1 30%; min-width: 30%; height: 160px; object-fit: contain; }
+.as-dy-pages .as-dy-leaf .as-dy-film .as-dy-photo.is-print { width: auto; margin: 0; padding: 0; background: none; rotate: none; box-shadow: none; }
+.as-dy-pages .as-dy-film .is-print > .as-dy-photo__img { height: 100%; object-fit: contain; }
+.as-dy-pages .as-dy-film .is-print > .as-dy-photo__none { min-height: 100%; }
+/* 明信片 */
+.as-dy-card { padding: 9px; background: #fff; box-shadow: 0 5px 14px rgba(42, 58, 96, .2); rotate: -.8deg; }
+.as-dy-pages .as-dy-card .as-dy-photo.is-print { margin: 0; padding: 0; rotate: none; box-shadow: none; }
+.as-dy-card.is-back { margin-top: 20px; padding: 18px 16px; --dy-ink: #4a3f45; color: var(--dy-ink); rotate: .6deg; display: flow-root; }
+.as-dy-post { position: relative; float: right; width: 116px; margin: 0 0 10px 14px; padding-left: 12px; border-left: 1.5px solid #c9d3e6; }
+.as-dy-post__st { position: relative; width: 78px; margin: 0 0 14px auto; }
+.as-dy-post__st > img { position: absolute; left: 21%; top: 21%; width: 58%; height: 58%; object-fit: contain; }
+.as-dy-post__mark { position: absolute; left: 4px; top: 46px; width: 46px; height: 46px; box-sizing: border-box; border: 1.5px solid #6a7fae; border-radius: 50%; outline: 1.5px solid #6a7fae; outline-offset: -8px; color: #6a7fae; font-size: 12px; line-height: 43px; text-align: center; opacity: .75; rotate: -12deg; }
+.as-dy-post i { display: block; font-style: normal; font-size: 14px; line-height: 20px; padding: 10px 0 2px; border-bottom: 1.5px solid #c9d3e6; }
+/* 拼贴 */
+.as-dy-bits { display: flow-root; padding-top: 6px; }
+.as-dy-pin { position: relative; width: 74%; }
+.as-dy-bull { position: absolute; z-index: 1; left: 40%; top: -16px; width: 44px; rotate: -4deg; }
+.as-dy-bit { position: relative; width: 78%; margin: 0 0 14px; padding: 12px 14px 2px; box-sizing: border-box; color: #4a3f45; font-size: 15px; line-height: 25px; box-shadow: 0 3px 8px rgba(40, 40, 60, .13); }
+.as-dy-bit.is-b0 { margin-left: auto; background: color-mix(in srgb, var(--t) 34%, #fdf3d2); rotate: 1.4deg; }
+.as-dy-bit.is-b1 { background: color-mix(in srgb, var(--t) 24%, #e4ecfa); rotate: -1.2deg; }
+.as-dy-bit.is-b2 { margin-left: 12%; background: color-mix(in srgb, var(--t) 30%, #fbe3e5); rotate: .8deg; }
+.as-dy-tick { position: relative; width: 176px; margin: 0 0 12px 34%; rotate: -5deg; }
+.as-dy-tick img { display: block; width: 100%; }
+.as-dy-tick span { position: absolute; left: 10%; right: 32%; top: 50%; translate: 0 -50%; font-size: 14px; line-height: 19px; text-align: center; color: #7a5560; }
 /* 贴纸：能拖、能捏着缩放旋转（手指按上去就不让这一页跟着滑） */
 .as-dy-zone { position: relative; height: 170px; }
 .as-dy-st { position: absolute; z-index: 2; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; filter: drop-shadow(0 2px 3px rgba(60,50,60,.12)); }

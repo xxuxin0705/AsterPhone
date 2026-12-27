@@ -58,21 +58,27 @@ export function withWriter(cat, writer, vars) {
   return !t || t.includes(writer) ? t : `${t}\n${writer}\n${cat === 'diaryWrite' ? '第一行先写「写的人：名字」。' : '只写一篇。'}`;
 }
 
-/** 一段日记 → 天气、正文、配图的画面、生图提示词 */
+/** 一段日记 → 天气、正文、配图的画面、生图提示词；排版用的标题、重点、小票、每段几点（times 和正文的段一一对应） */
 export function parse(body) {
-  const o = { by: '', weather: '', desc: '', prompt: '', pal: '' };
+  const o = { by: '', weather: '', desc: '', prompt: '', pal: '', title: '', hl: '', slip: '' };
   const take = (re, k) => s => s.replace(re, (_, v) => { o[k] = v.trim(); return ''; });
-  const text = [take(/^\s*写的人[:：]\s*(.+)$/m, 'by'), take(/^\s*天气[:：]\s*(.+)$/m, 'weather'), take(/^\s*\[图片(?:\]|[:：])\s*(.+?)\]?\s*$/m, 'desc'), take(/^\s*\[生图(?:\]|[:：])\s*(.+?)\]?\s*$/m, 'prompt'), take(/^\s*(?:主题色|配色)[:：]\s*(.+)$/m, 'pal')]
+  // 标题只认正文前面的，重点、小票只认正文后面的：正文里自己写了「重点：」的那种句子不抽走；冒号后面空着也不吃下一行
+  const slip = take(/(?:^|\n)[^\S\n]*小票[:：]([^\n]*(?:\n[^\n]*[=＝][^\n]*)*)\s*$/, 'slip');
+  const text = [take(/^\s*写的人[:：][^\S\n]*(.*)$/m, 'by'), take(/^\s*天气[:：][^\S\n]*(.*)$/m, 'weather'), take(/^\s*\[图片(?:\]|[:：])\s*(.+?)\]?\s*$/m, 'desc'), take(/^\s*\[生图(?:\]|[:：])\s*(.+?)\]?\s*$/m, 'prompt'), take(/^\s*(?:主题色|配色)[:：][^\S\n]*(.*)$/m, 'pal'),
+    take(/^\s*标题[:：]([^\n]*)/, 'title'), slip, t => o.title || o.slip ? take(/(?:^|\n)[^\S\n]*重点[:：]([^\n]*)\s*$/, 'hl')(t) : t, t => o.slip ? t : slip(t)]
     .reduce((s, f) => f(s), String(body)).trim();
   if (!THEMES[o.pal]) o.pal = Object.keys(THEMES).find(k => o.pal.includes(k)) || '';
-  return { ...o, text };
+  o.slip = o.slip.split(/[；;|｜\n]/).map(v => v.split(/[=＝]/).map(t => t.trim())).filter(v => v[0]).slice(0, 6).map(([a, b]) => [a, b || '']);
+  let t = ''; const times = [], out = [];
+  for (const l of text.split(/\n+/)) { const m = /^\s*[[【(（]\s*(\d{1,2})[:：](\d{2})\s*[\]】)）]\s*(.*)$/.exec(l); if (m) t = `${pad(m[1])}:${m[2]}`; const v = m ? m[3] : l; if (v.trim()) { times.push(t); out.push(v); t = ''; } }
+  return { ...o, times, text: times.some(Boolean) ? out.join('\n\n') : text };
 }
 const nowAt = () => { const s = time.isStory() ? time.story() : null, d = s ? s.date : new Date();
   return { at: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, hm: s ? `${pad(s.hh)}:${pad(s.mm)}` : `${pad(d.getHours())}:${pad(d.getMinutes())}` }; };
 const isMe = n => ['我', '{{user}}', myName(), state.me.nick].includes(n);
 const idOf = n => !n ? '' : isMe(n) ? 'me' : (state.contacts.find(c => namesOf(c).has(n)) || {}).id || '';
 const bare = n => n.replace(/[（(【\[].*$|\*/g, '').trim();   // 名字后面带的（身份）、星号
-const page = (by, src, raw) => ({ id: uid('dy'), src, raw, ...parse(raw), by, who: idOf(by), ...nowAt(), pic: '', ts: Date.now(), fresh: 1 });
+const page = (by, src, raw) => ({ id: uid('dy'), src, raw, ...parse(raw), by, who: idOf(by), ...nowAt(), pic: '', mix: 1, ts: Date.now(), fresh: 1 });
 
 /** 正文第 floor 层里的 <asterdiary>：[[名字, 内容]…]。没变就不动；换了 swipe、改了内容就换成新的（没变的那篇连图一起留着） */
 export async function fromStory(floor, found) {
