@@ -15,7 +15,8 @@ let D = null, Dkey = null;
 export let ver = 0;   // 改过一次加一：页面返回时看它变没变，没变就不重画
 export async function load() {
   if (D && Dkey === win.key) return D;
-  const k = win.key, d = await kvGet('diary:' + k); await loadMem().catch(() => {});   // 认人要用岁岁砂里记的别名
+  const k = win.key; await loadMem().catch(() => {});   // 认人要用岁岁砂里记的别名
+  const d = await kvGet('diary:' + k);
   if (k !== win.key) return load();
   D = Object.assign({ pages: [] }, d); Dkey = k; ver++;
   const old = D.pages.filter(p => !p.by && contact(p.who)); old.forEach(p => { p.by = contact(p.who).name; }); if (old.length) kvSet('diary:' + k, D);   // 以前的只记了是哪个联系人
@@ -26,6 +27,8 @@ export const save = async () => { ver++; recent(); await kvSet('diary:' + Dkey, 
 // 最近几篇是谁写的：送进正文的提示词要用，那会儿不一定读过日记，所以记在 state 里
 const recent = () => { if (Dkey === win.key) state.diary.last = [...D.pages].sort((a, b) => b.ts - a.ts).slice(0, 4).map(p => p.by).filter(Boolean); };
 // 等 AI 的时候酒馆换了聊天窗口：存回当初那个窗口，不存进现在这个
+// 等 AI 的时候可能换走了聊天窗口、又换回来：写进那个窗口现在的那份
+const fresh = async (d, k) => { if (k === Dkey) return D; const n = await kvGet('diary:' + k); return k === Dkey ? D : n && n.pages ? n : d; };
 const saveTo = (d, k) => k === Dkey ? save() : kvSet('diary:' + k, d);
 /** 清掉这个窗口写过的日记（设置、字迹不动） */
 export async function wipe() { await load(); D.pages = []; await save(); }
@@ -116,7 +119,7 @@ export async function write(c, { events = [], floors = null, photos = [] }, stop
   if (!body) throw new Error('AI 回了空的');
   const by = name || bare(parse(body).by) || '不知道是谁';
   const p = Object.assign(page(by, 'hand', body), at, { who: c ? (c.me ? 'me' : c.id || '') : dk === win.key ? idOf(by) : '' }, photos.length ? { pic: photos[0], more: photos.slice(1) } : {});
-  d.pages.push(p); await saveTo(d, dk);
+  const to = await fresh(d, dk); to.pages.push(p); await saveTo(to, dk);
   return p;
 }
 
@@ -124,5 +127,7 @@ export async function write(c, { events = [], floors = null, photos = [] }, stop
 export async function draw(p, stop) {
   const conn = resolveConn('image', 'diary'), [pr, ref, cn] = lookOf(p.who === 'me' ? state.me : contact(p.who), p.desc || p.text.slice(0, 80), p.prompt, conn);
   const d = await load(), dk = Dkey, src = await generateImage(pr, '日记', cn, stop, ref);
-  p.pic = src; await saveTo(d, dk);
+  const to = await fresh(d, dk), q = to.pages.find(y => y.id === p.id); if (!q) return;
+  if (q.pic && !q.ai) q.own = q.pic;   // 这一格原来是自己放的照片：挪到正文里，不丢
+  q.pic = src; q.ai = 1; await saveTo(to, dk);
 }

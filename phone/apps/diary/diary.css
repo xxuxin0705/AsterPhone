@@ -73,6 +73,17 @@
 .as-dy-look__in { display: flex; flex-direction: column; height: 100%; }
 .as-dy-look__pane { flex: 1; min-height: 0; margin: 12px 0 0; overflow: hidden auto; overscroll-behavior: contain; }
 .as-dy-look .as-prompt-bar { flex: none; }
+.as-dy-look__pane:has(> .as-dy-stk) { overflow: hidden; }
+.as-dy-stk { display: flex; flex-direction: column; height: 100%; }
+.as-dy-kindbar { flex: none; display: flex; align-items: center; gap: 8px; padding-bottom: 8px; }
+.as-dy-kinds { position: relative; flex: 1; min-width: 0; display: flex; gap: 4px; overflow: auto hidden; scrollbar-width: none; }
+.as-dy-kinds::-webkit-scrollbar, .as-dy-pager::-webkit-scrollbar { display: none; }
+.as-dy-kindbar button { flex: none; display: flex; align-items: center; gap: 4px; min-height: 34px; padding: 0 12px; border: 0; border-radius: 17px; background: none; color: var(--as-color-text-2); font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.as-dy-kindbar button.is-on, .as-dy-kindbar .as-dy-addpic { background: var(--as-color-surface-2); color: var(--as-color-text); }
+.as-dy-pager { flex: 1; min-height: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
+.as-dy-pager > .as-dy-addgrid { flex: 0 0 100%; box-sizing: border-box; align-content: start; grid-auto-rows: max-content; overflow: hidden auto; scroll-snap-align: start; scroll-snap-stop: always; overscroll-behavior: contain; }
+.as-dy-stbar .as-btn { padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+.as-dy-pal i.is-dice { display: grid; place-items: center; background: var(--as-color-surface-2); color: var(--as-color-text-2); font-style: normal; font-size: 18px; }
 
 /* 目录：高度按总篇数定，换人时抽屉不会忽高忽低 */
 .as-dy-toc { height: min(78%, calc(var(--n) * 58px + 236px)); box-sizing: border-box; }
@@ -183,7 +194,11 @@
 .as-dy-leaf hr { border: 0; border-top: 1.5px dashed rgba(120, 120, 120, .5); margin: 12px 0; }
 /* 照片不裁，整张放：一圈白边，没图时里面写画面 */
 .as-dy-pages .as-dy-leaf .as-dy-photo.is-print { display: block; float: none; width: auto; margin: 4px 2px 16px; padding: 7px; background: #fff; rotate: calc(var(--r) * .4); filter: none; box-shadow: 0 4px 12px rgba(40, 40, 60, .18); }
-.as-dy-pages .as-dy-leaf .is-print > .as-dy-photo__img { position: static; width: 100%; height: auto; }
+.as-dy-pages .as-dy-leaf .as-dy-photo.is-print:has(> .as-dy-photo__img) { width: fit-content; max-width: 100%; box-sizing: border-box; margin-left: auto; margin-right: auto; clear: both; }
+/* 竖着的图不撑满一页：限高，宽跟着缩 */
+.as-dy-pages .as-dy-leaf .is-print > .as-dy-photo__img { position: static; width: auto; max-width: 100%; height: auto; max-height: 280px; }
+.as-dy-pages .as-dy-leaf .is-own > .as-dy-photo__img { max-height: 220px; }
+.as-dy-say ~ .as-prompt-bar .as-btn { padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 .as-dy-pages .as-dy-leaf .is-print > .as-dy-photo__none { position: static; aspect-ratio: auto; min-height: 104px; margin: 0; padding: 12px; font-size: 13px; }
 /* 时间线 */
 .as-dy-line { position: relative; padding-left: 62px; }
@@ -221,6 +236,8 @@
 .as-dy-mag h2 { margin: 2px 0; font-size: 35px; line-height: 43px; text-wrap: balance; }
 .as-dy-mag small { font-size: 13px; line-height: 18px; letter-spacing: .5px; color: var(--dy-acc, #8a7d84); }
 .as-dy-pages .is-l7 .as-dy-photo.is-print { margin: 0 -20px 16px; padding: 0; rotate: none; box-shadow: none; }
+.as-dy-pages .is-l7 > .as-dy-photo.is-print:has(> .as-dy-photo__img) { left: 50%; margin: 0 0 16px; max-width: calc(100% + 40px); translate: -50%; }
+.as-dy-pages .is-l7 > .is-print > .as-dy-photo__img { max-height: 340px; }
 .is-l7 .as-dy-hl { padding: 8px 14px; border: 0; border-radius: 12px; background: color-mix(in srgb, var(--t) 22%, #ffdc78); color: #3a3f55; font-size: 18px; line-height: 28px; rotate: -.8deg; }
 .as-dy-cols { columns: 2; column-gap: 18px; font-size: 15px; line-height: 25px; }
 .as-dy-cap { float: left; padding-right: 6px; font-size: 45px; line-height: 48px; color: var(--dy-acc, #d8644e); }
@@ -232,12 +249,13 @@
 .as-dy-film::before, .as-dy-film::after { content: ''; position: absolute; left: 0; right: 0; height: 7px; background: repeating-linear-gradient(90deg, transparent 0 6px, #e6e9f5 6px 14px); }
 .as-dy-film::before { top: 6px; } .as-dy-film::after { bottom: 6px; }
 .as-dy-film > * { flex: 1 1 30%; min-width: 30%; height: 160px; object-fit: contain; }
-.as-dy-pages .as-dy-leaf .as-dy-film .as-dy-photo.is-print { width: auto; margin: 0; padding: 0; background: none; rotate: none; box-shadow: none; }
-.as-dy-pages .as-dy-film .is-print > .as-dy-photo__img { height: 100%; object-fit: contain; }
+.as-dy-pages .as-dy-leaf .as-dy-film .as-dy-photo.is-print.is-print { width: auto; margin: 0; padding: 0; background: none; rotate: none; box-shadow: none; }
+.as-dy-pages .as-dy-leaf .as-dy-film .is-print > .as-dy-photo__img { width: 100%; height: 100%; max-height: none; object-fit: contain; }
 .as-dy-pages .as-dy-film .is-print > .as-dy-photo__none { min-height: 100%; }
 /* 明信片 */
 .as-dy-card { padding: 9px; background: #fff; box-shadow: 0 5px 14px rgba(42, 58, 96, .2); rotate: -.8deg; }
-.as-dy-pages .as-dy-card .as-dy-photo.is-print { margin: 0; padding: 0; rotate: none; box-shadow: none; }
+.as-dy-card:not(.is-back):has(.as-dy-photo__img) { width: fit-content; margin: 0 auto; }
+.as-dy-pages .as-dy-card:not(.is-back) .as-dy-photo.is-print { margin: 0; padding: 0; rotate: none; box-shadow: none; }
 .as-dy-card.is-back { margin-top: 20px; padding: 18px 16px; --dy-ink: #4a3f45; color: var(--dy-ink); rotate: .6deg; display: flow-root; }
 .as-dy-post { position: relative; float: right; width: 116px; margin: 0 0 10px 14px; padding-left: 12px; border-left: 1.5px solid #c9d3e6; }
 .as-dy-post__st { position: relative; width: 78px; margin: 0 0 14px auto; }

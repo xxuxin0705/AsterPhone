@@ -10,7 +10,7 @@ export const snaps = st => st.filter(o => o.k === 'photo').map(o => o.src);
 
 /** 这一篇能用哪几种版式：缺东西的（没有时间、没有标题、照片不够）不拿出来选 */
 export function fits(x, st) {
-  const n = parts(x).length, ok = { 3: (x.times || []).filter(Boolean).length > 1, 5: !!x.hl, 6: (x.slip || []).length > 1, 7: !!x.title, 8: !!x.pic && snaps(st).length > 0, 10: n > 1 };
+  const n = parts(x).length, ok = { 3: (x.times || []).filter(Boolean).length > 1, 5: !!x.hl, 6: (x.slip || []).length > 1, 7: !!x.title, 8: !!x.pic && (!!x.own || snaps(st).length > 0), 10: n > 1 };
   return LAYS.map((_, i) => i).filter(i => ok[i] !== false);
 }
 /** 新写的一篇自动挑一种（按这一篇定，不靠抽签） */

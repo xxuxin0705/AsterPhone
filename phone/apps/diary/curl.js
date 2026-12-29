@@ -59,8 +59,8 @@ async function shoot(leaf, cls, W, H, k) {
   a.forEach((o, i) => { const ns = [...o.childNodes].filter(n => n.nodeType === 3 && n.data.trim()); if (!ns.length) return;
     const z = getComputedStyle(o); b[i].style.width = z.width; b[i].style.height = z.height;
     ns.forEach(n => texts.push(lines(leaf, o, n, W))); [...b[i].childNodes].forEach(n => { if (n.nodeType === 3) n.remove(); }); });
-  // 字抽走以后，夹在字里的贴纸没了依靠，按量好的位置钉住
-  a.forEach((o, i) => { if (!o.classList.contains('as-dy-nook')) return; const box = o.parentElement.parentElement; if (box !== leaf) b[a.indexOf(box)].style.height = getComputedStyle(box).height;
+  // 字抽走以后，夹在字里的贴纸没了依靠，按量好的位置钉住（明信片里的照片是被贴纸顶下去的，一样）
+  a.forEach((o, i) => { const own = o.matches('.is-l9 .is-own'); if (!own && !o.classList.contains('as-dy-nook')) return; const box = own ? o.parentElement : o.parentElement.parentElement; if (box !== leaf) b[a.indexOf(box)].style.height = getComputedStyle(box).height;
     Object.assign(b[i].style, { position: 'absolute', float: 'none', margin: 0, left: o.offsetLeft + 'px', top: o.offsetTop + 'px' }); });
   Object.assign(el.style, { height: leaf.scrollHeight + 'px', overflow: 'hidden', marginTop: -leaf.scrollTop + 'px', fontSize: cs.fontSize, lineHeight: cs.lineHeight, filter: 'none' });
   const src = a.map((o, i) => o.tagName === 'IMG' ? [b[i], o.currentSrc || o.src] : null).filter(Boolean), st = b.filter(o => o.getAttribute('style')?.includes('url('));
