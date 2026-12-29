@@ -3,7 +3,7 @@
 // 胶带、蕾丝、邮票框、便签按这一篇的主题色换成淡色（AI 写的时候按剧情挑，自己能改）。
 // 写日记、配图在 core/diary.js 里跑，退出这页也接着跑；同一时间只写一篇，回来按钮还是「取消」。
 import { h, fileToDataURL, debounce } from '../../core/util.js';
-import { state, win, contact, commit, subscribe, friends } from '../../core/store.js';
+import { state, win, contact, commit, subscribe, friends, kvGet, kvSet } from '../../core/store.js';
 import { page, navBtn, sheet, actionSheet, dialog, toast, waiting, btn, segmented, textarea, input, field, group, item, toggleItem, icon, empty, colorWheel, wheelField, colorFor } from '../../core/ui.js';
 import * as nav from '../../core/nav.js';
 import { shell } from '../../core/shell.js';
@@ -15,6 +15,7 @@ import { userFonts, hanFonts } from '../../core/fonts.js';
 import { log } from '../../core/log.js';
 import { flat } from '../../core/api.js';
 import { peel } from './curl.js';
+import { cutUp, has as cutReady } from './cut.js';
 import { LAYS, SKINS, fits, settle, shuffle, compose, parts } from './lays.js';
 
 const BASE = 'assets/diary/';
@@ -65,6 +66,21 @@ let jump = null;             // 刚写好的那篇：打开手帐时直接翻到
 const tint = (src, cls, slot, style = '') => h('span.as-dy-tint' + cls, { style: `--m:url(${new URL(src, document.baseURI).href});--c:var(--c${slot});${style}` }, h('img', { src, alt: '' }));
 const pickPhotos = () => new Promise(res => { const i = h('input', { type: 'file', accept: 'image/*', multiple: true }); i.onchange = () => res([...i.files].slice(0, 4)); i.click(); })
   .then(fs => Promise.all(fs.map(f => fileToDataURL(f, 1024)))).catch(() => { toast('有照片读不出来'); return []; });
+// 自己拆出来的贴纸：存一份在「我的」，每篇都能用；贴到页上的带着图，这里删了不影响
+let mine = null;
+const loadMine = async () => mine ||= await kvGet('dy-cuts') || [];
+const keepMine = () => kvSet('dy-cuts', mine).catch(e => { toast('「我的」没存进去，手机可能满了'); log('error', '日记', '存「我的」贴纸失败：' + e.message, e.stack); });   // 不等它：先贴到页上
+/** 放照片：整张放还是拆成贴纸。here：人还在不在那一页。回 { whole: 照片 } 或 { cuts: 贴纸 }，取消是 null */
+async function addPhotos(here) {
+  const got = await pickPhotos(); if (!got.length) return null;
+  const v = await actionSheet('照片怎么放', [{ value: 'whole', label: '整张放' }, { value: 'cut', label: await cutReady() ? '拆成贴纸' : '拆成贴纸（第一次要下 6 MB）' }]); if (!v) return null;
+  if (v === 'whole') return { whole: got };
+  const cuts = [];
+  try { for (const src of got) { const l = await cutUp(src, here); if (l === undefined) break; cuts.push(...l || []); } } catch (e) { toast(e.message); log('warn', '日记', '拆照片：' + e.message, e.stack); }
+  if (!cuts.length) return null;
+  await loadMine(); mine = [...cuts, ...mine]; keepMine(); return { cuts };
+}
+const asCuts = l => l.map(c => ({ k: 'cut', src: c.src, w: c.w }));
 
 /* ---------- 贴纸：能拖、两根手指缩放旋转（电脑上滚轮缩放，按住 Shift 滚轮旋转） ----------
    一张贴纸 { k 图, a 锚点('t' 从这一页顶上算 / 'e' 从正文后面那块空地算), x 横着的百分比, y 离锚点几 px, w 宽, r 转几度, s 放大几倍, t 换色用哪个颜色, src 照片 }
@@ -108,7 +124,7 @@ const onPage = (leaf, s) => { const L = leaf.getBoundingClientRect(), b = s.getB
 function stick(o, done, tap) {
   const el = h('div.as-dy-st' + (o.k === 'photo' ? '.is-photo' : ''), ...(o.k === 'photo'
     ? [tint(BASE + 'stamp' + hash(o.src.slice(-60)) % 4 + '.webp', '', 0), h('img.as-dy-st__pic', { src: o.src, alt: '照片' })]
-    : [o.t != null ? tint(BASE + o.k + '.webp', '', o.t) : h('img', { src: BASE + o.k + '.webp', alt: '' })]));
+    : [o.t != null ? tint(BASE + o.k + '.webp', '', o.t) : h('img', { src: o.src || BASE + o.k + '.webp', alt: '' })]));
   el._o = o; paint(el);
   const pts = new Map(); let g = null, moved = false;
   const pt = () => [...pts.values()], mid = p => ({ x: (p[0].x + (p[1] || p[0]).x) / 2, y: (p[0].y + (p[1] || p[0]).y) / 2 });
@@ -455,7 +471,7 @@ function journal() {
   }
   // 加贴纸 / 照片：放在这一页露在面板上面的那块
   const put = (x, list) => { let again = false; const el = els.get(x), y = el.scrollTop + (el.clientHeight || 640) * .24;
-    list.forEach((o, i) => { Object.assign(o, { a: 't', x: 50 + i * 8, y: y + i * 16, r: 0, s: 1, z: over(el._st) }); el._st.push(o); if (el.classList.contains('is-l8') && o.k === 'photo') again = true; else el.append(stickOf(x, el, o)); }); keep(x, el); if (again) redo(x); };
+    list.forEach((o, i) => { Object.assign(o, { a: 't', ...(list.length > 2 ? { x: [20, 50, 80][i % 3], y: y + (i / 3 | 0) * 100 } : { x: 50 + i * 8, y: y + i * 16 }), r: 0, s: 1, z: over(el._st) }); el._st.push(o); if (el.classList.contains('is-l8') && o.k === 'photo') again = true; else el.append(stickOf(x, el, o)); }); keep(x, el); if (again) redo(x); };
   // 拍立得里面：有图放图；在生图放转圈（点一下取消）；没图写画面（英文提示词点开看）
   const photo = x => drawing.has(x.id) ? h('div.as-dy-photo__none', h('span.as-spin'), h('small', '在生图，点一下取消'))
     : x.pic ? h('img.as-dy-photo__img', { src: x.pic, alt: flat(x.desc) || '配图' })
@@ -475,7 +491,7 @@ function journal() {
         h('div.as-prompt-bar', x.pic ? btn('删除', 'danger', () => pick('del')) : null, x.pic && x.ai && x.own ? null : btn(mine ? '换一张' : '放照片', 'secondary', () => pick('up')), btn(x.pic && x.ai ? '重新生图' : '生图', 'primary', () => pick('gen')))].filter(Boolean) });
     });
     if (v === 'del') { x.pic = x.own || ''; x.own = ''; x.ai = 0; await Dy.save(); }
-    if (v === 'up') { const [src] = await pickPhotos(); if (!src) return; if (x.pic && x.ai) x.own = src; else x.pic = src; await Dy.save(); }
+    if (v === 'up') { const got = await addPhotos(() => pages.isConnected); if (!got) return; if (got.cuts) { put(x, asCuts(got.cuts)); return; } const [src] = got.whole; if (x.pic && x.ai) x.own = src; else x.pic = src; await Dy.save(); }
     if (v !== 'gen') return;
     const ac = new AbortController(); drawing.set(x.id, ac); if (mine) redo(x); else fill(x, mainOf(x));
     try { await Dy.draw(x, ac.signal); toast('配好图了'); } catch (e) { toast(ac.signal.aborted ? '已取消' : '生图失败：' + e.message); }
@@ -509,7 +525,8 @@ function journal() {
     ] });
   }
   // 改样式：版式、纸、颜色、贴纸都在这一张里，点了上面那页马上变；面板后面不压暗，看得清
-  function lookSheet(x) {
+  async function lookSheet(x) {
+    await loadMine();
     const st = () => els.get(x)._st, r = hash(x.id), later = debounce(() => Dy.save(), 400);
     const pal = (k, v, name, dot, go) => h('button.as-dy-pal', { dataset: { k, v }, onclick: go }, dot, h('span', name));
     const lit = () => { const on = { lay: x.lay ?? r % 3, skin: x.skin || '', pal: Dy.themeOf(x) }; box.querySelectorAll('.as-dy-pal').forEach(b => b.classList.toggle('is-on', b.dataset.v === String(on[b.dataset.k]))); box.style.setProperty('--t', Dy.themeOf(x)); };
@@ -522,14 +539,16 @@ function journal() {
       颜色: () => h('div', h('div.as-dy-pals', Object.entries(Dy.THEMES).map(([k, c]) => pal('pal', c, k, h('i', { style: `background:${c}` }), () => color(k)))), field('自己调', colorWheel(Dy.themeOf(x), v => color(v.slice(0, 7))))),
       // 分类像微信表情那样：左右滑换一类，点上面的名字也行；最前面是放照片
       贴纸: () => {
-        const names = Object.keys(KINDS), pager = h('div.as-dy-pager', { dataset: { noSwipe: '' } }, names.map(n => h('div.as-dy-addgrid', KINDS[n].map(k => opt(k, k.startsWith('wl') ? 1 : k.startsWith('tape') ? 0 : null)))));
+        const own = h('div.as-dy-addgrid'), fillOwn = () => own.replaceChildren(h('button.as-dy-add-st.is-photo', { onclick: () => { own.classList.toggle('is-del'); } }, icon('trash', 22), h('small', '删除')), ...mine.map(c => h('button.as-dy-add-st.is-cut', { onclick: () => { if (!own.classList.contains('is-del')) { put(x, asCuts([c])); return; } mine = mine.filter(m => m !== c); keepMine(); if (mine.length) fillOwn(); else open('贴纸'); } }, h('img', { src: c.src, alt: '' }))));
+        if (mine?.length) fillOwn();
+        const names = [...(mine?.length ? ['我的'] : []), ...Object.keys(KINDS)], pager = h('div.as-dy-pager', { dataset: { noSwipe: '' } }, names.map(n => n === '我的' ? own : h('div.as-dy-addgrid', KINDS[n].map(k => opt(k, k.startsWith('wl') ? 1 : k.startsWith('tape') ? 0 : null)))));
         const tags = names.map((n, i) => h('button', { onclick: () => pager.scrollTo({ left: i * pager.clientWidth, behavior: 'smooth' }) }, n)), bar = h('div.as-dy-kinds', { dataset: { noSwipe: '' } }, tags);
         const mark = () => { const i = Math.round(pager.scrollLeft / pager.clientWidth) || 0; tags.forEach((t, k) => t.classList.toggle('is-on', k === i)); bar.scrollTo({ left: tags[i].offsetLeft - bar.clientWidth / 2 + tags[i].offsetWidth / 2, behavior: 'smooth' }); };
         let at = -1; pager.onscroll = () => { const i = Math.round(pager.scrollLeft / pager.clientWidth); if (i !== at) { at = i; mark(); } }; tags[0].classList.add('is-on');
-        return h('div.as-dy-stk', h('div.as-dy-kindbar', h('button.as-dy-addpic', { 'aria-label': '放照片', onclick: async () => { const got = await pickPhotos(); if (got.length) put(x, got.map(src => ({ k: 'photo', src, w: 96 }))); } }, icon('image', 20), '照片'), bar), pager);
+        return h('div.as-dy-stk', h('div.as-dy-kindbar', h('button.as-dy-addpic', { 'aria-label': '放照片', onclick: async () => { const got = await addPhotos(() => pages.isConnected); if (!got) return; put(x, got.cuts ? asCuts(got.cuts) : got.whole.map(src => ({ k: 'photo', src, w: 96 }))); if (got.cuts && cur === '贴纸') open('贴纸'); } }, icon('image', 20), '照片'), bar), pager);
       },
     };
-    const pane = h('div.as-dy-look__pane'), open = k => { pane.replaceChildren(tabs[k]()); pane.scrollTop = 0; lit(); };
+    let cur = ''; const pane = h('div.as-dy-look__pane'), open = k => { cur = k; pane.replaceChildren(tabs[k]()); pane.scrollTop = 0; lit(); };
     const box = h('div.as-dy-look__in', segmented(Object.keys(tabs).map(k => [k, k]), '版式', open), pane, h('div.as-prompt-bar', btn('洗牌', 'primary', () => { const el = els.get(x); el._st = redeco(x, el._st, Math.random() * 2 ** 31 | 1); shuffle(x, el._st); go(); })));
     const s = sheet({ title: '改样式', cls: 'as-dy-look', content: box }); s.el.previousElementSibling.style.background = 'none'; open('版式');
   }

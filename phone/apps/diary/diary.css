@@ -82,6 +82,14 @@
 .as-dy-kindbar button.is-on, .as-dy-kindbar .as-dy-addpic { background: var(--as-color-surface-2); color: var(--as-color-text); }
 .as-dy-pager { flex: 1; min-height: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: contain; }
 .as-dy-pager > .as-dy-addgrid { flex: 0 0 100%; box-sizing: border-box; align-content: start; grid-auto-rows: max-content; overflow: hidden auto; scroll-snap-align: start; scroll-snap-stop: always; overscroll-behavior: contain; }
+.as-dy-add-st.is-cut { position: relative; }
+.is-del > .is-cut::after { content: '\D7'; position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--as-color-danger, #d9534f); color: #fff; font-size: 16px; line-height: 19px; text-align: center; }
+.is-del > .is-photo { background: var(--as-color-danger, #d9534f); color: #fff; }
+.as-dy-cutter { max-height: 92%; }
+.as-dy-cutpic { display: block; max-width: 100%; max-height: 300px; margin: 0 auto 12px; border-radius: 12px; touch-action: none; }
+.as-dy-cuts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; max-height: 176px; margin: 12px 0; overflow: hidden auto; }
+.as-dy-cuts .as-dy-add-st { border: 2px solid transparent; opacity: .45; }
+.as-dy-cuts .as-dy-add-st.is-on { border-color: var(--as-color-accent, #3f7ba6); opacity: 1; }
 .as-dy-stbar .as-btn { padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 .as-dy-pal i.is-dice { display: grid; place-items: center; background: var(--as-color-surface-2); color: var(--as-color-text-2); font-style: normal; font-size: 18px; }
 
