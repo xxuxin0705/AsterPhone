@@ -259,6 +259,16 @@
 .as-dy-tick span { position: absolute; left: 10%; right: 32%; top: 50%; translate: 0 -50%; font-size: 14px; line-height: 19px; text-align: center; color: #7a5560; }
 /* 贴纸：能拖、能捏着缩放旋转（手指按上去就不让这一页跟着滑） */
 .as-dy-zone { position: relative; height: 170px; }
+/* 贴在字旁边的：留一块空地，字绕着走；杂志是两栏，太窄绕不开，单独占一行 */
+.as-dy-nook { position: relative; float: right; clear: both; margin: 4px 0 4px 12px; text-indent: 0; }
+/* 邮票、明信片：照片和落款占着右边，贴纸也靠右，不然字夹在中间只剩一条 */
+.as-dy-leaf:not(.is-l1, .is-l7, .is-l9) .as-dy-nook.is-left { float: left; margin: 4px 12px 4px 0; }
+.as-dy-nook > .as-dy-st { left: 50% !important; top: 50% !important; }
+/* 这一段把贴纸整个包住，不伸到下一段、照片旁边去 */
+.is-nook::after { content: ''; display: block; clear: both; }
+/* 明信片右边还有落款，包住会连落款一起躲开，空出一大块 */
+.is-l9 .is-nook::after { content: none; }
+.as-dy-cols .as-dy-nook { display: block; float: none; margin: 6px auto; }
 .as-dy-st { position: absolute; z-index: 2; touch-action: none; cursor: grab; -webkit-tap-highlight-color: transparent; filter: drop-shadow(0 2px 3px rgba(60,50,60,.12)); }
 /* 蕾丝小物本来是白的，贴在白纸上看不见：压到中间的深浅，色还是主题色；夜空那张纸是深的，留着白 */
 .as-dy-st .as-dy-tint, .as-dy-add-st .as-dy-tint { --c1: color-mix(in srgb, var(--t, #f3c6cf) 62%, #8791ad); }
