@@ -70,22 +70,25 @@ const pickPhotos = () => new Promise(res => { const i = h('input', { type: 'file
    没动过的一页按这一篇算出默认的几张（不存）；一动就整页存下来。d：自动贴的，没动过；u：在字下面 */
 // 正文里写到什么就先贴什么（图是我们有的那些），剩下的按这一篇的数随便挑
 const HINTS = [[/信|寄|邮/, 'paper6', 'wl21'], [/票|电影|车站|列车/, 'paper2', 'paper4'], [/钥匙|锁/, 'wl18'], [/月|深夜|失眠/, 'wl20'], [/蝴蝶|飞/, 'wl11'], [/喜欢|爱|心动|交往|亲/, 'wl0', 'wl17', 'wl25'], [/花|樱/, 'wl22', 'wl23', 'petal1'], [/星/, 'wl9', 'wl2'], [/笔记|作业|报告|书/, 'paper5', 'paper13', 'paper7'], [/生日|礼物|蛋糕/, 'paper16', 'wl12']];
+// 山雀的十二种心情：这篇里哪种写得最多就贴哪只，一篇最多自动贴一只
+const MOODS = { happy: /(?<![不没])(开心|高兴|快乐)/g, laugh: /笑死|大笑|哈哈|笑出/g, cry: /哭|眼泪|泪水|流泪/g, angry: /生气|气死|气得|火大|烦死|讨厌/g, shy: /害羞|脸红|脸.{0,2}[烫红]|耳朵.{0,2}[烫红]|心跳/g, meh: /无语|懒得理|尴尬|莫名其妙/g, sleepy: /好困|犯困|困了|困得|哈欠|熬夜|失眠/g, shock: /吓|震惊|居然|竟然|愣住/g, pout: /委屈|难过|伤心|鼻子.{0,2}酸/g, miss: /想念|惦记|好想|很想|想见/g, proud: /得意|骄傲|赢了/g, flat: /[好很太]累|累死|累得|瘫|躺平/g };
 // 几张怎么摆：[横着百分比, 离正文多远, 宽]，都落在正文下面那块空地里
 const SPOTS = [[[76, 82, 104], [26, 62, 74]], [[24, 84, 108], [70, 58, 62], [80, 118, 48]], [[50, 78, 112]], [[18, 58, 66], [48, 100, 78], [82, 66, 72]], [[72, 96, 96], [30, 52, 54], [22, 112, 46]]];
 const TALL = { paper0: 1.4, paper7: 2.11, paper8: 2.68, wl1: 1.68, wl5: 1.36, wl10: 1.62, wl13: 1.44, wl15: 1.62, wl20: 1.58 };   // 细高的图：高是宽的几倍，缩小、往下放，别顶到字
 function deco(x, r) {
   const m = +x.at.slice(5, 7), season = /雪/.test(x.weather) || [12, 1, 2].includes(m) ? 'snow' : [3, 4, 5].includes(m) ? 'petal' : [9, 10, 11].includes(m) ? 'leaf' : '';
   let k = r || 1; const next = n => { k = Math.imul(k ^ k >>> 15, 0x2c1b3c6d) + 0x297a2d39 >>> 0; return (k >>> 5) % n; };
+  const mood = Object.entries(MOODS).map(([n, re]) => [n, (x.text.match(re) || []).length]).filter(m => m[1]).sort((a, b) => b[1] - a[1])[0], tit = mood && next(3) ? 'tit-' + mood[0] : '';
   const hint = HINTS.filter(([re]) => re.test(x.text)).map(l => l[1 + next(l.length - 1)]), had = [];
   const rest = () => { const n = next(10); return season && n < 3 ? season + next(4) : n < 6 ? PAPERS_ST[next(PAPERS_ST.length)] : STICKERS[next(STICKERS.length)]; };
   const pick = i => { let v = i < 2 && hint.length && next(3) ? hint[next(hint.length)] : rest(); for (let n = 0; had.includes(v) && n < 9; n++) v = rest(); had.push(v); return v; };
   return [{ k: TAPES[next(TAPES.length)], a: 't', x: 50, y: 8, w: 120, r: next(9) - 4, s: 1, t: 0, d: 1 },
-    ...SPOTS[next(SPOTS.length)].map(([px, y, w], i) => { const v = pick(i), q = TALL[v] || 1, W = Math.min(w, 130 / q | 0); return { k: v, a: 'e', x: px, y: Math.max(y, W * q / 2 + 10 | 0), w: W, r: next(37) - 18, s: 1, d: 1, ...(v.startsWith('wl') ? { t: 1 } : {}) }; })];
+    ...SPOTS[next(SPOTS.length)].map(([px, y, w], i) => { const v = !i && tit || pick(i), q = TALL[v] || 1, W = Math.min(w, 130 / q | 0); return { k: v, a: 'e', x: px, y: Math.max(y, W * q / 2 + 10 | 0), w: W, r: next(37) - 18, s: 1, d: 1, ...(v.startsWith('wl') ? { t: 1 } : {}) }; })];
 }
 const defaults = (x, r) => [...deco(x, r), ...(x.more || []).map((src, i) => ({ k: 'photo', src, a: 'e', x: 34 + i * 20, y: 120 + (i % 2) * 24, w: 96, r: (r >>> i) % 11 - 5, s: 1 }))];
 // 自动贴的（d 是 1，没动过）换一批，自己贴的、动过的不碰。0.8.833 以前自动贴的没有记号，按那时固定的几个位置认
 const auto = o => o.d || (o.d == null && o.s === 1 && [[50, 8], [76, 70], [16, 40], [36, 100]].some(([a, b]) => o.x === a && o.y === b));
-const redeco = (x, st, r) => [...deco(x, r), ...st.filter(o => !auto(o))];
+const redeco = (x, st, r) => { const mine = st.filter(o => !auto(o)), bird = o => o.k.startsWith('tit-'); return [...deco(x, r).filter(o => !bird(o) || !mine.some(bird)), ...mine]; };
 // 旧日记换一次：以前删过的不长回来，剩几张换几张
 const modern = (x, r) => { const old = x.st.filter(auto), [tape, ...rest] = deco(x, r), t = old.some(o => o.y === 8); return [...(t ? [tape] : []), ...rest.slice(0, old.length - t), ...x.st.filter(o => !auto(o))]; };
 const paint = el => { const o = el._o; el.classList.toggle('is-under', !!o.u); el.style.cssText = `left:${o.x}%;top:${o.y}px;width:${o.w}px;transform:translate(-50%,-50%) rotate(${o.r}deg) scale(${o.s});z-index:${2 + (o.z || 0)}`; };
@@ -451,7 +454,7 @@ function journal() {
       纸: () => h('div.as-dy-pals', SKINS.map(([v, name]) => pal('skin', v, name, h('i.is-p-' + (v || 'none')), set('skin', v)))),
       颜色: () => h('div', h('div.as-dy-pals', Object.entries(Dy.THEMES).map(([k, c]) => pal('pal', c, k, h('i', { style: `background:${c}` }), () => color(k)))), field('自己调', colorWheel(Dy.themeOf(x), v => color(v.slice(0, 7))))),
       贴纸: () => h('div.as-dy-addgrid', h('button.as-dy-add-st.is-photo', { onclick: async () => { const got = await pickPhotos(); if (got.length) put(x, got.map(src => ({ k: 'photo', src, w: 96 }))); } }, icon('image', 24), h('small', '照片')),
-        STICKERS.map(k => opt(k, 1)), TAPES.map(k => opt(k, 0)), ['snow', 'leaf', 'petal'].flatMap(k => n_(k, 4)).map(k => opt(k)), PAPERS_ST.map(k => opt(k))),
+        Object.keys(MOODS).map(n => opt('tit-' + n)), STICKERS.map(k => opt(k, 1)), TAPES.map(k => opt(k, 0)), ['snow', 'leaf', 'petal'].flatMap(k => n_(k, 4)).map(k => opt(k)), PAPERS_ST.map(k => opt(k))),
     };
     const pane = h('div.as-dy-look__pane'), open = k => { pane.replaceChildren(tabs[k]()); pane.scrollTop = 0; lit(); };
     const box = h('div.as-dy-look__in', segmented(Object.keys(tabs).map(k => [k, k]), '版式', open), pane, h('div.as-prompt-bar', btn('洗牌', 'primary', () => { const el = els.get(x); el._st = redeco(x, el._st, Math.random() * 2 ** 31 | 1); shuffle(x, el._st); go(); })));
