@@ -177,10 +177,18 @@ const modern = (x, r) => { if (x.st.some(pile)) return redeco(x, x.st, r, x.st.s
 const paint = el => { const o = el._o; el.classList.toggle('is-under', !!o.u); el.style.cssText = `left:${o.x}%;top:${o.y}px;width:${o.w}px;transform:translate(-50%,-50%) rotate(${o.r}deg) scale(${o.s});z-index:${2 + (o.z || 0)}`; };
 // 一张贴纸的正中在整页的哪里
 const onPage = (leaf, s) => { const L = leaf.getBoundingClientRect(), b = s.getBoundingClientRect(), f = leaf.offsetWidth / L.width; return { x: Math.min(100, Math.max(0, ((b.left + b.right) / 2 - L.left) * f / leaf.clientWidth * 100)), y: ((b.top + b.bottom) / 2 - L.top) * f + leaf.scrollTop }; };
+// 贴纸的图。c：自己挑的颜色（#xxxxxx，或者跟着主题色的 var(--p2) 这种）；没挑过就看 t（自动贴的用主题色的哪一档），都没有是原色。
+// 有花纹、有深浅的只换色相（--b 调到挑的那个颜色的明暗），蕾丝、胶带、雪花本来是白的，叠一层颜色
+const light = c => { if (c[0] !== '#') return { 'var(--p1)': 1.25, 'var(--p2)': 1.12 }[c] || 1; const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); return Math.min(1.3, Math.max(.45, (r * .299 + g * .587 + b * .114) / 180)).toFixed(2); };
+const hueOf = c => `--c:${c};--b:${light(c)}`;
+function art(o) {
+  const src = o.src || BASE + o.k + '.webp', c = o.c || (o.t != null && `var(--c${o.t})`);
+  return c ? tint(src, /^(wl|tape|snow)/.test(o.k) ? '' : '.is-hue', 0, o.c ? hueOf(c) : `--c:${c}`) : h('img', { src, alt: '' });
+}
 function stick(o, done, tap) {
   const el = h('div.as-dy-st' + (o.k === 'photo' ? '.is-photo' : ''), ...(o.k === 'photo'
     ? [tint(BASE + 'stamp' + hash(o.src.slice(-60)) % 4 + '.webp', '', 0), h('img.as-dy-st__pic', { src: o.src, alt: '照片' })]
-    : [o.t != null ? tint(BASE + o.k + '.webp', /^(note|bit|paper)/.test(o.k) ? '.is-hue' : '', o.t) : h('img', { src: o.src || BASE + o.k + '.webp', alt: '' })]));
+    : [art(o)]));
   el._o = o; paint(el);
   const pts = new Map(); let g = null, moved = false;
   const pt = () => [...pts.values()], mid = p => ({ x: (p[0].x + (p[1] || p[0]).x) / 2, y: (p[0].y + (p[1] || p[0]).y) / 2 });
@@ -515,12 +523,25 @@ function journal() {
   const over = st => Math.max(0, ...st.map(o => o.z || 0)) + 1;   // 贴纸分在两处（正文下面那块、整页），谁在上面按 z 比
   const keep = (x, el) => { x.st = el._st; Dy.save(); };
   const stickOf = (x, el, o) => stick(o, s => { near(o, s) || unseat(el, o, s); keep(x, el); }, async s => {
-    const w = stk = sheet({ title: '贴纸', onClose: () => { stk = null; }, content: h('div.as-prompt-bar.as-dy-stbar',
+    const w = stk = sheet({ title: '贴纸', onClose: () => { stk = null; }, content: [o.k === 'photo' || o.k === 'cut' ? null : hues(x, el, s), h('div.as-prompt-bar.as-dy-stbar',
       btn('删除', 'danger', () => { w.close(); el._st.splice(el._st.indexOf(o), 1); const nook = s.closest('.as-dy-nook'); s.remove(); nook && !nook.firstChild && nook.remove(); keep(x, el); }),
       o.k === 'photo' ? btn('换一张', 'secondary', async () => { w.close(); const [src] = await pickPhotos(); if (!src) return; o.src = src; s.querySelector('.as-dy-st__pic').src = src; keep(x, el); }) : null,
-      btn('下移一层', 'secondary', () => shift(x, el, s, -1)), btn('上移一层', 'secondary', () => shift(x, el, s, 1))) });
+      btn('下移一层', 'secondary', () => shift(x, el, s, -1)), btn('上移一层', 'secondary', () => shift(x, el, s, 1)))] });
     w.el.previousElementSibling.style.background = 'none';
   });
+  // 一张贴纸换颜色：原色、跟着主题色的四档、几个常用的、自己调。只动这一张，不重画别的
+  function hues(x, el, s) {
+    const o = s._o, later = debounce(() => Dy.save(), 300); let wait = 0;
+    const set = c => { x.st = el._st; o.d = 0; if (c) o.c = c; else { delete o.c; delete o.t; } const t = s.querySelector('.as-dy-tint');
+      if (c && t) { wait = 0; t.style.cssText += ';' + hueOf(c); } else if (!c || !wait) { const me = wait = {}; const nw = art(o); (nw.querySelector('img') || nw).decode().catch(() => {}).then(() => { if (wait === me) { wait = 0; s.replaceChildren(art(o)); } }); } lit(); later(); };
+    const dot = (c, name) => h('button' + (c ? '' : '.is-raw'), { 'aria-label': name, dataset: { c }, style: { background: c }, onclick: () => set(c) }, c ? null : '原');
+    const mine = h('button.is-own', { 'aria-label': '自己调', onclick: () => { wheel.hidden = !wheel.hidden; if (wheel.hidden) return; if (!wheel.firstChild) wheel.append(colorWheel(o.c?.[0] === '#' ? o.c : Dy.themeOf(x), v => set(v.slice(0, 7))));
+      el.scrollTop += Math.max(0, s.getBoundingClientRect().bottom + 16 - row.closest('.as-sheet').getBoundingClientRect().top); } });   // 别被面板挡住，边调边看
+    const row = setTone(h('div.as-dy-hues', { dataset: { noSwipe: '' } }, dot('', '原色'), mine, [['var(--p1)', '浅'], ['var(--p2)', '中'], ['var(--p3)', '深'], ['var(--pop)', '点缀色']].map(a => dot(...a)),
+      ['樱粉', '珊瑚', '枇杷黄', '嫩芽', '薄荷', '苔绿', '海雾', '晴空', '薰衣草', '奶杏'].map(n => dot(Dy.THEMES[n], n))), Dy.themeOf(x)), wheel = h('div', { hidden: true });
+    const lit = () => [...row.children].forEach(b => b.classList.toggle('is-on', b === mine ? o.c?.[0] === '#' && !Object.values(Dy.THEMES).includes(o.c) : b.dataset.c === (o.c || (o.t != null ? '-' : ''))));
+    lit(); return h('div', row, wheel);
+  }
   // 上移 / 下移一层：只和压在一起的比，不然隔空换了位置看不出来。正文的字也算一层（u：在字下面）
   function shift(x, el, s, by) {
     const o = s._o, all = [...el.querySelectorAll('.as-dy-st')], a = s.getBoundingClientRect();
