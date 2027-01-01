@@ -122,13 +122,43 @@ function deco(x, r) {
   return [{ k: TAPES[next(TAPES.length)], a: 't', x: [50, 34, 60][next(3)], y: 8, w: 120, r: next(9) - 4, s: 1, t: 0, d: 2 },
     ...by.map((b, i) => one((spots.length < by.length ? SPOTS[1] : spots)[i], b.k, { q: b.q, f: b.f, w: Math.min(92, 100 / tall(b.k) | 0), r: next(17) - 8 })), ...spots.slice(by.length).map(p => one(p, pick()))];
 }
-const defaults = (x, r) => [...deco(x, r), ...(x.more || []).map((src, i) => ({ k: 'photo', src, a: 'e', x: 34 + i * 20, y: 120 + (i % 2) * 24, w: 96, r: (r >>> i) % 11 - 5, s: 1 })),
-  ...asCuts(x.cuts || []).map((o, i) => ({ ...o, a: 'e', x: [20, 50, 80][i % 3], y: 210 + (i / 3 | 0) * 100, w: o.w * .85 | 0, r: (r >>> i) % 11 - 5, s: 1 }))];   // 写之前就拆好的：排在正文下面
+const defaults = (x, r) => [...(x.cuts?.length ? deco(x, r).slice(0, 1) : deco(x, r)), ...(x.more || []).map((src, i) => ({ k: 'photo', src, a: 'e', x: 34 + i * 20, y: 120 + (i % 2) * 24, w: 96, r: (r >>> i) % 11 - 5, s: 1 })),
+  ...heaps(x, x.cuts || [], r)];
+/* 照片拆出来的：分成几小堆，左一堆右一堆错开贴在正文里，字填在对面（照着真手帐的摆法：底下垫纸和胶带，上面一个最大的主角，旁边跟一两个小的）。
+   g：第几堆、这堆占多大 [n, 宽, 高]，同一堆的挤在一块空地里（见 seat），x、y 在这块空地里算；b：拆出来时的宽（最长的那边是 110） */
+const BEDS = [
+  [['paper13', 40, 48, 98, -5], ['@', 88, 16, 66, 9]],
+  [['paper15', 50, 50, 112, 0], ['paper16', 86, 14, 44, 14]],
+  [['@', 36, 20, 84, -7], ['@', 66, 88, 84, 3]],
+  [['paper3', 30, 46, 78, -7], ['paper11', 66, 74, 92, 5]],
+  [['paper5', 58, 48, 96, 5], ['@', 26, 92, 74, -4]],
+];
+const SEATS = { 1: [[54, 54, 76, -3]], 2: [[44, 42, 72, -5], [78, 78, 50, 8]], 3: [[46, 36, 66, -4], [78, 74, 48, 8], [24, 80, 44, -10]] };   // 一堆里有几个，各放哪：横竖百分比、占这堆的百分之几、歪几度
+function heaps(x, cuts, r) {
+  if (!cuts.length) return [];
+  let k = r >>> 4 || 1; const next = n => { k = Math.imul(k ^ k >>> 15, 0x2c1b3c6d) + 0x297a2d39 >>> 0; return (k >>> 5) % n; };
+  const says = [...x.text.matchAll(/[^。！？!?…\n]+/g)].filter(s => s[0].trim().length > 3), L = x.text.length;
+  const n = Math.min(cuts.length, Math.max(Math.ceil(cuts.length / 3), Math.min(4, says.length, Math.ceil(L / 70)))), side = next(2), bed = next(BEDS.length), out = [];
+  let last = -1;
+  for (let i = 0; i < n; i++) {
+    const mine = cuts.filter((_, j) => j % n === i), want = L * (i + .08) / n, W = mine.length > 1 ? 168 : i ? 132 : 152, H = mine.length > 1 ? 172 : W, f = (side + i) % 2;
+    const s = says.filter(s => s.index > last).sort((a, b) => Math.abs(a.index - want) - Math.abs(b.index - want))[0]; if (s) last = s.index;
+    const at = { a: 'e', g: [i + 1, W, H], f, s: 1, d: 2, ...(s ? { q: s[0].replace(/^[”」』’）\s]+/, '').slice(0, 12) } : {}) }, tape = next(8);
+    BEDS[(bed + i) % BEDS.length].forEach(([p, px, py, w, a], j) => out.push({ k: p === '@' ? 'tape' + (tape + j * 3) % 8 : p, x: f ? px : 100 - px, y: H * py / 100 | 0, w: W * w / 100 | 0, r: f ? a : -a, ...(p === '@' && !j ? { t: 1 } : {}), z: 0, ...at }));
+    mine.forEach((c, j) => { const [px, py, w, a] = SEATS[mine.length][j], b = c.b || c.w; out.push({ k: 'cut', src: c.src, b, x: f ? px : 100 - px, y: H * py / 100 | 0, w: W * w / 100 * Math.min(1, b / 110) | 0, r: (f ? a : -a) + next(5) - 2, z: 1 + j, ...at }); });
+  }
+  return out;
+}
 // 自动贴的（d 是 2，没动过；1 是还不会贴到字旁边的那版）换一批，自己贴的、动过的不碰。0.8.833 以前自动贴的没有记号，按那时固定的几个位置认
-const auto = o => o.d || (o.d == null && o.s === 1 && [[50, 8], [76, 70], [16, 40], [36, 100]].some(([a, b]) => o.x === a && o.y === b));
-const redeco = (x, st, r) => { const mine = st.filter(o => !auto(o)), bird = o => o.k.startsWith('tit-'); return [...deco(x, r).filter(o => !bird(o) || !mine.some(bird)), ...mine]; };
+// 0.8.842 以前拆出来的都堆在正文下面：没动过的也重新排
+const pile = o => o.k === 'cut' && o.d == null && o.a === 'e' && o.s === 1 && [20, 50, 80].includes(o.x) && o.y % 100 === 10 && o.y > 200;
+const auto = o => o.d || pile(o) || (o.d == null && o.s === 1 && [[50, 8], [76, 70], [16, 40], [36, 100]].some(([a, b]) => o.x === a && o.y === b));
+const topTape = o => auto(o) && o.y === 8;
+const redeco = (x, st, r, tape = true) => { const mine = st.filter(o => !auto(o)).map(o => o.g && !String(o.g[0]).startsWith('m') ? { ...o, g: ['m' + o.g[0], o.g[1], o.g[2]] } : o),   // m：动过的自己占一块，不混进新排的那几堆
+  bird = o => o.k.startsWith('tit-'), cuts = st.filter(o => o.k === 'cut' && auto(o)).map(o => ({ src: o.src, w: o.b || Math.round(o.w / .85) }));
+  return [...(cuts.length ? [...(tape ? deco(x, r).slice(0, 1) : []), ...heaps(x, cuts, r)] : deco(x, r).filter(o => !bird(o) || !mine.some(bird))), ...mine]; };
 // 旧日记换一次：以前删过的不长回来，剩几张换几张
-const modern = (x, r) => { const old = x.st.filter(auto), [tape, ...rest] = deco(x, r), t = old.some(o => o.y === 8); return [...(t ? [tape] : []), ...rest.slice(0, old.length - t), ...x.st.filter(o => !auto(o))]; };
+const modern = (x, r) => { if (x.st.some(pile)) return redeco(x, x.st, r, x.st.some(topTape)); const old = x.st.filter(auto), [tape, ...rest] = deco(x, r), t = old.some(topTape); return [...(t ? [tape] : []), ...rest.slice(0, old.length - t), ...x.st.filter(o => !auto(o))]; };
 const paint = el => { const o = el._o; el.classList.toggle('is-under', !!o.u); el.style.cssText = `left:${o.x}%;top:${o.y}px;width:${o.w}px;transform:translate(-50%,-50%) rotate(${o.r}deg) scale(${o.s});z-index:${2 + (o.z || 0)}`; };
 // 一张贴纸的正中在整页的哪里
 const onPage = (leaf, s) => { const L = leaf.getBoundingClientRect(), b = s.getBoundingClientRect(), f = leaf.offsetWidth / L.width; return { x: Math.min(100, Math.max(0, ((b.left + b.right) / 2 - L.left) * f / leaf.clientWidth * 100)), y: ((b.top + b.bottom) / 2 - L.top) * f + leaf.scrollTop }; };
@@ -149,7 +179,7 @@ function stick(o, done, tap) {
     if (!moved && p.length < 2 && Math.hypot(c.x - g.c.x, c.y - g.c.y) < 5) return;
     moved = true; o.d = 0;
     // 在字旁边的：拖的是一个替身，不然会被那一段的框裁掉、挡住；松手才真的挪出来，字也才合回去
-    if (o.q && !el._ghost) { const leaf = el.closest('.as-dy-leaf'); Object.assign(g.o, onPage(leaf, el)); g.W = leaf.clientWidth; el._ghost = el.cloneNode(true); el._ghost._o = o; leaf.append(el._ghost); el.style.opacity = 0; }
+    if (el.closest('.as-dy-nook') && !el._ghost) { const leaf = el.closest('.as-dy-leaf'); Object.assign(g.o, onPage(leaf, el)); g.W = leaf.clientWidth; el._ghost = el.cloneNode(true); el._ghost._o = o; leaf.append(el._ghost); el.style.opacity = 0; }
     o.x = Math.min(100, Math.max(0, g.o.x + (c.x - g.c.x) / g.W * 100)); o.y = g.o.y + c.y - g.c.y;   // 横着不出这一页
     if (p.length > 1) { o.s = Math.min(3, Math.max(.3, g.o.s * span(p) / g.d)); o.r = g.o.r + ang(p) - g.a; }
     paint(el._ghost || el);
@@ -438,10 +468,12 @@ function journal() {
       const ps = [...el.querySelectorAll('p')].filter(p => !p.closest('.as-dy-photo, [hidden]')), at = ps[lay === 3 ? ps.length - 1 : ps.length - 1 >> 1];
       if (lay === 8) el.querySelector('.as-dy-film').append(fig); else if (at) (at.closest('.as-dy-bit') || at).after(fig); else if (lay === 5) el.querySelector('.as-dy-hl').after(fig); else zone.before(fig); }
     el._st = st;
-    st.forEach(o => lay === 8 && o.k === 'photo' || (seat(el, o) || (o.a === 'e' ? zone : el)).append(stickOf(x, el, o)));
+    const nooks = {}; st.forEach(o => lay === 8 && o.k === 'photo' || ((o.g ? nooks[o.g[0]] ||= seat(el, o) || heapIn(zone, o) : seat(el, o)) || (o.a === 'e' ? zone : el)).append(stickOf(x, el, o)));
     return el;
   }
   // 在那句话前面留一块空地给贴纸，字绕着走；那句话找不到（改过字、收起来了）就回 undefined，摆到正文下面
+  const nookOf = (o, w, hh) => h('span.as-dy-nook' + (o.f ? '.is-left' : '') + (o.g ? '.is-heap' : ''), { style: `width:${w}px;height:${Math.ceil((hh + 8) / 30) * 30 - 8}px` });   // 高凑成整行，信纸的横线才对得上
+  const heapIn = (zone, o) => { const nook = nookOf(o, o.g[1], o.g[2]); zone.append(nook); return nook; };
   function seat(el, o) {
     if (!o.q) return;
     for (const p of [...el.querySelectorAll('.as-dy-leaf__text, p'), ...el.querySelectorAll('.as-dy-hl')]) {
@@ -449,8 +481,9 @@ function journal() {
       for (const n of p.childNodes) {
         if (n.nodeType !== 3) continue;
         const i = [o.q, o.q.slice(1)].map(q => n.data.indexOf(q)).find(i => i >= 0); if (i == null) continue;   // 杂志的头一个字是单独放大的，少一个字也算
-        const nook = h('span.as-dy-nook' + (o.f ? '.is-left' : ''), { style: `width:${o.w}px;height:${Math.ceil((o.w * tall(o.k) + 8) / 30) * 30 - 8}px` });   // 高凑成整行，信纸的横线才对得上
-        n.splitText(i).before(nook); p.classList.add('is-nook');
+        const nook = o.g ? nookOf(o, o.g[1], o.g[2]) : nookOf(o, o.w, o.w * tall(o.k));
+        const cap = i < 1 && n.previousElementSibling; cap ? cap.before(nook) : n.splitText(i).before(nook); p.classList.add('is-nook');
+        if (o.g && p.closest('.as-dy-cols')) { const k = Math.min(1, 146 / o.g[1]); Object.assign(nook.style, { transform: `scale(${k})`, transformOrigin: '0 0', margin: `6px ${o.g[1] * (k - 1)}px ${6 + o.g[2] * (k - 1)}px 0` }); }   // 杂志两栏窄：整堆缩小
         return nook;
       }
     }
@@ -458,12 +491,17 @@ function journal() {
   // 从字旁边拿走：换成按整页算的位置，字合回去
   const unseat = (el, o, s) => { const nook = s.closest('.as-dy-nook'); if (!nook || !s._ghost && !s.isConnected) return;   // 这一页刚被换掉：量不出位置，别动
     if (s._ghost) { s._ghost.remove(); s._ghost = null; } else Object.assign(o, onPage(el, s));
-    o.a = 't'; delete o.q; delete o.f; el.append(s); nook.remove(); paint(s); };
+    o.a = 't'; delete o.q; delete o.f; delete o.g; el.append(s); nook.firstChild || nook.remove(); paint(s); };   // 一堆里还有别的就留着空地
+  // 一堆里的：只在这一块里挪动、缩放就还留在这堆，拖远了才拿出来
+  const near = (o, s) => { const nook = o.g && s.closest('.as-dy-nook'); if (!nook) return; if (!s._ghost) return true;
+    const b = s._ghost.getBoundingClientRect(), N = nook.getBoundingClientRect(), px = ((b.left + b.right) / 2 - N.left) / N.width, py = ((b.top + b.bottom) / 2 - N.top) / N.height;
+    if (px < -.1 || px > 1.1 || py < -.1 || py > 1.1) return;
+    s._ghost.remove(); s._ghost = null; o.x = px * 100; o.y = py * nook.offsetHeight; paint(s); return true; };
   const over = st => Math.max(0, ...st.map(o => o.z || 0)) + 1;   // 贴纸分在两处（正文下面那块、整页），谁在上面按 z 比
   const keep = (x, el) => { x.st = el._st; Dy.save(); };
-  const stickOf = (x, el, o) => stick(o, s => { unseat(el, o, s); keep(x, el); }, async s => {
+  const stickOf = (x, el, o) => stick(o, s => { near(o, s) || unseat(el, o, s); keep(x, el); }, async s => {
     const w = stk = sheet({ title: '贴纸', onClose: () => { stk = null; }, content: h('div.as-prompt-bar.as-dy-stbar',
-      btn('删除', 'danger', () => { w.close(); el._st.splice(el._st.indexOf(o), 1); (s.closest('.as-dy-nook') || s).remove(); keep(x, el); }),
+      btn('删除', 'danger', () => { w.close(); el._st.splice(el._st.indexOf(o), 1); const nook = s.closest('.as-dy-nook'); s.remove(); nook && !nook.firstChild && nook.remove(); keep(x, el); }),
       o.k === 'photo' ? btn('换一张', 'secondary', async () => { w.close(); const [src] = await pickPhotos(); if (!src) return; o.src = src; s.querySelector('.as-dy-st__pic').src = src; keep(x, el); }) : null,
       btn('下移一层', 'secondary', () => shift(x, el, s, -1)), btn('上移一层', 'secondary', () => shift(x, el, s, 1))) });
     w.el.previousElementSibling.style.background = 'none';
@@ -476,10 +514,12 @@ function journal() {
     let l = layer(!!o.u); const i = l.indexOf(s), t = by > 0 ? l.slice(i + 1).find(hit) : l.slice(0, i).findLast(hit);
     if (!t && !!o.u === by < 0) { toast(by > 0 ? '已经在最上面了' : '已经在最下面了'); return; }
     // 夹在字旁边的先拿出来：便签、信纸那些框是歪的，框里的盖不过框外的
-    if (t) { l.splice(i, 1); l.splice(l.indexOf(t) + (by > 0), 0, s); [s, t].forEach(n => unseat(el, n._o, n)); }
+    if (t) { l.splice(i, 1); l.splice(l.indexOf(t) + (by > 0), 0, s); const nook = s.closest('.is-heap'); nook && nook === t.closest('.is-heap') || [s, t].forEach(n => unseat(el, n._o, n)); }
     else { o.u = by < 0; l = layer(o.u).filter(t => t !== s); by < 0 ? l.push(s) : l.unshift(s); if (by < 0) unseat(el, o, s); }
     const rest = layer(!o.u); o.d = 0; (o.u ? [...l, ...rest] : [...rest, ...l]).forEach((t, n) => { t._o.z = n; paint(t); }); keep(x, el);
   }
+  // 刚拆出来的：和这一页没动过的那些一起重新排
+  const spread = (x, cuts) => { const el = els.get(x); x.st = el._st = redeco(x, [...el._st, ...cuts.map(c => ({ k: 'cut', src: c.src, b: c.w, d: 2 }))], hash(x.id), el._st.some(topTape)); Dy.save(); };
   // 加贴纸 / 照片：放在这一页露在面板上面的那块
   const put = (x, list) => { let again = false; const el = els.get(x), y = el.scrollTop + (el.clientHeight || 640) * .24;
     list.forEach((o, i) => { Object.assign(o, { a: 't', ...(list.length > 2 ? { x: [20, 50, 80][i % 3], y: y + (i / 3 | 0) * 100 } : { x: 50 + i * 8, y: y + i * 16 }), r: 0, s: 1, z: over(el._st) }); el._st.push(o); if (el.classList.contains('is-l8') && o.k === 'photo') again = true; else el.append(stickOf(x, el, o)); }); keep(x, el); if (again) redo(x); };
@@ -502,7 +542,7 @@ function journal() {
         h('div.as-prompt-bar', x.pic ? btn('删除', 'danger', () => pick('del')) : null, x.pic && x.ai && x.own ? null : btn(mine ? '换一张' : '放照片', 'secondary', () => pick('up')), btn(x.pic && x.ai ? '重新生图' : '生图', 'primary', () => pick('gen')))].filter(Boolean) });
     });
     if (v === 'del') { x.pic = x.own || ''; x.own = ''; x.ai = 0; await Dy.save(); }
-    if (v === 'up') { const got = await addPhotos(() => pages.isConnected); if (!got) return; if (got.cuts) { put(x, asCuts(got.cuts)); return; } const [src] = got.whole; if (x.pic && x.ai) x.own = src; else x.pic = src; await Dy.save(); }
+    if (v === 'up') { const got = await addPhotos(() => pages.isConnected); if (!got) return; if (got.cuts) { spread(x, got.cuts); redo(x); return; } const [src] = got.whole; if (x.pic && x.ai) x.own = src; else x.pic = src; await Dy.save(); }
     if (v !== 'gen') return;
     const ac = new AbortController(); drawing.set(x.id, ac); if (mine) redo(x); else fill(x, mainOf(x));
     try { await Dy.draw(x, ac.signal); toast('配好图了'); } catch (e) { toast(ac.signal.aborted ? '已取消' : '生图失败：' + e.message); }
@@ -556,7 +596,7 @@ function journal() {
         const tags = names.map((n, i) => h('button', { onclick: () => pager.scrollTo({ left: i * pager.clientWidth, behavior: 'smooth' }) }, n)), bar = h('div.as-dy-kinds', { dataset: { noSwipe: '' } }, tags);
         const mark = () => { const i = Math.round(pager.scrollLeft / pager.clientWidth) || 0; tags.forEach((t, k) => t.classList.toggle('is-on', k === i)); bar.scrollTo({ left: tags[i].offsetLeft - bar.clientWidth / 2 + tags[i].offsetWidth / 2, behavior: 'smooth' }); };
         let at = -1; pager.onscroll = () => { const i = Math.round(pager.scrollLeft / pager.clientWidth); if (i !== at) { at = i; mark(); } }; tags[0].classList.add('is-on');
-        return h('div.as-dy-stk', h('div.as-dy-kindbar', h('button.as-dy-addpic', { 'aria-label': '放照片', onclick: async () => { const got = await addPhotos(() => pages.isConnected); if (!got) return; put(x, got.cuts ? asCuts(got.cuts) : got.whole.map(src => ({ k: 'photo', src, w: 96 }))); if (got.cuts && cur === '贴纸') open('贴纸'); } }, icon('image', 20), '照片'), bar), pager);
+        return h('div.as-dy-stk', h('div.as-dy-kindbar', h('button.as-dy-addpic', { 'aria-label': '放照片', onclick: async () => { const got = await addPhotos(() => pages.isConnected); if (!got) return; if (got.cuts) { spread(x, got.cuts); redo(x); } else put(x, got.whole.map(src => ({ k: 'photo', src, w: 96 }))); if (got.cuts && cur === '贴纸') open('贴纸'); } }, icon('image', 20), '照片'), bar), pager);
       },
     };
     let cur = ''; const pane = h('div.as-dy-look__pane'), open = k => { cur = k; pane.replaceChildren(tabs[k]()); pane.scrollTop = 0; lit(); };

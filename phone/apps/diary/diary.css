@@ -289,7 +289,16 @@
 .as-dy-nook { position: relative; float: right; clear: both; margin: 4px 0 4px 12px; text-indent: 0; }
 /* 邮票、明信片：照片和落款占着右边，贴纸也靠右，不然字夹在中间只剩一条 */
 .as-dy-leaf:not(.is-l1, .is-l7, .is-l9) .as-dy-nook.is-left { float: left; margin: 4px 12px 4px 0; }
-.as-dy-nook > .as-dy-st { left: 50% !important; top: 50% !important; }
+.as-dy-nook:not(.is-heap) > .as-dy-st { left: 50% !important; top: 50% !important; }
+/* 一小堆：稍微探出正文的边，和字之间留窄一点 */
+.as-dy-nook.is-heap { margin: 4px -8px 4px 14px; }
+.as-dy-leaf:not(.is-l1, .is-l7, .is-l9) .as-dy-nook.is-heap.is-left { margin: 4px 14px 4px -8px; }
+.as-dy-cols .as-dy-nook.is-heap { break-inside: avoid; }
+.as-dy-bit:has(.is-heap) { width: auto; margin-left: 0; margin-right: 0; }
+.as-dy-zone > .as-dy-nook.is-heap { clear: none; }
+.as-dy-zone:has(> .is-heap) { height: auto; min-height: 60px; display: flow-root; }
+.as-dy-zone:has(> .is-heap):has(> .is-photo) { padding-top: 200px; }   /* 多放的照片在上面，堆排在它下面 */
+.as-dy-zone:empty { height: 60px; }
 /* 这一段把贴纸整个包住，不伸到下一段、照片旁边去 */
 .is-nook::after { content: ''; display: block; clear: both; }
 /* 明信片右边还有落款，包住会连落款一起躲开，空出一大块 */
