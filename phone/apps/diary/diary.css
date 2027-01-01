@@ -310,6 +310,10 @@
 @supports (color: oklch(from red l c h)) { .as-dy-st .as-dy-tint, .as-dy-add-st .as-dy-tint { --c1: oklch(from var(--t, #f3c6cf) min(l, .76) max(c, .075) h); }
   .as-dy-lace { --c1: oklch(from var(--t, #f3c6cf) min(l, .86) max(c, .05) h); } }
 .is-p-night .as-dy-st .as-dy-tint { --c1: color-mix(in srgb, var(--t, #f3c6cf) 26%, #fff); }
+/* 花纹纸、小碎片：只换色相，深浅和白花纹都留着 */
+.as-dy-st .as-dy-tint.is-hue { --c0: color-mix(in srgb, var(--t, #f3c6cf) 45%, #e9dccb); --c1: color-mix(in srgb, var(--t, #f3c6cf) 82%, #fff); }
+.as-dy-st .as-dy-tint.is-hue img { filter: none; }
+.as-dy-st .as-dy-tint.is-hue::after { mix-blend-mode: color; }
 /* 放到字下面：用混色让字透上来（不用层级，不然点不到它了）；夜空纸的字是浅的，反过来 */
 .as-dy-st.is-under { mix-blend-mode: multiply; }
 .as-dy-leaf.is-p-night:not(.is-l4, .is-l6, .is-l9, .is-l10) .as-dy-st.is-under { mix-blend-mode: lighten; }

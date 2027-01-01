@@ -101,7 +101,8 @@ const HINTS = [[/信|寄|邮/, 'paper6', 'wl21'], [/票|电影|车站|列车/, '
 const MOODS = { happy: /(?<![不没])(开心|高兴|快乐)/g, laugh: /笑死|大笑|哈哈|笑出/g, cry: /哭|眼泪|泪水|流泪/g, angry: /生气|气死|气得|火大|烦死|讨厌/g, shy: /害羞|脸红|脸.{0,2}[烫红]|耳朵.{0,2}[烫红]|心跳/g, meh: /无语|懒得理|尴尬|莫名其妙/g, sleepy: /好困|犯困|困了|困得|哈欠|熬夜|失眠/g, shock: /吓|震惊|居然|竟然|愣住/g, pout: /委屈|难过|伤心|鼻子.{0,2}酸/g, miss: /想念|惦记|好想|很想|想见/g, proud: /得意|骄傲|赢了/g, flat: /[好很太]累|累死|累得|瘫|躺平/g };
 // 贴纸栏的分类
 const w_ = (...n) => n.map(i => 'wl' + i), p_ = (...n) => n.map(i => 'paper' + i);
-const KINDS = { 山雀: Object.keys(MOODS).map(n => 'tit-' + n), 花草: [...w_(6, 19, 22, 23, 24, 29, 3, 28), ...n_('petal', 4), ...n_('leaf', 4)], 蕾丝: [...w_(0, 17, 25, 4, 1, 2, 13, 15, 12, 16, 26), ...p_(16, 15)], 小物件: [...w_(18, 20, 11, 27, 21, 7, 9, 10, 5, 8, 14), ...n_('snow', 4)], 纸片: p_(2, 4, 3, 6, 5, 13, 0, 7, 8, 11, 12), 胶带: TAPES };
+const KINDS = { 山雀: Object.keys(MOODS).map(n => 'tit-' + n), 花草: [...w_(6, 19, 22, 23, 24, 29, 3, 28), ...n_('petal', 4), ...n_('leaf', 4)], 蕾丝: [...w_(0, 17, 25, 4, 1, 2, 13, 15, 12, 16, 26), ...p_(16, 15)], 小物件: [...w_(18, 20, 11, 27, 21, 7, 9, 10, 5, 8, 14), ...n_('snow', 4)], 底纸: n_('note', 12), 碎片: n_('bit', 16), 纸片: p_(2, 4, 3, 6, 5, 13, 0, 7, 8, 11, 12), 胶带: TAPES };
+const PRINTS = [0, 1, 2, 3, 4, 5, 9], PLAINS = [6, 7, 10, 11], NOTE_H = [1.45, .99, .7, 1, 1.42, .75, .99, 1.42, 1.37, 1.01, 1.05, 1.15];   // 底纸：带花纹的（深色那张换了色显脏，只给自己挑）、素的；高是宽的几倍
 // 几张怎么摆：[横着百分比, 离正文多远, 宽]，都落在正文下面那块空地里
 const SPOTS = [[[76, 82, 104], [26, 62, 74]], [[24, 84, 108], [70, 58, 62], [80, 118, 48]], [[50, 78, 112]], [[18, 58, 66], [48, 100, 78], [82, 66, 72]], [[72, 96, 96], [30, 52, 54], [22, 112, 46]]];
 const TALL = { paper0: 1.4, paper7: 2.11, paper8: 2.68, wl1: 1.68, wl5: 1.36, wl10: 1.62, wl13: 1.44, wl15: 1.62, wl20: 1.58 };   // 细高的图：高是宽的几倍，缩小、往下放，别顶到字
@@ -126,13 +127,16 @@ const defaults = (x, r) => [...(x.cuts?.length ? deco(x, r).slice(0, 1) : deco(x
   ...heaps(x, x.cuts || [], r)];
 /* 照片拆出来的：分成几小堆，左一堆右一堆错开贴在正文里，字填在对面（照着真手帐的摆法：底下垫纸和胶带，上面一个最大的主角，旁边跟一两个小的）。
    g：第几堆、这堆占多大 [n, 宽, 高]，同一堆的挤在一块空地里（见 seat），x、y 在这块空地里算；b：拆出来时的宽（最长的那边是 110） */
+// # 花纹纸（跟主题色）、% 素纸、@ 胶带；纸的大小说的是最长那边
 const BEDS = [
-  [['paper13', 40, 48, 98, -5], ['@', 88, 16, 66, 9]],
+  [['#', 40, 52, 100, -4], ['@', 42, 5, 52, 5]],
   [['paper15', 50, 50, 112, 0], ['paper16', 86, 14, 44, 14]],
-  [['@', 36, 20, 84, -7], ['@', 66, 88, 84, 3]],
-  [['paper3', 30, 46, 78, -7], ['paper11', 66, 74, 92, 5]],
-  [['paper5', 58, 48, 96, 5], ['@', 26, 92, 74, -4]],
+  [['%', 56, 38, 90, 5], ['#', 32, 68, 80, -6]],
+  [['#', 54, 52, 92, 4], ['paper3', 18, 30, 54, -8]],
+  [['%', 44, 50, 108, -3], ['@', 84, 12, 54, 12], ['@', 18, 92, 58, -4]],
+  [['#', 34, 36, 84, -5], ['#', 60, 66, 82, 4], ['@', 30, 2, 48, -7]],
 ];
+const BITS = [[[95, 64, 15], [87, 80, 9], [97, 92, 7]], [[6, 90, 14], [19, 99, 8]], [[93, 8, 15], [99, 24, 8]], [[5, 8, 13], [4, 24, 7], [17, 2, 8]]];   // 撒在边上的小碎片：几个挨着，一个大的带小的
 const SEATS = { 1: [[54, 54, 76, -3]], 2: [[44, 42, 72, -5], [78, 78, 50, 8]], 3: [[46, 36, 66, -4], [78, 74, 48, 8], [24, 80, 44, -10]] };   // 一堆里有几个，各放哪：横竖百分比、占这堆的百分之几、歪几度
 function heaps(x, cuts, r) {
   if (!cuts.length) return [];
@@ -144,7 +148,10 @@ function heaps(x, cuts, r) {
     const mine = cuts.filter((_, j) => j % n === i), want = L * (i + .08) / n, W = mine.length > 1 ? 168 : i ? 132 : 152, H = mine.length > 1 ? 172 : W, f = (side + i) % 2;
     const s = says.filter(s => s.index > last).sort((a, b) => Math.abs(a.index - want) - Math.abs(b.index - want))[0]; if (s) last = s.index;
     const at = { a: 'e', g: [i + 1, W, H], f, s: 1, d: 2, ...(s ? { q: s[0].replace(/^[”」』’）\s]+/, '').slice(0, 12) } : {}) }, tape = next(8);
-    BEDS[(bed + i) % BEDS.length].forEach(([p, px, py, w, a], j) => out.push({ k: p === '@' ? 'tape' + (tape + j * 3) % 8 : p, x: f ? px : 100 - px, y: H * py / 100 | 0, w: W * w / 100 | 0, r: f ? a : -a, ...(p === '@' && !j ? { t: 1 } : {}), z: 0, ...at }));
+    const put = (k, [px, py, w, a = 0], o) => out.push({ k, x: f ? px : 100 - px, y: H * py / 100 | 0, w: W * w / 100 / Math.max(1, NOTE_H[+k.slice(4)] && k.startsWith('note') ? NOTE_H[+k.slice(4)] : 1) | 0, r: f ? a : -a, ...o, ...at });
+    BEDS[(bed + i) % BEDS.length].forEach(([p, ...to], j) => put(p === '@' ? 'tape' + (tape + j * 3) % 8 : p === '#' ? 'note' + PRINTS[(tape + i * 3 + j) % PRINTS.length] : p === '%' ? 'note' + PLAINS[(tape + i) % 4] : p, to, { z: 0, ...(p === '#' || p === '@' && !j ? { t: 1 } : {}) }));
+    const free = BITS.filter((_, j) => (j || mine.length < 2) && (j !== 2 || BEDS[(bed + i) % BEDS.length][1]?.[0] !== 'paper16'));   // 别掉在右下那张小的、蝴蝶结上
+    free[(tape + i) % free.length].forEach((to, j) => { const b = next(16); put('bit' + b, [...to, next(50) - 25], { z: 5, ...([3, 9, 14, 15].includes(b) ? {} : { t: j ? 0 : 1 }) }); });
     mine.forEach((c, j) => { const [px, py, w, a] = SEATS[mine.length][j], b = c.b || c.w; out.push({ k: 'cut', src: c.src, b, x: f ? px : 100 - px, y: H * py / 100 | 0, w: W * w / 100 * Math.min(1, b / 110) | 0, r: (f ? a : -a) + next(5) - 2, z: 1 + j, ...at }); });
   }
   return out;
@@ -153,7 +160,7 @@ function heaps(x, cuts, r) {
 // 0.8.842 以前拆出来的都堆在正文下面：没动过的也重新排
 const pile = o => o.k === 'cut' && o.d == null && o.a === 'e' && o.s === 1 && [20, 50, 80].includes(o.x) && o.y % 100 === 10 && o.y > 200;
 const auto = o => o.d || pile(o) || (o.d == null && o.s === 1 && [[50, 8], [76, 70], [16, 40], [36, 100]].some(([a, b]) => o.x === a && o.y === b));
-const topTape = o => auto(o) && o.y === 8;
+const topTape = o => !o.g && auto(o) && o.y === 8;
 const redeco = (x, st, r, tape = true) => { const mine = st.filter(o => !auto(o)).map(o => o.g && !String(o.g[0]).startsWith('m') ? { ...o, g: ['m' + o.g[0], o.g[1], o.g[2]] } : o),   // m：动过的自己占一块，不混进新排的那几堆
   bird = o => o.k.startsWith('tit-'), cuts = st.filter(o => o.k === 'cut' && auto(o)).map(o => ({ src: o.src, w: o.b || Math.round(o.w / .85) }));
   return [...(cuts.length ? [...(tape ? deco(x, r).slice(0, 1) : []), ...heaps(x, cuts, r)] : deco(x, r).filter(o => !bird(o) || !mine.some(bird))), ...mine]; };
@@ -165,7 +172,7 @@ const onPage = (leaf, s) => { const L = leaf.getBoundingClientRect(), b = s.getB
 function stick(o, done, tap) {
   const el = h('div.as-dy-st' + (o.k === 'photo' ? '.is-photo' : ''), ...(o.k === 'photo'
     ? [tint(BASE + 'stamp' + hash(o.src.slice(-60)) % 4 + '.webp', '', 0), h('img.as-dy-st__pic', { src: o.src, alt: '照片' })]
-    : [o.t != null ? tint(BASE + o.k + '.webp', '', o.t) : h('img', { src: o.src || BASE + o.k + '.webp', alt: '' })]));
+    : [o.t != null ? tint(BASE + o.k + '.webp', /^(note|bit)/.test(o.k) ? '.is-hue' : '', o.t) : h('img', { src: o.src || BASE + o.k + '.webp', alt: '' })]));
   el._o = o; paint(el);
   const pts = new Map(); let g = null, moved = false;
   const pt = () => [...pts.values()], mid = p => ({ x: (p[0].x + (p[1] || p[0]).x) / 2, y: (p[0].y + (p[1] || p[0]).y) / 2 });
@@ -583,7 +590,7 @@ function journal() {
     const lit = () => { const on = { lay: x.lay ?? r % 3, skin: els.get(x)._skin, pal: Dy.themeOf(x) }; box.querySelectorAll('.as-dy-pal').forEach(b => b.classList.toggle('is-on', b.dataset.v === String(on[b.dataset.k]))); box.style.setProperty('--t', Dy.themeOf(x)); };
     const go = () => { x.st = st(); Dy.save(); redo(x); lit(); }, set = (k, v) => () => { x[k] = v; if (k === 'skin') x.sk = 1; go(); };
     const color = v => { x.pal = v; els.get(x).style.setProperty('--t', Dy.themeOf(x)); later(); lit(); };   // 只改这一页的 --t，不重画
-    const opt = (k, t) => h('button.as-dy-add-st', { onclick: () => put(x, [{ k, w: k.startsWith('tape') ? 120 : 90, ...(t != null && { t }) }]) }, t != null ? tint(BASE + k + '.webp', '', t) : h('img', { src: BASE + k + '.webp', alt: '', loading: 'lazy' }));
+    const opt = (k, t) => h('button.as-dy-add-st', { onclick: () => put(x, [{ k, w: k.startsWith('tape') ? 120 : k.startsWith('bit') ? 30 : k.startsWith('note') ? 130 : 90, ...(t != null && { t }) }]) }, t != null ? tint(BASE + k + '.webp', '', t) : h('img', { src: BASE + k + '.webp', alt: '', loading: 'lazy' }));
     const tabs = {
       版式: () => h('div.as-dy-pals', fits(x, st()).map(i => pal('lay', i, LAYS[i], null, set('lay', i)))),
       纸: () => h('div.as-dy-pals', pal('skin', '?', '随机', h('i.is-dice', '?'), () => { const l = SKINS.map(k => k[0]).filter(k => k !== els.get(x)._skin); set('skin', l[Math.floor(Math.random() * l.length)])(); }), SKINS.map(([v, name]) => pal('skin', v, name, h('i.is-p-' + (v || 'none')), set('skin', v)))),
