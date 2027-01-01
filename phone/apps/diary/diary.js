@@ -84,9 +84,11 @@ async function addPhotos(here, picked) {
   const v = await actionSheet('照片怎么放', [{ value: 'whole', label: '整张放' }, { value: 'cut', label: await cutReady() ? '拆成贴纸' : '拆成贴纸（第一次要下 6 MB）' }]); if (!v) return null;
   if (v === 'whole') return { whole: got };
   const cuts = [];
-  try { for (const src of got) { const l = await cutUp(src, here); if (l === undefined) break; cuts.push(...l || []); } } catch (e) { toast(e.message); log('warn', '日记', '拆照片：' + e.message, e.stack); }
+  try { for (const src of got) { const l = await cutUp(src); if (l === undefined) break; cuts.push(...l || []); } } catch (e) { toast(e.message); log('warn', '日记', '拆照片：' + e.message, e.stack); }
   if (!cuts.length) return null;
-  await loadMine(); mine = [...cuts, ...mine]; keepMine(); return { cuts };
+  await loadMine(); mine = [...cuts, ...mine]; keepMine();
+  if (!here()) { toast('放进贴纸的「我的」了'); return null; }   // 等的时候那个抽屉关掉了：拆好的不能白拆
+  return { cuts };
 }
 const asCuts = l => l.map(c => ({ k: 'cut', src: c.src, w: c.w }));
 

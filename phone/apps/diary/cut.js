@@ -72,14 +72,13 @@ function slice(m, pts) {
 }
 
 let busy = false;
-/** 拆一张：自动认出来的先勾好；没认全的手指圈一圈，粘在一起的划一刀。here：人还在不在那一页。
- *  回要贴的 [{ src, w }]；这一张不要了是 null；等的时候取消了、走开了是 undefined（后面的也不用拆了） */
-export async function cutUp(src, here) {
+/** 拆一张：自动认出来的先勾好；没认全的手指圈一圈，粘在一起的划一刀。
+ *  回要贴的 [{ src, w }]；这一张不要了是 null；等的时候取消了、退出日记了是 undefined（后面的也不用拆了） */
+export async function cutUp(src) {
   if (busy) { toast('上一张还在拆'); return; }
   busy = true; const ac = new AbortController(), off = () => ac.abort(); document.addEventListener('as-sheets-close', off);
   let got; try { got = await find(src, ac); } finally { busy = false; document.removeEventListener('as-sheets-close', off); }
   if (!got) return;
-  if (!here()) { toast('已取消'); return; }
   return choose(...got);
 }
 async function find(src, ac) {
