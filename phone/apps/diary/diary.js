@@ -78,8 +78,9 @@ let mine = null;
 const loadMine = async () => mine ||= await kvGet('dy-cuts') || [];
 const keepMine = () => kvSet('dy-cuts', mine).catch(e => { toast('「我的」没存进去，手机可能满了'); log('error', '日记', '存「我的」贴纸失败：' + e.message, e.stack); });   // 不等它：先贴到页上
 /** 放照片：整张放还是拆成贴纸。here：人还在不在那一页。回 { whole: 照片 } 或 { cuts: 贴纸 }，取消是 null */
-async function addPhotos(here) {
+async function addPhotos(here, picked) {
   const got = await pickPhotos(); if (!got.length) return null;
+  picked?.();
   const v = await actionSheet('照片怎么放', [{ value: 'whole', label: '整张放' }, { value: 'cut', label: await cutReady() ? '拆成贴纸' : '拆成贴纸（第一次要下 6 MB）' }]); if (!v) return null;
   if (v === 'whole') return { whole: got };
   const cuts = [];
@@ -119,7 +120,8 @@ function deco(x, r) {
   return [{ k: TAPES[next(TAPES.length)], a: 't', x: [50, 34, 60][next(3)], y: 8, w: 120, r: next(9) - 4, s: 1, t: 0, d: 2 },
     ...by.map((b, i) => one((spots.length < by.length ? SPOTS[1] : spots)[i], b.k, { q: b.q, f: b.f, w: Math.min(92, 100 / tall(b.k) | 0), r: next(17) - 8 })), ...spots.slice(by.length).map(p => one(p, pick()))];
 }
-const defaults = (x, r) => [...deco(x, r), ...(x.more || []).map((src, i) => ({ k: 'photo', src, a: 'e', x: 34 + i * 20, y: 120 + (i % 2) * 24, w: 96, r: (r >>> i) % 11 - 5, s: 1 }))];
+const defaults = (x, r) => [...deco(x, r), ...(x.more || []).map((src, i) => ({ k: 'photo', src, a: 'e', x: 34 + i * 20, y: 120 + (i % 2) * 24, w: 96, r: (r >>> i) % 11 - 5, s: 1 })),
+  ...asCuts(x.cuts || []).map((o, i) => ({ ...o, a: 'e', x: [20, 50, 80][i % 3], y: 210 + (i / 3 | 0) * 100, w: o.w * .85 | 0, r: (r >>> i) % 11 - 5, s: 1 }))];   // 写之前就拆好的：排在正文下面
 // 自动贴的（d 是 2，没动过；1 是还不会贴到字旁边的那版）换一批，自己贴的、动过的不碰。0.8.833 以前自动贴的没有记号，按那时固定的几个位置认
 const auto = o => o.d || (o.d == null && o.s === 1 && [[50, 8], [76, 70], [16, 40], [36, 100]].some(([a, b]) => o.x === a && o.y === b));
 const redeco = (x, st, r) => { const mine = st.filter(o => !auto(o)), bird = o => o.k.startsWith('tit-'); return [...deco(x, r).filter(o => !bird(o) || !mine.some(bird)), ...mine]; };
@@ -586,7 +588,7 @@ async function writeSheet() {
     whoRow.querySelector('.as-list-item__value').textContent = label(); events();
   } });
   const pick = new Set(), total = M.chatMsgs().length, fl = [Math.max(0, total - 5), Math.max(0, total - 1)];
-  let photos = [];
+  let photos = [], cuts = [], adding = false;
   const events = () => { pick.clear(); const evs = (who ? M.evOf(who) : mem.ev).filter(e => !e.off).slice(-40).reverse();
     box.mem.replaceChildren(evs.length ? group('', evs.map(e => toggleItem({ title: e.title, sub: ymd(e.at) }, false, on => { on ? pick.add(e) : pick.delete(e); }))) : empty(who ? '岁岁砂里还没有 TA 的事' : '岁岁砂里还没有记事')); };
   const box = {
@@ -595,13 +597,14 @@ async function writeSheet() {
   };
   events();
   const show = () => Object.entries(box).forEach(([k, el]) => { el.hidden = k !== src; });
-  const ph = btn('放几张照片', 'secondary', async () => { const got = await pickPhotos(); if (!got.length) return; photos = got; ph.textContent = `放了 ${got.length} 张照片`; });
+  const ph = btn('放几张照片', 'secondary', async () => { const got = await addPhotos(() => s.el.isConnected, () => { adding = true; }).finally(() => { adding = false; }); if (!got) return; photos = got.whole || []; cuts = got.cuts || []; ph.textContent = got.cuts ? `放了 ${cuts.length} 个贴纸` : `放了 ${photos.length} 张照片`; });
   const s = sheet({ title: '写一篇', content: [ group('', [whoRow]),
     h('div.as-dy-src', segmented([['recent', '最近的事'], ['mem', '岁岁砂'], ['floor', '选楼层']], src, v => { src = v; show(); })), box.mem, box.floor,
     h('div.as-dy-acts', ph),
     h('div.as-prompt-bar', btn('取消', 'secondary', () => s.close()), btn('写', 'primary', () => {
+      if (adding) { toast('照片还没放好'); return; }
       if (src === 'floor' && (!total || fl[1] < fl[0])) { toast('楼层没选对'); return; }
-      s.close(); run(who, { events: src === 'mem' ? [...pick] : [], floors: src === 'floor' ? fl : null, photos });
+      s.close(); run(who, { events: src === 'mem' ? [...pick] : [], floors: src === 'floor' ? fl : null, photos, cuts });
     })),
   ] });
   show();

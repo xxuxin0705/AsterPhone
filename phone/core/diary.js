@@ -96,8 +96,8 @@ export async function fromStory(floor, found) {
   await save();
 }
 
-/** 手动写一篇。c：谁来写（联系人 / { me, name } / { name }），null 是让 AI 挑。挑了岁岁砂里的事就写那几件；挑了楼层就写那几层正文；都没挑就按最近的正文和手机聊天写。photos：自己放的照片（放了就不生图） */
-export async function write(c, { events = [], floors = null, photos = [] }, stop) {
+/** 手动写一篇。c：谁来写（联系人 / { me, name } / { name }），null 是让 AI 挑。挑了岁岁砂里的事就写那几件；挑了楼层就写那几层正文；都没挑就按最近的正文和手机聊天写。photos：自己放的照片（放了就不生图）；cuts：照片拆出来的贴纸 [{ src, w }] */
+export async function write(c, { events = [], floors = null, photos = [], cuts = [] }, stop) {
   const name = c && (c.name || c.nick || c.remark), story = storyText() || '（暂无）';
   let about;
   if (floors) about = '【这篇写这几层正文里的事】\n' + floorsText(chatMsgs(), { from: floors[0], to: floors[1] }).join('\n\n').slice(-12000);
@@ -118,7 +118,7 @@ export async function write(c, { events = [], floors = null, photos = [] }, stop
   const body = String(raw).replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '').trim();
   if (!body) throw new Error('AI 回了空的');
   const by = name || bare(parse(body).by) || '不知道是谁';
-  const p = Object.assign(page(by, 'hand', body), at, { who: c ? (c.me ? 'me' : c.id || '') : dk === win.key ? idOf(by) : '' }, photos.length ? { pic: photos[0], more: photos.slice(1) } : {});
+  const p = Object.assign(page(by, 'hand', body), at, { who: c ? (c.me ? 'me' : c.id || '') : dk === win.key ? idOf(by) : '' }, photos.length ? { pic: photos[0], more: photos.slice(1) } : {}, cuts.length ? { cuts } : {});
   const to = await fresh(d, dk); to.pages.push(p); await saveTo(to, dk);
   return p;
 }
