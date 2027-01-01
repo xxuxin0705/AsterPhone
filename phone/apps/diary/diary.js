@@ -20,6 +20,7 @@ import { LAYS, SKINS, fits, settle, shuffle, compose, parts } from './lays.js';
 
 const BASE = 'assets/diary/';
 const n_ = (k, n, skip = []) => [...Array(n).keys()].filter(i => !skip.includes(i)).map(i => k + i);
+const LIGHT = [...n_('tape', 8), ...n_('tape-pink', 6, [2, 3])];   // 自动贴的只用浅的，深的压上颜色发黑
 const TAPES = [...n_('tape', 8), ...n_('tape-pink', 8)], LACES = [...n_('lace', 12), ...n_('wlace', 8)], STICKERS = n_('wl', 30);
 const PAPERS_ST = n_('paper', 17, [1, 9, 10, 14]);   // 纸片小物（拍立得框、回形针、干花不当贴纸）
 const WEATHER = [[/台风/, 'typhoon'], [/雷/, 'thunder'], [/雪/, 'snow'], [/雾|霾/, 'fog'], [/太阳雨/, 'sun-rain'], [/夜.*雨/, 'night-rain'], [/小雨|毛毛|阵雨/, 'drizzle'], [/雨/, 'rain'],
@@ -71,6 +72,13 @@ let jump = null;             // 刚写好的那篇：打开手帐时直接翻到
 // 能换色的（胶带、蕾丝、邮票框）：图先变灰，再按自己的形状叠一层主题色的淡色（--c0～--c2 由这一页的 --t 算出来，换主题色只改 --t）
 // 遮罩的地址写成完整的：写在 style 里的相对地址会按 diary.css 所在的文件夹去找。按 document.baseURI 算（手机页是 srcdoc 时 location.href 是 about:srcdoc，拿它拼会出错）
 const tint = (src, cls, slot, style = '') => h('span.as-dy-tint' + cls, { style: `--m:url(${new URL(src, document.baseURI).href});--c:var(--c${slot});${style}` }, h('img', { src, alt: '' }));
+/* 一页的颜色都从主题色来：浅中深（--p0～--p4）由 CSS 算；这里定点缀色（离主题色远一点的一个淡色） */
+function setTone(el, t) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(t.slice(i, i + 2), 16) / 255), M = Math.max(r, g, b), d = M - Math.min(r, g, b);
+  const H = !d ? 0 : (M === r ? (g - b) / d + 6 : M === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 % 360, pop = H > 25 && H < 75 ? '#a5c8e8' : H >= 75 && H < 185 ? '#f6b9c3' : '#f7da8b';
+  for (const [k, v] of Object.entries({ '--t': t, '--pop': pop })) el.style.setProperty(k, v);
+  return el;
+}
 const pickPhotos = () => new Promise(res => { const i = h('input', { type: 'file', accept: 'image/*', multiple: true }); i.onchange = () => res([...i.files].slice(0, 4)); i.click(); })
   .then(fs => Promise.all(fs.map(f => fileToDataURL(f, 1024)))).catch(() => { toast('有照片读不出来'); return []; });
 // 自己拆出来的贴纸：存一份在「我的」，每篇都能用；贴到页上的带着图，这里删了不影响
@@ -120,7 +128,7 @@ function deco(x, r) {
   if (!by.length && says.length > 2) beside(rest(), says[next(says.length)].index);
   const pick = () => { let v = rest(); for (let n = 0; had.includes(v) && n < 9; n++) v = rest(); had.push(v); return v; };
   const spots = SPOTS[next(SPOTS.length)], one = ([px, y, w], v, b) => { const q = tall(v), W = Math.min(w, 130 / q | 0); return { k: v, a: 'e', x: px, y: Math.max(y, W * q / 2 + 10 | 0), w: W, r: next(37) - 18, s: 1, d: 2, ...(v.startsWith('wl') ? { t: 1 } : {}), ...b }; };
-  return [{ k: TAPES[next(TAPES.length)], a: 't', x: [50, 34, 60][next(3)], y: 8, w: 120, r: next(9) - 4, s: 1, t: 0, d: 2 },
+  return [{ k: LIGHT[next(LIGHT.length)], a: 't', x: [50, 34, 60][next(3)], y: 8, w: 120, r: next(9) - 4, s: 1, t: 0, d: 2 },
     ...by.map((b, i) => one((spots.length < by.length ? SPOTS[1] : spots)[i], b.k, { q: b.q, f: b.f, w: Math.min(92, 100 / tall(b.k) | 0), r: next(17) - 8 })), ...spots.slice(by.length).map(p => one(p, pick()))];
 }
 const defaults = (x, r) => [...(x.cuts?.length ? deco(x, r).slice(0, 1) : deco(x, r)), ...(x.more || []).map((src, i) => ({ k: 'photo', src, a: 'e', x: 34 + i * 20, y: 120 + (i % 2) * 24, w: 96, r: (r >>> i) % 11 - 5, s: 1 })),
@@ -149,9 +157,9 @@ function heaps(x, cuts, r) {
     const s = says.filter(s => s.index > last).sort((a, b) => Math.abs(a.index - want) - Math.abs(b.index - want))[0]; if (s) last = s.index;
     const at = { a: 'e', g: [i + 1, W, H], f, s: 1, d: 2, ...(s ? { q: s[0].replace(/^[”」』’）\s]+/, '').slice(0, 12) } : {}) }, tape = next(8);
     const put = (k, [px, py, w, a = 0], o) => out.push({ k, x: f ? px : 100 - px, y: H * py / 100 | 0, w: W * w / 100 / Math.max(1, NOTE_H[+k.slice(4)] && k.startsWith('note') ? NOTE_H[+k.slice(4)] : 1) | 0, r: f ? a : -a, ...o, ...at });
-    BEDS[(bed + i) % BEDS.length].forEach(([p, ...to], j) => put(p === '@' ? 'tape' + (tape + j * 3) % 8 : p === '#' ? 'note' + PRINTS[(tape + i * 3 + j) % PRINTS.length] : p === '%' ? 'note' + PLAINS[(tape + i) % 4] : p, to, { z: 0, ...(p === '#' || p === '@' && !j ? { t: 1 } : {}) }));
+    BEDS[(bed + i) % BEDS.length].forEach(([p, ...to], j) => put(p === '@' ? 'tape' + (tape + j * 3) % 8 : p === '#' ? 'note' + PRINTS[(tape + i * 3 + j) % PRINTS.length] : p === '%' ? 'note' + PLAINS[(tape + i) % 4] : p, to, { z: 0, ...(p === '#' || /^paper(3|16)$/.test(p) ? { t: 1 } : p === '@' ? { t: j % 2 } : {}) }));
     const free = BITS.filter((_, j) => (j || mine.length < 2) && (j !== 2 || BEDS[(bed + i) % BEDS.length][1]?.[0] !== 'paper16'));   // 别掉在右下那张小的、蝴蝶结上
-    free[(tape + i) % free.length].forEach((to, j) => { const b = next(16); put('bit' + b, [...to, next(50) - 25], { z: 5, ...([3, 9, 14, 15].includes(b) ? {} : { t: j ? 0 : 1 }) }); });
+    free[(tape + i) % free.length].forEach((to, j) => { const b = next(16); put('bit' + b, [...to, next(50) - 25], { z: 5, ...([3, 9, 15].includes(b) ? {} : { t: j ? 0 : 1 }) }); });
     mine.forEach((c, j) => { const [px, py, w, a] = SEATS[mine.length][j], b = c.b || c.w; out.push({ k: 'cut', src: c.src, b, x: f ? px : 100 - px, y: H * py / 100 | 0, w: W * w / 100 * Math.min(1, b / 110) | 0, r: (f ? a : -a) + next(5) - 2, z: 1 + j, ...at }); });
   }
   return out;
@@ -172,7 +180,7 @@ const onPage = (leaf, s) => { const L = leaf.getBoundingClientRect(), b = s.getB
 function stick(o, done, tap) {
   const el = h('div.as-dy-st' + (o.k === 'photo' ? '.is-photo' : ''), ...(o.k === 'photo'
     ? [tint(BASE + 'stamp' + hash(o.src.slice(-60)) % 4 + '.webp', '', 0), h('img.as-dy-st__pic', { src: o.src, alt: '照片' })]
-    : [o.t != null ? tint(BASE + o.k + '.webp', /^(note|bit)/.test(o.k) ? '.is-hue' : '', o.t) : h('img', { src: o.src || BASE + o.k + '.webp', alt: '' })]));
+    : [o.t != null ? tint(BASE + o.k + '.webp', /^(note|bit|paper)/.test(o.k) ? '.is-hue' : '', o.t) : h('img', { src: o.src || BASE + o.k + '.webp', alt: '' })]));
   el._o = o; paint(el);
   const pts = new Map(); let g = null, moved = false;
   const pt = () => [...pts.values()], mid = p => ({ x: (p[0].x + (p[1] || p[0]).x) / 2, y: (p[0].y + (p[1] || p[0]).y) / 2 });
@@ -464,11 +472,11 @@ function journal() {
     const a = Dy.author(Dy.keyOf(x)), zone = h('div.as-dy-zone'), wk = '周' + (WEEK[d.getDay()] || ''), wxImg = wx && BASE + 'weather-' + wx + '.webp', more = h('button.as-dy-leaf__more', { 'aria-label': '更多', onclick: () => leafMenu(x) }, icon('more', 18, 3.2));
     const head = h('header.as-dy-leaf__head', h('span.as-dy-leaf__face', face(a)), h('div.as-dy-leaf__who', h('b', a.name), h('span', `${ymd(x.at)} ${wk} ${x.hm}`)), wx ? h('img.as-dy-leaf__wx', { src: wxImg, alt: x.weather }) : null);
     const lace = tint(BASE + LACES[(r >>> 10) % LACES.length] + '.webp', '.as-dy-lace', 1);
-    const el = h('article.as-dy-leaf.is-l' + lay, { style: `--t:${Dy.themeOf(x)}` }, lay > 2
-      ? compose(x, { name: a.name, y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), wk, wx: wxImg, head, lace, ph, st, img: (k, cls) => h('img' + cls, { src: BASE + k + '.webp', alt: '' }), stamp: tint(BASE + 'stamp0.webp', '', 0) })
-      : [head, lace, ph, h('div.as-dy-leaf__text', lay === 2 ? tint(BASE + TAPES[(r >>> 6) % TAPES.length] + '.webp', '.as-dy-tape', 2) : null, x.text)], zone);
+    const el = h('article.as-dy-leaf.is-l' + lay, lay > 2
+      ? compose(x, { name: a.name, y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), wk, wx: wxImg, head, lace, ph, st, img: (k, cls) => tint(BASE + k + '.webp', '.is-hue' + cls, 1), stamp: tint(BASE + 'stamp0.webp', '', 0) })
+      : [head, lace, ph, h('div.as-dy-leaf__text', lay === 2 ? tint(BASE + LIGHT[(r >>> 6) % LIGHT.length] + '.webp', '.as-dy-tape', 2) : null, x.text)], zone);
     if (el.contains(head)) head.append(more); else { more.classList.add('is-alone'); el.append(more); }
-    wear(el, x); useFont(el, handOf(a.key));
+    setTone(el, Dy.themeOf(x)); wear(el, x); useFont(el, handOf(a.key));
     const own = el._own = ownOf(x);
     // 自己放的照片：和生成的配图分开放，夹在正文中间那段后面（前三种版式正文是一整块，放在正文后面）
     if (own) { const fig = h('div.as-dy-photo.is-print.is-own', { style: `--r:${r % 7 - 3}deg`, onclick: () => ownMenu(x) }, h('img.as-dy-photo__img', { src: own, alt: '照片' }));
@@ -587,9 +595,9 @@ function journal() {
     await loadMine();
     const st = () => els.get(x)._st, r = hash(x.id), later = debounce(() => Dy.save(), 400);
     const pal = (k, v, name, dot, go) => h('button.as-dy-pal', { dataset: { k, v }, onclick: go }, dot, h('span', name));
-    const lit = () => { const on = { lay: x.lay ?? r % 3, skin: els.get(x)._skin, pal: Dy.themeOf(x) }; box.querySelectorAll('.as-dy-pal').forEach(b => b.classList.toggle('is-on', b.dataset.v === String(on[b.dataset.k]))); box.style.setProperty('--t', Dy.themeOf(x)); };
+    const lit = () => { const on = { lay: x.lay ?? r % 3, skin: els.get(x)._skin, pal: Dy.themeOf(x) }; box.querySelectorAll('.as-dy-pal').forEach(b => b.classList.toggle('is-on', b.dataset.v === String(on[b.dataset.k]))); setTone(box, Dy.themeOf(x)); };
     const go = () => { x.st = st(); Dy.save(); redo(x); lit(); }, set = (k, v) => () => { x[k] = v; if (k === 'skin') x.sk = 1; go(); };
-    const color = v => { x.pal = v; els.get(x).style.setProperty('--t', Dy.themeOf(x)); later(); lit(); };   // 只改这一页的 --t，不重画
+    const color = v => { x.pal = v; setTone(els.get(x), Dy.themeOf(x)); later(); lit(); };   // 只改这一页的 --t，不重画
     const opt = (k, t) => h('button.as-dy-add-st', { onclick: () => put(x, [{ k, w: k.startsWith('tape') ? 120 : k.startsWith('bit') ? 30 : k.startsWith('note') ? 130 : 90, ...(t != null && { t }) }]) }, t != null ? tint(BASE + k + '.webp', '', t) : h('img', { src: BASE + k + '.webp', alt: '', loading: 'lazy' }));
     const tabs = {
       版式: () => h('div.as-dy-pals', fits(x, st()).map(i => pal('lay', i, LAYS[i], null, set('lay', i)))),
