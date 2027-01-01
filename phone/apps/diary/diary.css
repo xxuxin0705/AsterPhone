@@ -126,7 +126,7 @@
 .as-dy-leaf { position: relative; height: 100%; box-sizing: border-box; overflow: hidden auto; overscroll-behavior: contain; padding: 30px 20px 26px;
   background: #fbfaf7 url(../../assets/diary/paper-plain.webp) 0 0 / 100% auto repeat-y local; box-shadow: inset 10px 0 14px -10px rgba(80,70,60,.25);
   color: var(--dy-ink, #4a3f45); user-select: none; -webkit-user-select: none; }
-.as-dy-pages.is-dots .as-dy-leaf { background-image: url(../../assets/diary/paper-dots.webp); }
+.as-dy-pages .as-dy-leaf.is-dots { background-image: url(../../assets/diary/paper-dots.webp); }
 .as-dy-leaf.is-blank { display: grid; place-content: center; justify-items: center; gap: 14px; font-size: 16px; color: #8a7d84; }
 .as-dy-tape { position: absolute; top: -12px; left: 50%; width: 34%; translate: -50%; rotate: var(--r); pointer-events: none; opacity: .92; }
 .as-dy-leaf__head { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 0 12px; }
@@ -170,13 +170,13 @@
 .as-dy-photo__none ~ .as-dy-tint::after { -webkit-mask: none; mask: none; -webkit-mask-box-image: var(--m) 36 fill / 18px round; }
 .as-dy-leaf__text { white-space: pre-wrap; font-size: 16px; line-height: 30px; }
 /* 横线纸：线只画在字底下（一行 30px，和图里的线距对上） */
-.as-dy-pages.is-lined .as-dy-leaf__text { background: url(../../assets/diary/paper-lined.webp) 0 15px / 377px 450px; }
+.as-dy-leaf.is-lined .as-dy-leaf__text { background: url(../../assets/diary/paper-lined.webp) 0 15px / 377px 450px; }
 /* 排版 1：邮票贴在右边，字绕着走 */
 .as-dy-leaf.is-l1 > .as-dy-photo { float: right; width: 48%; margin: 0 -4px 8px 10px; }
 /* 排版 2：小拍立得在左上，字写在一块便签上，便签顶上贴一条胶带 */
 .as-dy-leaf.is-l2 > .as-dy-photo { width: 52%; margin: 0 0 -26px 4px; z-index: 1; }
 .as-dy-leaf.is-l2 .as-dy-leaf__text { position: relative; margin: 0 4px; padding: 34px 14px 12px; background-color: color-mix(in srgb, var(--t) 20%, transparent); rotate: -.6deg; }
-.as-dy-pages.is-lined .as-dy-leaf.is-l2 .as-dy-leaf__text { background-position: 0 19px; }
+.as-dy-leaf.is-lined.is-l2 .as-dy-leaf__text { background-position: 0 19px; }
 .as-dy-leaf__text > .as-dy-tape { top: -14px; left: auto; right: 6%; width: 36%; translate: none; rotate: 4deg; }
 /* 纸：底色和花纹，跟版式分开（lays.js 的 SKINS）；--dy-ink 字、--dy-mut 小字、--dy-acc 点缀 */
 :is(.as-dy-pages .as-dy-leaf, .as-dy-pal i)[class*="is-p-"] { background-attachment: local; background-repeat: repeat; }

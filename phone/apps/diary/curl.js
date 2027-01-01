@@ -94,7 +94,7 @@ export function peel(pages) {
     U = Object.fromEntries(['uTop', 'uLow', 'uS', 'uO', 'uC', 'uN', 'uA', 'uR', 'uK', 'uH', 'uF', 'uDim'].map(n => [n, gl.getUniformLocation(pr, n)]));
   };
   const fail = e => { dead = true; log('warn', '日记', '翻页动画用不了，直接换页：' + e.message, e.stack); };
-  const keyOf = leaf => { const { W, H, k } = size(); return [leaf.scrollTop, ver.get(leaf) || 0, all, pages.className, W, H, k].join(); };
+  const keyOf = leaf => { const { W, H, k } = size(); return [leaf.scrollTop, ver.get(leaf) || 0, all, leaf.className, W, H, k].join(); };
   const drop = leaf => { const s = shots.get(leaf); if (s?.tex) gl.deleteTexture(s.tex); shots.delete(leaf); };
   // 拍好的一直留着，页面变了（滚过、换了图、加了贴纸…）才重拍
   function get(leaf) {

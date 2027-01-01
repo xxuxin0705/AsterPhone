@@ -25,7 +25,14 @@ const PAPERS_ST = n_('paper', 17, [1, 9, 10, 14]);   // 纸片小物（拍立得
 const WEATHER = [[/台风/, 'typhoon'], [/雷/, 'thunder'], [/雪/, 'snow'], [/雾|霾/, 'fog'], [/太阳雨/, 'sun-rain'], [/夜.*雨/, 'night-rain'], [/小雨|毛毛|阵雨/, 'drizzle'], [/雨/, 'rain'],
   [/彩虹/, 'rainbow'], [/风/, 'wind'], [/夜.*[云阴]/, 'night-cloud'], [/夜|月|星/, 'moon'], [/晴.*云|云.*晴/, 'sunny-cloud'], [/云|阴/, 'cloudy'], [/晴|阳/, 'sun']];
 const wxOf = x => (WEATHER.find(([re]) => re.test(x.weather)) || [])[1];
-const PAPERS = [['lined', '横线'], ['dots', '点点'], ['plain', '白纸']];
+const PAPERS = [['lined', '横线'], ['dots', '点点'], ['plain', '白纸'], ['random', '随机']];
+// 一篇用什么纸：亲手给这篇挑过的（sk）不动；设置是「随机」时其余每篇按自己的编号定一种，不会每次打开都变
+const ANY = ['lined', 'dots', 'plain', ...SKINS.map(s => s[0]).filter(s => s && s !== 'plain')];
+const wear = (el, x) => {
+  let p = state.diary.paper, skin = x.skin || '', now = skin;
+  if (p === 'random') { p = 'lined'; if (!x.sk) { now = ANY[hash(x.id + '纸') % ANY.length]; if (PAPERS.some(o => o[0] === now)) { p = now; skin = ''; } else skin = now; } }
+  el.className = el.className.replace(/ is-(p-\w+|lined|dots|plain)\b/g, '') + ' is-' + p + (skin ? ' is-p-' + skin : ''); el._skin = now === 'lined' ? '' : skin || now;
+};
 const MODES = [['every', '跟着剧情'], ['hand', '只手动写']];
 // 内置手写字体：常用字做成一个小文件放在 assets/diary/hand-xx.woff2（马上就有），生僻字再去中文网字计划（jsDelivr）一小块一小块下。
 // 千图没有正式的授权文件，不能整份放进来，全靠下载，所以进日记时就先下好（readyHands）。字体库里导入的也能选（'u:id'）
@@ -313,7 +320,7 @@ function journal() {
   const sheetOf = el => h('div.as-dy-sheet', el);
   const blank = sheetOf(h('article.as-dy-leaf.is-blank', h('p', '还没写过'), btn('写一篇', 'secondary', () => writeSheet())));
   // 换纸、换字迹只改这两样，不重画
-  const dress = () => { pages.className = 'as-dy-pages is-' + state.diary.paper; els.forEach((el, x) => useFont(el, handOf(Dy.keyOf(x)))); };
+  const dress = () => { const b = state.diary.paper; blank.firstChild.className = 'as-dy-leaf is-blank is-' + (b === 'random' ? 'lined' : b); els.forEach((el, x) => { wear(el, x); useFont(el, handOf(Dy.keyOf(x))); }); };
   const curl = peel(pages); p.body.append(pages, curl.el);
   let shown = [], read = false;
   let toc = null;   // 目录开着时：日记变了跟着更新
@@ -416,11 +423,11 @@ function journal() {
     const a = Dy.author(Dy.keyOf(x)), zone = h('div.as-dy-zone'), wk = '周' + (WEEK[d.getDay()] || ''), wxImg = wx && BASE + 'weather-' + wx + '.webp', more = h('button.as-dy-leaf__more', { 'aria-label': '更多', onclick: () => leafMenu(x) }, icon('more', 18, 3.2));
     const head = h('header.as-dy-leaf__head', h('span.as-dy-leaf__face', face(a)), h('div.as-dy-leaf__who', h('b', a.name), h('span', `${ymd(x.at)} ${wk} ${x.hm}`)), wx ? h('img.as-dy-leaf__wx', { src: wxImg, alt: x.weather }) : null);
     const lace = tint(BASE + LACES[(r >>> 10) % LACES.length] + '.webp', '.as-dy-lace', 1);
-    const el = h('article.as-dy-leaf.is-l' + lay + (x.skin ? '.is-p-' + x.skin : ''), { style: `--t:${Dy.themeOf(x)}` }, lay > 2
+    const el = h('article.as-dy-leaf.is-l' + lay, { style: `--t:${Dy.themeOf(x)}` }, lay > 2
       ? compose(x, { name: a.name, y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), wk, wx: wxImg, head, lace, ph, st, img: (k, cls) => h('img' + cls, { src: BASE + k + '.webp', alt: '' }), stamp: tint(BASE + 'stamp0.webp', '', 0) })
       : [head, lace, ph, h('div.as-dy-leaf__text', lay === 2 ? tint(BASE + TAPES[(r >>> 6) % TAPES.length] + '.webp', '.as-dy-tape', 2) : null, x.text)], zone);
     if (el.contains(head)) head.append(more); else { more.classList.add('is-alone'); el.append(more); }
-    useFont(el, handOf(a.key));
+    wear(el, x); useFont(el, handOf(a.key));
     const own = el._own = ownOf(x);
     // 自己放的照片：和生成的配图分开放，夹在正文中间那段后面（前三种版式正文是一整块，放在正文后面）
     if (own) { const fig = h('div.as-dy-photo.is-print.is-own', { style: `--r:${r % 7 - 3}deg`, onclick: () => ownMenu(x) }, h('img.as-dy-photo__img', { src: own, alt: '照片' }));
@@ -529,13 +536,13 @@ function journal() {
     await loadMine();
     const st = () => els.get(x)._st, r = hash(x.id), later = debounce(() => Dy.save(), 400);
     const pal = (k, v, name, dot, go) => h('button.as-dy-pal', { dataset: { k, v }, onclick: go }, dot, h('span', name));
-    const lit = () => { const on = { lay: x.lay ?? r % 3, skin: x.skin || '', pal: Dy.themeOf(x) }; box.querySelectorAll('.as-dy-pal').forEach(b => b.classList.toggle('is-on', b.dataset.v === String(on[b.dataset.k]))); box.style.setProperty('--t', Dy.themeOf(x)); };
-    const go = () => { x.st = st(); Dy.save(); redo(x); lit(); }, set = (k, v) => () => { x[k] = v; go(); };
+    const lit = () => { const on = { lay: x.lay ?? r % 3, skin: els.get(x)._skin, pal: Dy.themeOf(x) }; box.querySelectorAll('.as-dy-pal').forEach(b => b.classList.toggle('is-on', b.dataset.v === String(on[b.dataset.k]))); box.style.setProperty('--t', Dy.themeOf(x)); };
+    const go = () => { x.st = st(); Dy.save(); redo(x); lit(); }, set = (k, v) => () => { x[k] = v; if (k === 'skin') x.sk = 1; go(); };
     const color = v => { x.pal = v; els.get(x).style.setProperty('--t', Dy.themeOf(x)); later(); lit(); };   // 只改这一页的 --t，不重画
     const opt = (k, t) => h('button.as-dy-add-st', { onclick: () => put(x, [{ k, w: k.startsWith('tape') ? 120 : 90, ...(t != null && { t }) }]) }, t != null ? tint(BASE + k + '.webp', '', t) : h('img', { src: BASE + k + '.webp', alt: '', loading: 'lazy' }));
     const tabs = {
       版式: () => h('div.as-dy-pals', fits(x, st()).map(i => pal('lay', i, LAYS[i], null, set('lay', i)))),
-      纸: () => h('div.as-dy-pals', pal('skin', '?', '随机', h('i.is-dice', '?'), () => { const l = SKINS.map(k => k[0]).filter(k => k !== (x.skin || '')); set('skin', l[Math.floor(Math.random() * l.length)])(); }), SKINS.map(([v, name]) => pal('skin', v, name, h('i.is-p-' + (v || 'none')), set('skin', v)))),
+      纸: () => h('div.as-dy-pals', pal('skin', '?', '随机', h('i.is-dice', '?'), () => { const l = SKINS.map(k => k[0]).filter(k => k !== els.get(x)._skin); set('skin', l[Math.floor(Math.random() * l.length)])(); }), SKINS.map(([v, name]) => pal('skin', v, name, h('i.is-p-' + (v || 'none')), set('skin', v)))),
       颜色: () => h('div', h('div.as-dy-pals', Object.entries(Dy.THEMES).map(([k, c]) => pal('pal', c, k, h('i', { style: `background:${c}` }), () => color(k)))), field('自己调', colorWheel(Dy.themeOf(x), v => color(v.slice(0, 7))))),
       // 分类像微信表情那样：左右滑换一类，点上面的名字也行；最前面是放照片
       贴纸: () => {
@@ -549,7 +556,7 @@ function journal() {
       },
     };
     let cur = ''; const pane = h('div.as-dy-look__pane'), open = k => { cur = k; pane.replaceChildren(tabs[k]()); pane.scrollTop = 0; lit(); };
-    const box = h('div.as-dy-look__in', segmented(Object.keys(tabs).map(k => [k, k]), '版式', open), pane, h('div.as-prompt-bar', btn('洗牌', 'primary', () => { const el = els.get(x); el._st = redeco(x, el._st, Math.random() * 2 ** 31 | 1); shuffle(x, el._st); go(); })));
+    const box = h('div.as-dy-look__in', segmented(Object.keys(tabs).map(k => [k, k]), '版式', open), pane, h('div.as-prompt-bar', btn('洗牌', 'primary', () => { const el = els.get(x); el._st = redeco(x, el._st, Math.random() * 2 ** 31 | 1); x.skin = el._skin; shuffle(x, el._st); x.sk = 1; go(); })));
     const s = sheet({ title: '改样式', cls: 'as-dy-look', content: box }); s.el.previousElementSibling.style.background = 'none'; open('版式');
   }
   const show = () => draw().then(() => toc?.()).catch(e => { toast('日记打不开，详情见日志'); log('error', '日记', '翻开失败：' + e.message, e.stack); });
