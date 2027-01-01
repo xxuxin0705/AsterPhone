@@ -25,9 +25,10 @@ const isGpt = () => ['openai-image', 'image-compat'].includes(line()?.type);
 const sub = c => { const p = P.loaded(c.id); if (!p) return '只有头像'; const n = P.versions(c.id).length, e = Object.keys(p.parts).length, m = Object.keys(p.poses).length; return [n > 1 ? `${n} 张立绘` : '有立绘', e && `${e} 个表情`, m && `${m} 个动作`].filter(Boolean).join(' · '); };
 
 export async function openStudio() {
+  const from = nav.top();
   const p = page({ app: 'street', id: 'studio', title: APP, large: true, back: true, cls: 'as-studio' });
   const all = [who('me'), ...friends()];
-  await P.preload(all.map(c => c.id));
+  await P.preload(all.map(c => c.id)); if (nav.top() !== from) return;   // 等的时候已经返回、或者已经开了一个
   const list = all.map(c => { const s = h('span', sub(c)); return item({ icon: avatar(c.avatar, nameOf(c), 30), color: 'transparent', title: nameOf(c), sub: s, chevron: true, onClick: () => person(c.id, () => { s.textContent = sub(c); }) }); });
   p.body.append(group('', list));
   nav.push(p.el);

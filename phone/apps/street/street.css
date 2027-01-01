@@ -1,22 +1,70 @@
-/* 商业街：整页就是一条像素小街（铺满屏幕、能左右滑），标题和返回键在同一行，浮在天上；字的颜色跟着白天 / 黄昏 / 夜里换 */
-.as-street { --st-ink: #3e4a7a; background: #8cc6f6; }
-.as-street[data-mode="dusk"] { --st-ink: #fff; background: #8c74aa; }
-.as-street[data-mode="night"] { --st-ink: #fff; background: #141238; }
+/* 商业街：整页就是一条街（铺满屏幕、能左右滑），标题和返回键在同一行，浮在天上 */
+.as-street { background: linear-gradient(#63c3f3, #b9e6fb 46%, #e6f7fb 70%); }
 .as-street::before, .as-street::after { display: none; }
-.as-street .as-navbar { position: relative; z-index: 1; background: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; color: var(--st-ink); text-shadow: 0 1px 6px rgba(20, 10, 50, .25); transition: color .8s; }
-.as-street .as-navbar__back, .as-street .as-navbar__right { color: var(--st-ink); }
+.as-street .as-navbar { position: relative; z-index: 1; background: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.as-street .as-navbar, .as-street .as-navbar__back, .as-street .as-navbar__btn { color: #fff; }
+.as-street .as-navbar__title { text-shadow: 0 1px 6px rgba(20, 60, 110, .5); }
+.as-street .as-navbar svg { filter: drop-shadow(0 1px 4px rgba(20, 60, 110, .5)); }
 .as-street .as-page__body { pointer-events: none; }
 .st-stage { position: absolute; inset: 0; overflow: hidden; }
-.st-scroll { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; cursor: grab; }
+.st-scroll { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; cursor: grab; opacity: 0; transition: opacity var(--as-dur-base); }
+.st-scroll.is-in { opacity: 1; }
 .st-scroll::-webkit-scrollbar { display: none; }
-.st-scroll.drag { cursor: grabbing; scroll-behavior: auto; }
-.st-px { position: relative; height: 100%; aspect-ratio: 2172 / 1021; user-select: none; -webkit-user-select: none; }
-.st-px img { position: absolute; left: 0; width: 100%; max-width: none; pointer-events: none; image-rendering: pixelated; }
-.st-px .st-sky, .st-px .st-ground { opacity: 0; transition: opacity .8s ease; }
-.as-street[data-mode="day"] .is-day, .as-street[data-mode="dusk"] .is-dusk, .as-street[data-mode="night"] .is-night { opacity: 1; }
-.st-px .st-booth { height: auto; pointer-events: auto; cursor: pointer; transition: filter .8s ease; }
-.as-street[data-mode="dusk"] .st-booth { filter: brightness(.9) saturate(.92); }
-.as-street[data-mode="night"] .st-booth { filter: brightness(.66) saturate(.85); }
+.st-scroll.drag { cursor: grabbing; }
+.st-px { position: relative; height: 100%; aspect-ratio: 3680 / 2040; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; container-type: inline-size; }
+.st-px img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
+.st-px button { position: absolute; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.st-px button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 12px; }
+
+/* 云：两张一样的接在一起，飘完一张正好接上 */
+.st-cloud { position: absolute; left: 0; top: 7%; width: 1400px; height: 34%; background: url(../../assets/street/clouds.webp) 0 0 / 700px auto repeat-x; animation: st-drift 110s linear infinite; will-change: transform; }
+.st-cloud.is-far { top: 15%; opacity: .6; background-size: 350px auto; animation-duration: 260s; }
+@keyframes st-drift { to { transform: translateX(-700px); } }
+
+/* 点到的东西弹一下：平时藏着，弹的时候盖在画上原来那件上面 */
+.st-px .st-it { opacity: 0; transform-origin: 50% 100%; }
+.st-it.is-pop { animation: st-pop .6s both; }
+.st-it.is-photo, .st-it.is-flower, .st-it.is-closet, .st-it.is-paper { transform-origin: 50% 50%; }
+@keyframes st-pop { 0%, 99% { opacity: 1; } 0% { transform: none; } 22% { transform: scale(1.05, .95); } 48% { transform: scale(.985, 1.07) rotate(-1deg); } 72% { transform: scale(1.02, .99) rotate(.6deg); } 99% { transform: none; } 100% { opacity: 0; transform: none; } }
+
+/* 照相馆的闪光灯 */
+.st-flash { position: absolute; width: 20cqw; height: 20cqw; margin: -10cqw 0 0 -10cqw; border-radius: 50%; background: radial-gradient(#fff 8%, rgba(255, 255, 240, .75) 22%, rgba(255, 255, 240, 0) 66%); opacity: 0; pointer-events: none; }
+.st-it.is-photo.is-pop ~ .st-flash { animation: st-flash .45s .12s; }
+@keyframes st-flash { 0% { opacity: 0; transform: scale(.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.15); } }
+
+/* 小灯泡轮着亮 */
+.st-bulb { position: absolute; width: 1.1cqw; height: 1.1cqw; margin: -.55cqw 0 0 -.55cqw; border-radius: 50%; background: radial-gradient(#fffbe0 18%, rgba(255, 226, 130, .75) 38%, rgba(255, 214, 90, 0) 70%); pointer-events: none; animation: st-bulb 2.4s ease-in-out infinite; }
+@keyframes st-bulb { 0%, 100% { opacity: 0; } 50% { opacity: .95; } }
+
+/* 猫 */
+.st-cat__in { position: absolute; inset: 0; transform-origin: 50% 96%; }
+.st-cat__b { opacity: 0; }
+.st-cat.is-nap .st-cat__in { animation: st-breath 3.6s ease-in-out infinite; }
+@keyframes st-breath { 0%, 100% { transform: none; } 45% { transform: scale(1.008, 1.05); } }
+.st-tail { position: absolute; inset: 0; background: url(../../assets/street/cat-kit.webp) 0 0 / 1000% 200%; animation: st-tail-x 1s steps(10) infinite, st-tail-y 2s steps(2) infinite; }   /* 20 格排成两行：横着走一行是一秒 */
+@keyframes st-tail-x { to { background-position-x: 111.111%; } }
+@keyframes st-tail-y { to { background-position-y: 200%; } }
+.st-cat.is-pet .st-cat__a, .st-cat.is-pet .st-tail { opacity: 0; }
+.st-cat.is-pet .st-cat__b { opacity: 1; }
+.st-cat.is-kit.is-pet .st-cat__in { animation: st-hop .7s both; }
+@keyframes st-hop { 0%, 100% { transform: none; } 15% { transform: scale(1.05, .93); } 40% { transform: translateY(-13%) scale(.98, 1.04); } 62% { transform: scale(1.04, .95); } 80% { transform: translateY(-3%); } }
+.st-say { position: absolute; left: 50%; bottom: 100%; padding: 5px 11px; border-radius: 999px; font-size: 13px; line-height: 1.3; font-weight: 500; white-space: nowrap; color: #5b4653; background: #fffdf8; box-shadow: 0 3px 10px rgba(70, 40, 80, .2); opacity: 0; transform: translate(-50%, 6px) scale(.7); transform-origin: 50% 100%; transition: opacity var(--as-dur-fast), transform var(--as-dur-base) var(--as-ease-spring); pointer-events: none; }
+.st-cat.is-kit .st-say { bottom: 84%; left: 40%; }
+.st-cat.is-pet .st-say { opacity: 1; transform: translate(-50%, 0); }
+.st-z { position: absolute; left: 14%; top: -4%; font: 600 11px/1 var(--font-ui); color: #fff; text-shadow: 0 1px 3px rgba(90, 60, 110, .6); opacity: 0; pointer-events: none; animation: st-z 3.6s linear infinite; }
+.st-z + .st-z { animation-delay: -1.8s; }
+@keyframes st-z { 0% { opacity: 0; transform: scale(.6); } 20% { opacity: .95; } 100% { opacity: 0; transform: translate(-13px, -24px) scale(1.5) rotate(-12deg); } }
+.st-cat.is-pet .st-z { visibility: hidden; }
+
+/* 飘下来的花瓣 */
+.st-petal { position: absolute; left: 12%; top: -14px; width: 9px; height: 7px; border-radius: 80% 10% 70% 30%; background: #ff9cc4; pointer-events: none; animation: st-fall 11s linear infinite; }
+.st-petal:nth-of-type(2n) { left: 46%; background: #ffc9dd; animation-duration: 14s; animation-delay: -4s; }
+.st-petal:nth-of-type(3n) { left: 78%; background: #ffdb4a; animation-duration: 12.5s; animation-delay: -8s; }
+.st-petal:nth-of-type(5) { left: 30%; animation-delay: -6.5s; }
+.st-petal:nth-of-type(7) { left: 92%; animation-delay: -2s; }
+@keyframes st-fall { 25% { transform: translate(-22px, 26vh) rotate(140deg) rotateX(60deg); } 50% { transform: translate(6px, 52vh) rotate(260deg); } 75% { transform: translate(-28px, 78vh) rotate(420deg) rotateX(60deg); } 100% { transform: translate(-8px, 106vh) rotate(560deg); } }
+.as-street.is-behind *, .as-street.is-leaving * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .st-cloud, .st-bulb, .st-tail, .st-z, .st-petal, .st-cat.is-nap .st-cat__in { animation: none !important; } .st-petal { display: none; } }   /* 上面盖着照相馆时别动，省电 */
 
 /* 照相馆 */
 .as-studio__stage { position: relative; display: grid; place-items: center; margin: 4px 0 14px; aspect-ratio: 3 / 4; border-radius: 22px; background: color-mix(in srgb, var(--as-color-text) 5%, transparent); overflow: hidden; }

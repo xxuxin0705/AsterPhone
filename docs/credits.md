@@ -87,7 +87,8 @@
 - 规则（apps/interlude/rules.js）：用的是《克苏鲁的呼唤》第七版公开的基本规则（属性掷法、1D100 检定、困难 / 极难、对抗、理智检定、临时疯狂的 1D10 症状表），不含任何官方模组或书里的文字；三个内置本（雪夜第七病房、末班车不停、灯塔的信）是我们自己写的。
 
 ## 商业街、照相馆（apps/street/、core/portrait.js）
-- 商业街的画（代码画的马卡龙小街）：作者自己旧小手机 X_XPhone 里的，原样搬过来；照相馆照同样的画法新画了一间。街名用的两款字体 Ma Shan Zheng、ZCOOL KuaiLe 来自 Google Fonts（OFL）。
+- 商业街的画（v0.8.847 起）：自己用 Blender（bpy）建模渲的，脚本在 prototype/street；招牌字用 Pacifico（OFL）和思源黑体（OFL）。
+- 两声猫叫（`phone/assets/street/meow-*.mp3`）：npm 包 game-sound-effects 里的 opengameart/cat-1、cat-2，CC0。
 - 立绘拆表情的思路（先画一张标准立绘，再让生图「只改一处」画变体，比对两张图抠出变了的那块）：参考 live2d-halfbody-skill（MIT）。只学了思路和提示词的写法，比对、抠图、播放的代码是自己写的。
 - NAI 角色参考、局部重绘的请求字段（director_reference_*、infill、-inpainting 模型名、mask 白色重画）：对照 novelai-sdk（caru-ini/novelai-sdk，MIT）的源码写的，代码是自己写的。
 - 照相馆「手机里画」表情（先抹平再画闭眼线 / 嘴型，嘴的大小比例、颜色）：照 RuiC-2D（HRuiCcc/RuiC-2D，MIT）的 tools/art.py 本地绘制改写成网页版。
