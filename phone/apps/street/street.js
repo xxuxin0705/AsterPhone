@@ -24,7 +24,7 @@ const SKY = [['time', '按时间', 'moments'], ['mode', '跟随深浅色', 'eye'
 // 大头贴机、娃娃机招牌上的小灯泡：一组里一半一半轮着亮，一半画在一个元素上
 const BULBS = [[1620, 1410, 1980, 1466, [1648, 1692, 1735, 1779, 1822, 1865, 1909, 1952].map(x => [x, 1438])], [2233, 1349, 2569, 1448, [2261, 2301, 2341, 2381, 2421, 2461, 2501, 2541].flatMap(x => [[x, 1377], [x, 1420]])]];
 const bulbs = half => BULBS.map(([x0, y0, x1, y1, b]) => `<i class="st-bulb" style="${at(x0, y0, x1, y1)};background:${b.filter((_, i) => i % 2 === half).map(([x, y]) => `radial-gradient(circle .55cqw at ${(x - x0) / W * 100}cqw ${(y - y0) / W * 100}cqw, #fffbe0 18%, rgba(255, 226, 130, .75) 38%, rgba(255, 214, 90, 0) 70%)`)}"></i>`).join('');
-const img = (name, cls = '', style = '') => `<img class="${cls}" src="${BASE}${name}.webp?2" alt="" draggable="false" style="${style}">`;   // ?2：夜里的图换过，别拿到手机里留着的旧图
+const img = (name, cls = '', style = '') => `<img class="${cls}" src="${BASE}${name}.webp?3" alt="" draggable="false" style="${style}">`;   // ?3：夜里的图换过，别拿到手机里留着的旧图
 const scene = n => `<div class="st-px"><div class="st-trees">${img('trees' + n)}</div>${[1, 2, 3].map(i => img(`street-${i}${n}`, 'st-bg is-' + i)).join('')}${STOPS.map(x => `<i class="st-stop" style="left:${x / W * 100}%"></i>`).join('')}
 ${bulbs(0)}${bulbs(1)}
 ${Object.entries(SHOPS).map(([k, [name, b]]) => `<button class="st-hot" data-x="${k}" aria-label="${name}" style="${at(...b)}"></button>`).join('')}

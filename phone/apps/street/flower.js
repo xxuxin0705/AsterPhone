@@ -177,8 +177,8 @@ export async function openFlower(night) {
   const tabs = h('div.fl-tabs', { role: 'tablist' }, SHELF.map(([name], k) => h('button', { role: 'tab', onclick: () => show(k) }, name)));
   const [p, art] = room('flower-shop', '花店', 'shop', night, tabs);
   const shelves = SHELF.map(([, list], k) => h('div.fl-shelf', { style: { backgroundImage: `url("${BASE}shelf${k}.webp")` } }, list.map(([i, x, y]) => h('button.fl-pot', { 'aria-label': (k ? F : V)[i][0], style: { transform: at(x - 130, y - 330) }, onclick: e => (k ? pick(i, x, y, e.currentTarget) : vase(i)) }, h('span', (k ? F : V)[i][0])))));
-  const paper = h('div.fl-paper'), mini = h('canvas.fl-mini'), knot = h('i.fl-knot'), line = h('p.fl-line'), go = h('button.fl-btn.is-main.fl-go'), wipe = h('button.fl-btn.fl-more', { onclick: clear }, '清空'), list = h('button.fl-btn.fl-more.is-list', { onclick: chosen }, '已选'), words = h('button.fl-words', { onclick: book }, '花语');
-  art.append(...shelves, paper, knot, mini, line, go, wipe, list, words); const laid = new Map();
+  const paper = h('div.fl-paper'), mini = h('canvas.fl-mini'), knot = h('i.fl-knot'), line = h('p.fl-line'), go = h('button.fl-btn.is-main.fl-go'), wipe = h('button.fl-btn.fl-more', { onclick: clear }, '清空'), list = h('button.fl-btn.fl-more.is-list', { onclick: chosen }, '已选');
+  art.append(...shelves, paper, knot, mini, line, go, wipe, list); p.el.querySelector('.as-navbar__title').after(h('button.fl-words', { onclick: book }, '花语')); const laid = new Map();
   function show(k) {
     tab = k; [...tabs.children].forEach((b, n2) => { b.classList.toggle('is-on', n2 === k); b.setAttribute('aria-selected', n2 === k); }); shelves.forEach((s, n2) => s.classList.toggle('is-on', n2 === k));
     art.classList.toggle('is-vase', !k); last = ''; tell();

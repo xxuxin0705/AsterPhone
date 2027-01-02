@@ -53,6 +53,7 @@ t_ = G(nl, 1)*.6+G(d, 3)*.35+wob; HC = mix(np.broadcast_to(hx('#8cc078'), (H, W,
 if not NIGHT: img = mix(img, hx('#fff3c4'), ss(.5, 1., lum(E))*.8)
 elif not CAT:   # 夜里：原来的颜色往月光蓝靠一点再压暗（不整片乘紫，黄的会变灰褐）；灯光平滑地晕开，从月光蓝先过一道粉再到暖黄，中间不发灰
     D2 = den(D, .5); wl = np.clip(D2[..., 0]-D2[..., 2]*.55, 0, None); wl = np.log1p(G(wl, 5)*6)*.5+np.log1p(G(wl, 22)*6)*.5; wl = np.clip(wl/np.percentile(wl[near > 0], 92), 0, 1.15)
+    wl = wl+(.85*np.exp(-(((np.arange(W)[None]-1683)/105)**2+((np.arange(H)[:, None]-806)/110)**2)/2)*ss(695, 715, np.arange(H)[:, None])).astype('f')   # 屋檐以上照不到。墙上小熊那幅画，旁边没灯，单独打一束
     day_ = np.clip(np.where(gm[..., None] > .5, GC, np.where(hed[..., None] > 0, HC, c)), 0, 1); grn = G(np.maximum(gm, hed), .5); moon = day_*.62+lum(day_)[..., None]*hx('#b9c4ff')*.38
     hot = ss(.08, .42, day_[..., 0]-day_[..., 2])*(1-grn); tone = mix(np.broadcast_to(hx('#8188d2'), day_.shape), hx('#a67bab'), hot); moon = mix(moon, day_, hot*.8); tone = mix(tone, mix(np.broadcast_to(hx('#a6a4e6'), day_.shape), hx('#d79fb4'), hot), flo*.9)   # 黄、橙、红的配玫瑰色的夜色，配蓝的会发灰；花亮一点
     base_ = mix(moon*tone, (day_*.8+lum(day_)[..., None]*hx('#b9c4ff')*.2)*hx('#5a96ac'), grn); rose = day_*hx('#dba6bd'); warm = np.clip(day_*hx('#ffe6c4')*1.02, 0, 1)
