@@ -40,7 +40,9 @@ base = cv2.medianBlur((lum(alb) < .03).astype('uint8'), 5) > 0; cs = srgb(np.cli
 # 颜色：粉嫩一点，黑的变成暖棕
 hsv = cv2.cvtColor(np.clip(a, 0, 1).astype('f'), cv2.COLOR_RGB2HSV); s_, v_ = hsv[..., 1], hsv[..., 2]; hsv[..., 1] = s_*np.where(s_ > .5, .74, .86); hsv[..., 2] = 1-(1-v_)*.52; c = cv2.cvtColor(hsv, cv2.COLOR_HSV2RGB); dk = 1-ss(.10, .30, lum(a)); c = mix(c, hx('#7d6a70')+a*.35, dk*.85); w_ = (1-ss(.06, .18, a.max(-1)-a.min(-1)))*ss(.6, .8, lum(a)); c = mix(c, np.broadcast_to(hx('#fffaf3'), c.shape), w_*.75)
 # 影子：一块平平的，边上软一点，同色系深一档
-wob = noise(16, 14, 2, 3)*.035; l = G(d, 1.6)+wob; l = l if WHAT != 'room' else G(d, 3)+wob*.5; sh = (1-ss(.24, .34, l))*(.7 if WHAT == 'room' else 1); fs = 1-ss(.06, .2, G(nl, 1.5)+wob); S_ = np.maximum(sh*.9, fs*.55); S_ = np.where(cat > 0, S_*.35, S_)*(0 if NIGHT and not CAT else 1); cw = c*hx('#dfd3d9'); cw = c*np.array([.93, .90, .955], 'f')*(1-.0); img = mix(c, cw, S_); hi = (0 if NIGHT else 1)*ss(.74, .82, G(nl, 1.2)+wob)*(1-sh)*(1-w_); img = mix(img, 1-(1-img)*.72, hi*.55)
+wob = noise(16, 14, 2, 3)*.035; l = G(d, 1.6)+wob; sh = 1-ss(.24, .34, l)
+if WHAT == 'room': sh = (1-ss(.10, .46, G(d, 9)))*.7   # 屋里的影子软一点，不掺噪点，不然墙上像水渍
+fs = 1-ss(.06, .2, G(nl, 1.5)+wob); S_ = np.maximum(sh*.9, fs*.55); S_ = np.where(cat > 0, S_*.35, S_)*(0 if NIGHT and not CAT else 1); cw = c*hx('#dfd3d9'); cw = c*np.array([.93, .90, .955], 'f')*(1-.0); img = mix(c, cw, S_); hi = (0 if NIGHT else 1)*ss(.74, .82, G(nl, 1.2)+wob)*(1-sh)*(1-w_); img = mix(img, 1-(1-img)*.72, hi*.55)
 # 草地：浅绿打底，几大块深绿影子，几撮小草
 gr_ = ((N[..., 2] > .9) & (a[..., 1] > a[..., 0]*1.15) & (a[..., 1] > a[..., 2]*1.3) & (WHAT == 'street') & (IX == 0) & (np.arange(H)[:, None] > H*.77)).astype('f'); gm = G(cv2.morphologyEx(gr_, cv2.MORPH_CLOSE, np.ones((3, 3))), .5); yn = noise(230, 48, 95, 2)+noise(16, 9, 93, 2)*.10; gd = ss(-.02, .05, yn)
 GC = mix(np.broadcast_to(hx('#c3e992'), (H, W, 3)), hx('#9ccc7a'), gd*.85); GC = mix(GC, hx('#86bd6c'), sh*(.0 if NIGHT else .8)); img = mix(img, GC, gm); tuft = np.zeros((H, W), 'uint8'); r = np.random.default_rng(4)

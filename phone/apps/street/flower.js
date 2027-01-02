@@ -154,7 +154,7 @@ let fresh = () => {};   // 现在开着的那页怎么按最新的花重画（�
 
 /* ---------- 两页都用的 ---------- */
 const at = (x, y) => `translate(calc(var(--u) * ${x.toFixed(1)}), calc(var(--u) * ${y.toFixed(1)}))`;
-const img = (n, cls) => h('img' + cls, { src: BASE + n + '.webp', alt: '', draggable: 'false' });
+const img = (n, cls) => h('img' + cls, { src: BASE + n + '.webp?2', alt: '', draggable: 'false' });
 const copy = (el, src) => { el.width = src.width; el.height = src.height; el.getContext('2d').drawImage(src, 0, 0); return el; };
 const ready = n => img(n, '').decode(), early = n => ready(n).catch(() => {});
 /** 等图：半秒还没好才挂「正在开门」，能取消；没下载下来说一声。回 true 是好了 */
@@ -176,7 +176,7 @@ export async function openFlower(night) {
   let tab = f.stems.length || f.picks.length ? 1 : 0, last = '';
   const tabs = h('div.fl-tabs', { role: 'tablist' }, SHELF.map(([name], k) => h('button', { role: 'tab', onclick: () => show(k) }, name)));
   const [p, art] = room('flower-shop', '花店', 'shop', night, tabs);
-  const shelves = SHELF.map(([, list], k) => h('div.fl-shelf', { style: { backgroundImage: `url("${BASE}shelf${k}.webp")` } }, list.map(([i, x, y]) => h('button.fl-pot', { 'aria-label': (k ? F : V)[i][0], style: { transform: at(x - 130, y - 330) }, onclick: e => (k ? pick(i, x, y, e.currentTarget) : vase(i)) }, h('span', (k ? F : V)[i][0])))));
+  const shelves = SHELF.map(([, list], k) => h('div.fl-shelf', { style: { backgroundImage: `url("${BASE}shelf${k}.webp?2")` } }, list.map(([i, x, y]) => h('button.fl-pot', { 'aria-label': (k ? F : V)[i][0], style: { transform: at(x - 130, y - 330) }, onclick: e => (k ? pick(i, x, y, e.currentTarget) : vase(i)) }, h('span', (k ? F : V)[i][0])))));
   const paper = h('div.fl-paper'), mini = h('canvas.fl-mini'), knot = h('i.fl-knot'), line = h('p.fl-line'), go = h('button.fl-btn.is-main.fl-go'), wipe = h('button.fl-btn.fl-more', { onclick: clear }, '清空'), list = h('button.fl-btn.fl-more.is-list', { onclick: chosen }, '已选');
   art.append(...shelves, paper, knot, mini, line, go, wipe, list); p.el.querySelector('.as-navbar__title').after(h('button.fl-words', { onclick: book }, '花语')); const laid = new Map();
   function show(k) {
