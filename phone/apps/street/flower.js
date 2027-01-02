@@ -310,7 +310,7 @@ async function openDesk(night, f) {
   }
   function spread() { const [d, x, y] = span(), k = pinch.k * d / pinch.d; if (pinch.s) { Object.assign(pinch.s, { k: clamp(k, .4, 2.2), x: pinch.x, y: pinch.y }); fit(pinch.s, f); place(pinch.s); } else { const z = clamp(k, 1, 3); look(z, x - pinch.x * z, y - pinch.y * z); } }
   const raise = s => { const d = dom.get(s); (d.out ? over : layerOf(s)).append(...[d.halo, d.el].filter(Boolean)); lines.append(d.g); if (s.u) heads.append(d.up ||= h('canvas')); else if (d.up) { d.up.remove(); d.up = null; } };
-  const restack = list => { stack(f, list); list.forEach(s => { raise(s); if (s.u) place(s); }); }, front = s => restack([...order(f).filter(q => q !== s), s]);
+  const restack = list => { stack(f, list); list.forEach(s => { raise(s); if (s.u) place(s); }); };
   /** 上移 / 下移一层：跳过挨不着的，直接挪过下一枝挨着的，不然点了看不出变化 */
   function shift(s, up) {
     const list = order(f), at = list.indexOf(s), r = view.getBoundingClientRect(), u = r.width / 1260;
@@ -338,15 +338,15 @@ async function openDesk(night, f) {
       drag.s = f.picks.splice(n, 1)[0]; drag.dx = 0; drag.dy = -30; drag.s.x = x - VX; drag.s.y = y + drag.dy - rim(f); f.stems.push(drag.s); add(drag.s, true); art.setPointerCapture(e.pointerId); tell();
     }
     if (!drag.moved && Math.hypot(mx, my) < 8) return;
-    if (!drag.moved) { drag.moved = true; if (drag.s !== sel) front(drag.s); }   // 已经选中的不动层次，不然刚下移完一拖又跑到最上面
-    const s = drag.s, out = low[1] > TRAY - 30, { el } = dom.get(s); s.x = x + drag.dx - VX; s.y = y + drag.dy - rim(f); if (!out) fit(s, f);
-    drag.out = out; if (!!dom.get(s).out !== out) { dom.get(s).out = out; (out ? over : layerOf(s)).append(...[dom.get(s).halo, el].filter(Boolean)); } place(s);   // 在面板那块时浮到最上面，不被挡住
+    drag.moved = true;
+    const s = drag.s, out = low[1] > TRAY - 30; s.x = x + drag.dx - VX; s.y = y + drag.dy - rim(f); if (!out) fit(s, f);
+    drag.out = out; if (!!dom.get(s).out !== out) { dom.get(s).out = out; restack(order(f)); } place(s);   // 在面板那块时浮到最上面，不被挡住
   });
   const end = e => {
     fingers.delete(e.pointerId); if (pinch) { const s = pinch.s; pinch = null; if (drag?.id === e.pointerId) drag = null; if (s) save(); return; }
     if (drag?.id !== e.pointerId) return; const { s, i, moved, out } = drag; drag = null;
     if (!s) { if (e.type !== 'pointerup') return; if (i != null) { const n = f.picks.findLastIndex(q => q.i === i); if (n >= 0) { const q = f.picks.splice(n, 1)[0], k = f.stems.length; spot(q, k); f.stems.push(q); add(q); restack(order(f)); pop(q); change(); } } else if (sel && !moved && !e.target.closest('.fl-panel')) choose(null); return; }
-    if (out) { drop(s); f.picks.push(s); if (sel === s) sel = null; change(); } else if (moved) { if (i != null) change(); else { save(); tell(); } } else if (e.type === 'pointerup') { if (s !== sel) front(s); choose(s); save(); }
+    if (out) { drop(s); f.picks.push(s); if (sel === s) sel = null; change(); } else if (moved) { if (i != null) change(); else { save(); tell(); } } else if (e.type === 'pointerup') choose(s);
   };
   art.addEventListener('pointerup', end); art.addEventListener('pointercancel', end);
   const pop = s => dom.get(s).el.animate([{ opacity: 0, scale: .6 }, { opacity: 1, scale: 1 }], { duration: 260, easing: 'cubic-bezier(.2, .8, .3, 1.2)' });
