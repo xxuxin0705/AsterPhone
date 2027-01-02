@@ -134,26 +134,34 @@ function bend(s, f) {
 const order = f => [...f.stems.filter(s => RODS[s.i] && !s.u), ...f.stems.filter(s => !RODS[s.i] || s.u)];
 /** 按这个先后重新排：排在圆的花后面的长枝记上 u */
 function stack(f, list) { let seen = false; list.forEach(s => { if (!RODS[s.i]) seen = true; else if (seen) s.u = 1; else delete s.u; }); f.stems = list; }
-function drawBloom(x, s, px, py, a, im = bloom(s)) { const [mx, my] = mid(s.i), [w, H] = dim(s.i); x.save(); x.translate(px, py); x.rotate(a / 57.3); x.scale(size(s), size(s)); x.drawImage(im, -mx, -my, w, H); x.restore(); }
-function drawStem(x, s, d) { const [w, c, e] = rod(s.i), p = new Path2D(d); for (const [q, k] of [[e, w], [c, w - 5]]) { x.strokeStyle = q; x.lineWidth = k * size(s); x.stroke(p); } }
+function drawBloom(x, s, px, py, a, im = bloom(s)) { const [mx, my] = mid(s.i), [w, H] = dim(s.i); x.save(); x.translate(px, py); x.rotate(a / 57.3); x.scale(size(s), size(s)); x.globalAlpha = s.a ?? 1; x.drawImage(im, -mx, -my, w, H); x.restore(); }
+function drawStem(x, s, d) { x.globalAlpha = s.a ?? 1; const [w, c, e] = rod(s.i), p = new Path2D(d); for (const [q, k] of [[e, w], [c, w - 5]]) { x.strokeStyle = q; x.lineWidth = k * size(s); x.stroke(p); } x.globalAlpha = 1; }
 /** 挪到前面的长枝：瓶口以上的杆和花另画一张，盖在圆的花上；快到瓶口时淡掉，接着底下瓶子里那张（整枝放前面会跑到玻璃外面）。返回这张图放在哪 */
-function upper(s, f, b, c, halo) {
+function upper(s, f, b, c, halo, im) {
   const [mx, my] = mid(s.i), [w, H] = dim(s.i), k = size(s), a = b.a / 57.3, P = [[-mx, -my], [w - mx, -my], [-mx, H - my], [w - mx, H - my]].map(([x, y]) => [b.x + (x * cos(a) - y * sin(a)) * k, b.y + (x * sin(a) + y * cos(a)) * k]), end = top(f);
   const X = P.map(q => q[0]), nw = V[f.v][5] * VK, x0 = Math.floor(Math.min(...X, VX - nw)) - 16, x1 = Math.max(...X, VX + nw) + 16, y0 = Math.floor(Math.min(end - 1, ...P.map(q => q[1]))) - 16, x = c.getContext('2d');
   c.width = Math.ceil(x1 - x0); c.height = end - y0; x.translate(-x0, -y0);
-  if (halo) { const d = new Path2D(b.d); x.strokeStyle = '#fff'; x.lineWidth = (rod(s.i)[0] + 9) * k; x.stroke(d); x.save(); x.translate(b.x, b.y); x.rotate(a); x.scale(k, k); x.drawImage(halo, -mx - RING, -my - RING, halo.width / Q, halo.height / Q); x.restore(); }
-  drawStem(x, s, b.d); drawBloom(x, s, b.x, b.y, b.a);
+  if (halo) { edge(x, s, b); drawRing(x, s, b, halo); }
+  drawStem(x, s, b.d); drawBloom(x, s, b.x, b.y, b.a, im);
   const g = x.createLinearGradient(0, end - 90, 0, end); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); x.globalCompositeOperation = 'destination-out'; x.fillStyle = g; x.fillRect(x0, end - 90, x1 - x0, 90);
   return [x0, y0];
 }
+/** 选中的白边：杆底下垫一条粗一点的白线，花后面垫描好的那圈 */
+const edge = (x, s, b) => { x.strokeStyle = '#fff'; x.lineWidth = (rod(s.i)[0] + 9) * size(s); x.stroke(new Path2D(b.d)); };
+const drawRing = (x, s, b, c) => { const [mx, my] = mid(s.i); x.save(); x.translate(b.x, b.y); x.rotate(b.a / 57.3); x.scale(size(s), size(s)); x.drawImage(c, -mx - RING, -my - RING, c.width / Q, c.height / Q); x.restore(); };
 function drawVase(x, f, k, o) { const [, w, H, cx] = V[f.v]; x.globalAlpha = o; x.drawImage(glass(f, k), VX - cx * VK, top(f), w * VK, H * VK); x.globalAlpha = 1; }
-function drawAll(x, f) {
-  drawVase(x, f, 2, f.o);
-  const all = order(f), g = all.map(s => bend(s, f)); all.forEach((s, n) => drawStem(x, s, g[n].d));
-  const draw = (s, b) => drawBloom(x, s, b.x, b.y, b.a); all.forEach((s, n) => RODS[s.i] && draw(s, g[n]));
-  drawVase(x, f, 0, 1 - f.o * .85); drawVase(x, f, 1, f.o); all.forEach((s, n) => { if (!RODS[s.i]) draw(s, g[n]); else if (s.u) { const c = canvas(1, 1)[0], q = upper(s, f, g[n], c); x.drawImage(c, ...q); } });   // 带长杆的插在瓶子里，玻璃要盖在它前面
-  if (f.rb) { const y = top(f) + V[f.v][8] * VK, w = V[f.v][9] * VK + 4; x.drawImage(band(f), VX - w * 1.04, y - 28, w * 2.08, 60); x.drawImage(bow(f), knotAt(f, w), y - RIB[f.rb][3]); }
+/** 整瓶怎么画，一步一步按先后列出来：[哪枝（瓶子丝带没有）, 怎么画]。sel / halo：选中的那枝和它的白边；out：拖到面板上那枝，只画花不画杆；face：花的图从哪拿 */
+let scratch;
+function steps(f, { sel, halo, out, face = bloom } = {}) {
+  const all = order(f), memo = new Map(), at = s => { if (!memo.has(s)) memo.set(s, s === out ? { x: VX + s.x, y: rim(f) + s.y, a: 0, d: '' } : bend(s, f)); return memo.get(s); };
+  const stem = s => [s, x => { if (s === sel) edge(x, s, at(s)); drawStem(x, s, at(s).d); }], head = s => [s, x => { const b = at(s); if (s === sel) drawRing(x, s, b, halo); drawBloom(x, s, b.x, b.y, b.a, face(s)); }];
+  const lift = s => [s, x => { if (s === out) return; const q = upper(s, f, at(s), scratch ||= canvas(1, 1)[0], s === sel && halo, face(s)); x.drawImage(scratch, ...q); }];
+  return [[null, x => drawVase(x, f, 2, f.o)], ...all.map(stem), ...all.filter(s => RODS[s.i]).map(head),
+    [null, x => { drawVase(x, f, 0, 1 - f.o * .85); drawVase(x, f, 1, f.o); }],   // 带长杆的插在瓶子里，玻璃要盖在它前面
+    ...all.filter(s => !RODS[s.i] || s.u).map(s => (RODS[s.i] ? lift(s) : head(s))),
+    [null, x => { if (!f.rb) return; const y = top(f) + V[f.v][8] * VK, w = V[f.v][9] * VK + 4; x.drawImage(band(f), VX - w * 1.04, y - 28, w * 2.08, 60); x.drawImage(bow(f), knotAt(f, w), y - RIB[f.rb][3]); }]];
 }
+const drawAll = (x, f, o) => steps(f, o).forEach(([, go]) => go(x));
 /** 剪掉四周空的，最长边缩到 max */
 function trim(cv, max) {
   const w = cv.width, H = cv.height, a = cv.getContext('2d').getImageData(0, 0, w, H).data; let l = w, t = H, r = 0, b = 0;
@@ -245,7 +253,7 @@ export async function openFlower(night) {
 }
 
 /* ---------- 插花 ---------- */
-const RING = 10, NS = 'http://www.w3.org/2000/svg', svg = (t, a) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); return e; };
+const RING = 10, LOW = 2300;   // 白边多粗；画布画到多低（再往下是面板）
 async function openDesk(night, f) {
   const from = nav.top();
   if (opening) return; opening = true; const ok = await fetchAll([need(f), ready('desk' + (night ? '-n' : ''))]); opening = false; if (!ok || nav.top() !== from) return;
@@ -253,40 +261,55 @@ async function openDesk(night, f) {
     const last = f.stems; if (f.old && last.length) { f.stems = []; toast('上次那瓶清空了', { label: '撤销', fn: () => { f.stems.unshift(...last); save(); fresh(); } }); }
     f.old = false; save();
   }
-  const [p, art] = room('flower-desk', '插花', 'desk', night, navBtn('undo', '都拿下来', () => { if (!f.stems.length || drag || pinch) return; f.stems.forEach(s => delete s.u); f.picks.push(...f.stems); f.stems = []; heads.replaceChildren(); deep.replaceChildren(); lines.replaceChildren(); dom.clear(); choose(null); save(); }));
-  const layer = k => h('canvas.fl-glass', { dataset: { k } }), back = layer(2), clear = layer(0), solid = layer(1), heads = h('div.fl-heads'), deep = h('div.fl-heads'), layerOf = s => (RODS[s.i] ? deep : heads), lines = svg('svg', { class: 'fl-lines', viewBox: '0 0 1260 2800' });
-  const sash = h('canvas.fl-sash'), knot = h('canvas.fl-sash'), hint = h('p.fl-hint', '把花拖进瓶子里'), panel = h('div.fl-panel'), dom = new Map();
+  const [p, art] = room('flower-desk', '插花', 'desk', night, navBtn('undo', '都拿下来', () => { if (!f.stems.length || drag || pinch) return; f.stems.forEach(s => delete s.u); f.picks.push(...f.stems); f.stems = []; choose(null); save(); }));
+  const hint = h('p.fl-hint', '把花拖进瓶子里'), panel = h('div.fl-panel');
   let tab = f.stems.length || f.picks.length ? 0 : 1, sel = null, drag = null;
-  const view = h('div.fl-view', art.firstChild, back, lines, deep, clear, solid, heads, sash, knot), over = h('div.fl-view.fl-heads'), whole = h('button.fl-btn.fl-whole', { hidden: true, onclick: () => look(1, 0, 0) }, '还原');
+  // 整瓶花只有这一张画布，变了就整张重画。一枝一张画布叠起来的话，动一枝旁边的在手机上会空一帧
+  const pic = h('canvas.fl-pic'), x = pic.getContext('2d'), fly = h('canvas.fl-fly'), view = h('div.fl-view', art.firstChild, pic), over = h('div.fl-view', fly), whole = h('button.fl-btn.fl-whole', { hidden: true, onclick: () => { look(1, 0, 0); sharp(); } }, '还原');
   art.append(view, hint, whole, panel, over,
     h('button.fl-btn.is-left', { onclick: () => auto() }, '帮我插'), h('button.fl-btn.is-main.is-right', { onclick: () => done(f).catch(e => { toast('没弄成：' + e.message); log('error', '花店', e.message, e); }) }, '插好了'));
 
-  const fade = () => { back.style.opacity = solid.style.opacity = f.o; clear.style.opacity = 1 - f.o * .85; };
-  const box = (el, x, y, w) => { el.style.width = `calc(var(--u) * ${w})`; el.style.transform = at(x, y); };
-  function vase() { const [, w, , cx] = V[f.v]; for (const c of [back, clear, solid]) { copy(c, glass(f, +c.dataset.k)); box(c, VX - cx * VK, top(f), w * VK); } fade(); ribbon(); f.stems.forEach(s => { fit(s, f); place(s); }); }
-  function ribbon() {
-    sash.hidden = knot.hidden = !f.rb; if (!f.rb) return;
-    const y = top(f) + V[f.v][8] * VK, w = V[f.v][9] * VK + 4; copy(sash, band(f)); copy(knot, bow(f)); box(sash, VX - w * 1.04, y - 28, w * 2.08); sash.style.height = 'calc(var(--u) * 60)'; box(knot, knotAt(f, w), y - RIB[f.rb][3], RIB[f.rb][0]);
+  /* 花的图染好、缩到屏幕上那么大，留着用 */
+  const kept = new Map(), face = s => {
+    const q = Math.min(Q, R * Math.ceil(size(s) * 2) / 2), k = [s.i, s.c, q].join('|'); if (kept.has(k)) return kept.get(k);
+    if (kept.size > f.stems.length + 12) kept.clear(); const b = bloom(s), [w, H] = dim(s.i); kept.set(k, q > Q * .9 ? b : small(b, Math.round(Math.max(w, H) * q))); return kept.get(k);
+  };
+  const trip = new Map(); let R = 0, M = 0, due = 0, halo = null, hold = null;   // M：宽屏上两边多画出去多少
+  /** 正在飞过去的：现在飞到哪了 */
+  const shown = s => { const o = trip.get(s); if (!o) return s; const e = (performance.now() - o.t) / 300, q = 1 - (1 - e) ** 3, mix = (a, b) => a + (b - a) * q; if (e >= 1) { trip.delete(s); return s; } return { ...s, x: mix(o.x, s.x), y: mix(o.y, s.y), r: mix(o.r || 0, s.r || 0), k: mix(size(o), size(s)), a: mix(o.a ?? 1, 1) }; };
+  function paint() {
+    due = 0; if (sel && halo?.i !== sel.i) halo = { i: sel.i, c: ring(sel) };
+    const now = trip.size ? { ...f, stems: f.stems.map(shown) } : f; if (trip.size) later();
+    const s = !trip.size && (pinch ? pinch.s : drag?.moved && drag.s), list = steps(now, { sel, halo: halo?.c, out: drag?.out && drag.s, face }); x.setTransform(R, 0, 0, R, M * R, 0);
+    if (!s) { hold = null; x.clearRect(-M, 0, 1260 + M * 2, LOW + 1); return list.forEach(([, go]) => go(x)); }
+    // 手里正拿着一枝：别的花拍成几张底图（它前面的、后面的），只重画它和它扫过的那块
+    if (hold?.s !== s) {
+      hold = { s, back: [], box: [-M, 0, 1260 + M, LOW] }; let y = null;
+      for (const [q, go] of list) { if (q === s) { y = null; continue; } if (!y) { const c = h('canvas', { width: pic.width, height: pic.height }); y = c.getContext('2d'); y.setTransform(R, 0, 0, R, M * R, 0); hold.back.push(c); } go(y); }
+    }
+    const [w, H] = dim(s.i), far = Math.hypot(w, H) * size(s) + 30, X = VX + s.x, Y = rim(f) + s.y, box = [Math.min(X - far, VX - 200), Y - far, Math.max(X + far, VX + 200), LOW], old = hold.box; hold.box = box;
+    const l = Math.max(0, Math.floor((Math.min(box[0], old[0]) + M) * R)), u = Math.max(0, Math.floor(Math.min(box[1], old[1]) * R)), ri = Math.ceil((Math.max(box[2], old[2]) + M) * R); let k = 0, mine = false;   // 对齐到整个像素，不然边上会留细线
+    const raw = go => { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); go(); x.restore(); };
+    x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.beginPath(); x.rect(l, u, ri - l, pic.height - u); x.clip(); x.clearRect(l, u, ri - l, pic.height - u); x.setTransform(R, 0, 0, R, M * R, 0);
+    for (const [q, go] of list) { if (q === s) { go(x); mine = false; } else if (!mine) { mine = true; raw(() => x.drawImage(hold.back[k++], 0, 0)); } }
+    x.restore();
   }
-  function place(s) {
-    const { el, g, halo, out } = dom.get(s), b = out ? { x: VX + s.x, y: rim(f) + s.y, a: 0, d: '' } : bend(s, f), [mx, my] = mid(s.i), turn = ` rotate(${b.a.toFixed(1)}deg) scale(${size(s)})`, w = rod(s.i)[0];
-    el.style.transform = at(b.x - mx, b.y - my) + turn; if (halo) halo.style.transform = at(b.x - mx - RING, b.y - my - RING) + turn;
-    if (s.u) { const { up } = dom.get(s); up.hidden = !!out; if (!out) { const [x, y] = upper(s, f, b, up, halo); box(up, x, y, up.width); } }
-    [...g.children].forEach((q, n) => { q.setAttribute('d', b.d); q.setAttribute('stroke-width', [w + 9, w, w - 5][n + 3 - g.children.length] * size(s)); });
+  const later = () => { due ||= requestAnimationFrame(paint); };
+  /** 画布多细：跟屏幕一样细，放大了再细一点 */
+  function sharp() {
+    const { clientWidth: W, clientHeight: H } = from.el, w = Math.max(.45 * H, Math.min(W, .57 * H)) || 420, k = Math.min(1.5, clamp(w * devicePixelRatio / 1260, .5, 1.5) * now.k);   // w：.fl-art 的宽，和样式里一样算
+    if (k !== R) { R = k; M = clamp((W / w - 1) * 630, 0, 400); pic.width = Math.round((1260 + M * 2) * R); pic.height = Math.round(LOW * R); pic.style.cssText = `left: calc(var(--u) * ${-M}); width: calc(var(--u) * ${1260 + M * 2})`; } paint();
   }
-  function pin(c, s, pad = 0) { const [mx, my] = mid(s.i), w = c.width / Q, H = c.height / Q; c.style.width = `calc(var(--u) * ${w})`; c.style.transformOrigin = `${(mx + pad) / w * 100}% ${(my + pad) / H * 100}%`; return c; }
-  function add(s, out) {
-    const c = pin(copy(canvas(1, 1)[0], bloom(s)), s), [, q, e] = rod(s.i), g = svg('g', {});
-    g.append(svg('path', { stroke: e }), svg('path', { stroke: q })); dom.set(s, { el: c, g, out }); raise(s); place(s);
-  }
+  pic.addEventListener('contextrestored', later);
+  const settle = () => { f.stems.forEach(s => fit(s, f)); later(); };   // 换了瓶子：每枝重新靠好
   /** 选中的白边：照花的样子往外描一圈（中间挖空），杆底下垫一条粗一点的白线 */
   function ring(s) {
     const [, , w, H] = F[s.i], r = 4 * Q, pad = RING * Q, shape = canvas(w, H), [c, x] = canvas(w + pad * 2, H + pad * 2); shape[1].drawImage(got['f' + s.i], 0, 0);
     for (let n = 0; n < 16; n++) x.drawImage(shape[0], pad + cos(n / 8 * Math.PI) * r, pad + sin(n / 8 * Math.PI) * r);
     x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'destination-out'; x.drawImage(shape[0], pad, pad); if (RODS[s.i]) x.clearRect(0, pad + H - 3 * Q, c.width, c.height);   // 杆底不封口，不然接头处横着一道白
-    return pin(c, s, RING);
+    return c;
   }
-  function drop(s) { const d = dom.get(s); d.el.remove(); d.g.remove(); d.halo?.remove(); d.up?.remove(); delete s.u; dom.delete(s); f.stems.splice(f.stems.indexOf(s), 1); }
+  function drop(s) { delete s.u; f.stems.splice(f.stems.indexOf(s), 1); later(); }
   const tell = () => { hint.hidden = !!f.stems.length || !f.picks.length; };
 
   /* 点中了哪枝：从最上面那枝往下找，按那一点透不透明算；手指粗，旁边一圈也算 */
@@ -294,7 +317,7 @@ async function openDesk(night, f) {
     const all = order(f);
     for (const [dx, dy] of [[0, 0], [16, 0], [-16, 0], [0, 16], [0, -16], [26, 26], [-26, 26], [26, -26], [-26, -26]])
       for (let n = all.length - 1; n >= 0; n--) {
-        const s = all[n], k = size(s), b = bend(s, f), [fx, fy] = mid(s.i), c = dom.get(s).el, a = -b.a / 57.3, ux = (x + dx - b.x) / k, uy = (y + dy - b.y) / k, px = (ux * cos(a) - uy * sin(a) + fx) * Q, py = (ux * sin(a) + uy * cos(a) + fy) * Q;
+        const s = all[n], k = size(s), b = bend(s, f), [fx, fy] = mid(s.i), c = face(s), a = -b.a / 57.3, ux = (x + dx - b.x) / k, uy = (y + dy - b.y) / k, Z = c.width / dim(s.i)[0], px = (ux * cos(a) - uy * sin(a) + fx) * Z, py = (ux * sin(a) + uy * cos(a) + fy) * Z;
         if (px >= 0 && py >= 0 && px < c.width && py < c.height && c.getContext('2d').getImageData(px, py, 1, 1).data[3] > 60) return s;
       }
     return null;
@@ -308,28 +331,16 @@ async function openDesk(night, f) {
     fingers.set(e.pointerId, where(e, art)); if (fingers.size !== 2) return fingers.size > 2;
     if (drag?.s && drag.out) return true; if (drag?.moved || (drag?.s && drag.i != null)) change(); drag = null; const [d, x, y] = span(); pinch = sel ? { d, s: sel, k: size(sel), x: sel.x, y: sel.y } : { d, k: now.k, x: (x - now.x) / now.k, y: (y - now.y) / now.k }; art.setPointerCapture(e.pointerId); return true;
   }
-  function spread() { const [d, x, y] = span(), k = pinch.k * d / pinch.d; if (pinch.s) { Object.assign(pinch.s, { k: clamp(k, .4, 2.2), x: pinch.x, y: pinch.y }); fit(pinch.s, f); place(pinch.s); } else { const z = clamp(k, 1, 3); look(z, x - pinch.x * z, y - pinch.y * z); } }
-  // 换前后只改 z-index：把画布拆下来再挂上，手机上会空一帧，所有花一起闪
-  const raise = s => {
-    const d = dom.get(s), to = d.out ? over : layerOf(s), z = order(f).indexOf(s); if (d.el.parentNode !== to) to.append(...[d.halo, d.el].filter(Boolean)); lines.append(d.g);
-    const made = s.u && !d.up; if (made) heads.append(d.up = h('canvas')); else if (!s.u && d.up) { d.up.remove(); d.up = null; }
-    for (const c of [d.halo, d.el, d.up]) if (c) c.style.zIndex = z; if (made) place(s);
-  };
-  const restack = list => { stack(f, list); list.forEach(raise); };
+  function spread() { const [d, x, y] = span(), k = pinch.k * d / pinch.d; if (pinch.s) { Object.assign(pinch.s, { k: clamp(k, .4, 2.2), x: pinch.x, y: pinch.y }); fit(pinch.s, f); later(); } else { const z = clamp(k, 1, 3); look(z, x - pinch.x * z, y - pinch.y * z); } }
   /** 上移 / 下移一层：挪到画面真的会变的那一层；没叠着的、叠着的地方被上面的花挡住的都跳过，不然点了看不出来 */
   function shift(s, up) {
-    const list = order(f), at = list.indexOf(s), [, x] = canvas(210, 467), small = new Map();
-    const piece = (q, draw, cut) => { const [c, y] = canvas(210, 467); y.scale(1 / 6, 1 / 6); if (cut) { y.rect(0, 0, 1260, top(f) - 45); y.clip(); } draw(y); return c; };
-    for (const q of list) { const b = bend(q, f), stem = y => drawStem(y, q, b.d), head = y => drawBloom(y, q, b.x, b.y, b.a, dom.get(q).el); small.set(q, { stem: piece(q, stem), head: piece(q, head), all: RODS[q.i] && piece(q, y => { stem(y); head(y); }, true) }); }
-    // 挪之前、挪之后各画一张小图（先后和 drawAll 一样），比一比变没变
-    const look = L => {
-      const put = (q, k) => x.drawImage(small.get(q)[k], 0, 0); let round = false; x.clearRect(0, 0, 210, 467);
-      L.forEach(q => put(q, 'stem')); L.forEach(q => RODS[q.i] && put(q, 'head')); L.forEach(q => { if (!RODS[q.i]) { round = true; put(q, 'head'); } else if (round) put(q, 'all'); }); return x.getImageData(0, 0, 210, 467).data;
-    };
+    const list = order(f), at = list.indexOf(s), [, y] = canvas(210, 467), tiny = new Map(); y.scale(1 / 6, 1 / 6);
+    const mini = q => { const k = q.i + '|' + (q.c || ''); if (!tiny.has(k)) tiny.set(k, small(face(q), 110)); return tiny.get(k); };
+    const look = L => { const now = { ...f, rb: 0 }; stack(now, L.map(q => ({ ...q }))); y.clearRect(0, 0, 1260, 2800); drawAll(y, now, { face: mini }); return y.getImageData(0, 0, 210, 467).data; };   // 挪之前、挪之后各画一张小图，比一比变没变
     const move = n => { const L = list.filter(q => q !== s); L.splice(n, 0, s); return L; }, was = look(list);
     const seen = n => { const a = look(move(n)); let k = 0; for (let i = 0; i < a.length; i += 4) k += Math.abs(a[i] - was[i]) + Math.abs(a[i + 1] - was[i + 1]) + Math.abs(a[i + 2] - was[i + 2]) > 60; return k > 7; };
     let n = at; do n += up ? 1 : -1; while (list[n] && !seen(n)); if (!list[n]) return toast(up ? '已经在最上面了' : '已经在最下面了');
-    restack(move(n)); save();
+    stack(f, move(n)); later(); save();
   }
   art.addEventListener('pointerdown', e => {
     if (e.target.closest('.fl-btn')) return; const other = drag && drag.id !== e.pointerId; const [x, y] = where(e), t = e.target.closest('.fl-thumb[data-i]');
@@ -344,21 +355,22 @@ async function openDesk(night, f) {
     if (!drag.s) {   // 从下面那排往上拖出来
       if (my > -14 || Math.abs(mx) > -my * 1.6) return;
       const n = f.picks.findLastIndex(s => s.i === drag.i); if (n < 0) return;
-      drag.s = f.picks.splice(n, 1)[0]; drag.dx = 0; drag.dy = -30; drag.s.x = x - VX; drag.s.y = y + drag.dy - rim(f); f.stems.push(drag.s); add(drag.s, true); art.setPointerCapture(e.pointerId); tell();
+      drag.s = f.picks.splice(n, 1)[0]; drag.dx = 0; drag.dy = -30; drag.s.x = x - VX; drag.s.y = y + drag.dy - rim(f); f.stems.push(drag.s); art.setPointerCapture(e.pointerId); tell();
     }
     if (!drag.moved && Math.hypot(mx, my) < 8) return;
     drag.moved = true;
     const s = drag.s, out = low[1] > TRAY - 30; s.x = x + drag.dx - VX; s.y = y + drag.dy - rim(f); if (!out) fit(s, f);
-    drag.out = out; if (!!dom.get(s).out !== out) { dom.get(s).out = out; restack(order(f)); } place(s);   // 在面板那块时浮到最上面，不被挡住
+    if (out && !drag.out) { copy(fly, face(s)); fly.style.width = `calc(var(--u) * ${F[s.i][2] / Q})`; fly.style.transformOrigin = mid(s.i).map((v, n) => v / dim(s.i)[n] * 100 + '%').join(' '); }
+    drag.out = out; over.classList.toggle('is-on', out); if (out) fly.style.transform = `${at(VX + s.x - mid(s.i)[0], rim(f) + s.y - mid(s.i)[1])} scale(${size(s)})`; later();   // 拖到面板那块：另有一张浮在面板上面
   });
   const end = e => {
-    fingers.delete(e.pointerId); if (pinch) { const s = pinch.s; pinch = null; if (drag?.id === e.pointerId) drag = null; if (s) save(); return; }
-    if (drag?.id !== e.pointerId) return; const { s, i, moved, out } = drag; drag = null;
-    if (!s) { if (e.type !== 'pointerup') return; if (i != null) { const n = f.picks.findLastIndex(q => q.i === i); if (n >= 0) { const q = f.picks.splice(n, 1)[0], k = f.stems.length; spot(q, k); f.stems.push(q); add(q); restack(order(f)); pop(q); change(); } } else if (sel && !moved && !e.target.closest('.fl-panel')) choose(null); return; }
+    fingers.delete(e.pointerId); if (pinch) { const s = pinch.s; pinch = null; s ? later() : sharp(); if (drag?.id === e.pointerId) drag = null; if (s) save(); return; }
+    if (drag?.id !== e.pointerId) return; const { s, i, moved, out } = drag; drag = null; over.classList.remove('is-on'); later();
+    if (!s) { if (e.type !== 'pointerup') return; if (i != null) { const n = f.picks.findLastIndex(q => q.i === i); if (n >= 0) { const q = f.picks.splice(n, 1)[0], k = f.stems.length; spot(q, k); f.stems.push(q); glide([[q, { ...q, k: size(q) * .6, a: 0 }]]); change(); } } else if (sel && !moved && !e.target.closest('.fl-panel')) choose(null); return; }
     if (out) { drop(s); f.picks.push(s); if (sel === s) sel = null; change(); } else if (moved) { if (i != null) change(); else { save(); tell(); } } else if (e.type === 'pointerup') choose(s);
   };
   art.addEventListener('pointerup', end); art.addEventListener('pointercancel', end);
-  const pop = s => dom.get(s).el.animate([{ opacity: 0, scale: .6 }, { opacity: 1, scale: 1 }], { duration: 260, easing: 'cubic-bezier(.2, .8, .3, 1.2)' });
+  const glide = L => { const t = performance.now(); L.forEach(([s, o]) => trip.set(s, { ...o, t })); later(); };   // 从这些地方飞到现在的位置
   const change = () => { save(); tell(); if (tab === 0) draw(); };
 
   /* 点一下就插的、「帮我插」的位置：长枝在后面散开，圆的花绕着正中一圈圈往外 */
@@ -368,21 +380,29 @@ async function openDesk(night, f) {
     if (!f.picks.length && !f.stems.length) return toast('先去拿几枝花');
     await Promise.all([...new Set(f.picks.map(s => s.i))].map(i => load('f' + i)));
     if (drag || pinch || nav.top()?.el !== p.el) return; mark(null);
-    const all = [...f.stems, ...f.picks], tall = all.filter(s => F[s.i][5]).sort(() => Math.random() - .5), big = all.filter(s => !F[s.i][5]).sort((a, b) => F[b.i][2] - F[a.i][2] + Math.random() * 60 - 30), turn = Math.random() * 6, side = Math.random() < .5 ? -1 : 1, n = tall.length, wide = Math.min(1, .62 + big.length * .05, 420 / 118 / Math.sqrt(big.length || 1));
+    const was = [...f.stems.map(s => [s, { ...shown(s) }]), ...f.picks.map(s => [s, { a: 0 }])], all = [...f.stems, ...f.picks], tall = all.filter(s => F[s.i][5]).sort(() => Math.random() - .5), big = all.filter(s => !F[s.i][5]).sort((a, b) => F[b.i][2] - F[a.i][2] + Math.random() * 60 - 30), turn = Math.random() * 6, side = Math.random() < .5 ? -1 : 1, n = tall.length, wide = Math.min(1, .62 + big.length * .05, 420 / 118 / Math.sqrt(big.length || 1));
     tall.forEach((s, k) => { const u = n > 1 ? k / (n - 1) * 2 - 1 : .25 * side, tip = 700 + Math.min(12, big.length) * 14 + (1 - Math.abs(u)) * 190 + Math.random() * 70; lean(s, (u * Math.min(36, 8 + n * 5) + Math.random() * 6 - 3) / 57.3, tip - mid(s.i)[1] * size(s)); });
     big.forEach((s, k) => { const q = Math.sqrt(k + (big.length > 1 ? .4 : 0)), a = turn + k * 2.4; s.x = Math.cos(a) * q * 118 * wide; s.y = -215 - big.length * 6 + Math.sin(a) * q * 92 * wide; s.r = Math.round(Math.random() * 40 - 20); fit(s, f); });
     f.picks = []; stack(f, [...tall, ...big.reverse()].sort((a, b) => !RODS[a.i] - !RODS[b.i]));
-    [heads, deep].forEach(x => x.classList.add('is-moving')); f.stems.forEach(s => { if (dom.has(s)) { raise(s); place(s); } else { add(s); pop(s); } }); setTimeout(() => [heads, deep].forEach(x => x.classList.remove('is-moving')), 340); change(); choose(null);
+    glide(was.map(([s, o]) => [s, o.a === 0 ? { ...s, k: size(s) * .6, a: 0 } : o])); change(); choose(null);
   }
 
   /* ---------- 下面那块 ---------- */
-  const tabs = h('div.fl-sub', { role: 'tablist' }, ['花', '花瓶', '丝带'].map((n, k) => h('button', { role: 'tab', onclick: () => { tab = k; if (sel) { mark(null); } draw(); } }, n))), pane = h('div.fl-pane'); panel.append(tabs, pane);
-  function mark(s) {
-    const old = sel && dom.get(sel); if (old?.halo) { old.halo.remove(); old.halo = null; old.g.firstChild.remove(); if (sel.u) place(sel); }
-    sel = s; if (!s) return; const d = dom.get(s); d.halo = ring(s); d.halo.style.zIndex = d.el.style.zIndex; d.el.before(d.halo); d.g.prepend(svg('path', { stroke: '#fff' })); place(s);
+  const tabs = h('div.fl-sub', { role: 'tablist' }, ['花', '花瓶', '丝带'].map((n, k) => h('button', { role: 'tab', onclick: () => { tab = k; if (sel) { mark(null); } draw(); } }, n))), rest = h('div.fl-rest'), empty = h('p.fl-empty', '点一枝花可以换颜色、调大小'),
+    tray = h('div.fl-tray', h('button.fl-thumb.is-add', { onclick: e => { e.currentTarget.disabled = true; f.old = false; save(); nav.back(); } }, icon('plus', 22, 2), h('span', '加花')), empty); panel.append(tabs, h('div.fl-pane', tray, rest));
+  /** 手上还没插的：多了少了只动那一格，不整排重来 */
+  function refill() {
+    const kinds = [...new Set(f.picks.map(s => s.i))]; tray.querySelectorAll('[data-i]').forEach(b => kinds.includes(+b.dataset.i) || b.remove());
+    for (const i of kinds) {
+      const l = f.picks.filter(s => s.i === i), s = l[l.length - 1], c = String(s.c || ''); let b = tray.querySelector(`[data-i="${i}"]`);
+      if (!b) { b = h('button.fl-thumb', { dataset: { i }, 'aria-label': F[i][0] }, h('canvas'), h('em')); empty.before(b); }
+      if (b._c !== c) { b._c = c; copy(b.firstChild, small(bloom(s), 200)); } b.lastChild.textContent = '×' + l.length; b.lastChild.hidden = l.length < 2;
+    }
+    empty.hidden = !!kinds.length || !f.stems.length;
   }
+  function mark(s) { sel = s; later(); }
   function choose(s) { mark(s); if (s) tab = 0; if (tab === 0) draw(); tell(); }
-  function recolor(s, c) { s.c = c; copy(dom.get(s).el, bloom(s)); if (s.u) place(s); }
+  function recolor(s, c) { s.c = c; later(); }
   /** 一排颜色：纯色 / 渐变，最后一个自己调；选了只动那个圈 */
   function colors(cur, set, first, ends, extra) {
     const row = h('div.fl-dots'), same = (a, b) => String(a) === String(b), face = c => Array.isArray(c) ? `linear-gradient(${c})` : c;
@@ -396,28 +416,27 @@ async function openDesk(night, f) {
     fill(); return [h('div.fl-bar', segmented([[0, '纯色'], [1, '渐变']], mode, v => { mode = v; fill(); }), extra), row];
   }
   function thumb(c, attrs, n) { const k = copy(h('canvas'), c); return h('button.fl-thumb', attrs, k, n > 1 && h('em', '×' + n)); }
-  const small = (k, max) => { const c = canvas(Math.round(k.width * max / Math.max(k.width, k.height)), Math.round(k.height * max / Math.max(k.width, k.height))); c[1].drawImage(k, 0, 0, c[0].width, c[0].height); return c[0]; };
+  function small(k, max) { const c = canvas(Math.round(k.width * max / Math.max(k.width, k.height)), Math.round(k.height * max / Math.max(k.width, k.height))); c[1].imageSmoothingQuality = 'high'; c[1].drawImage(k, 0, 0, c[0].width, c[0].height); return c[0]; }
   async function draw() {
+    tray.classList.toggle('is-off', tab !== 0 || !!sel);
     [...tabs.children].forEach((b, k) => { b.classList.toggle('is-on', k === tab); b.setAttribute('aria-selected', k === tab); });
-    if (tab === 0 && sel) {
-      const s = sel; pane.replaceChildren(h('div.fl-bar', h('button.fl-link.fl-ret', { onclick: () => choose(null) }, icon('back', 16, 2.2), '返回'), h('b.fl-name', F[s.i][0], h('small', F[s.i][1])), h('div.fl-lift', h('button.fl-link', { onclick: () => shift(s, true) }, '上移'), h('button.fl-link', { onclick: () => shift(s, false) }, '下移'))), ...colors(s.c || null, c => { recolor(s, c); save(); }, null, F[s.i][5] ? ['上面', '下面'] : ['花心', '花边'],
+    if (tab === 0 && !sel) { rest.replaceChildren(); return refill(); }
+    if (tab === 0) {
+      const s = sel; rest.replaceChildren(h('div.fl-bar', h('button.fl-link.fl-ret', { onclick: () => choose(null) }, icon('back', 16, 2.2), '返回'), h('b.fl-name', F[s.i][0], h('small', F[s.i][1])), h('div.fl-lift', h('button.fl-link', { onclick: () => shift(s, true) }, '上移'), h('button.fl-link', { onclick: () => shift(s, false) }, '下移'))), ...colors(s.c || null, c => { recolor(s, c); save(); }, null, F[s.i][5] ? ['上面', '下面'] : ['花心', '花边'],
         h('button.fl-link', { onclick: () => { f.stems.forEach(q => q.i === s.i && recolor(q, s.c)); save(); } }, '同种一起换')));
-    } else if (tab === 0) {
-      const kinds = [...new Set(f.picks.map(s => s.i))], old = pane.querySelector('.fl-tray')?.scrollLeft || 0;
-      const tray = h('div.fl-tray', h('button.fl-thumb.is-add', { onclick: e => { e.currentTarget.disabled = true; f.old = false; save(); nav.back(); } }, icon('plus', 22, 2), h('span', '加花')), kinds.map(i => { const l = f.picks.filter(s => s.i === i); return thumb(small(bloom(l[l.length - 1]), 200), { dataset: { i }, 'aria-label': F[i][0] }, l.length); }), !kinds.length && f.stems.length > 0 && h('p.fl-empty', '点一枝花可以换颜色、调大小'));
-      pane.replaceChildren(tray); tray.scrollLeft = old;
     } else if (tab === 1) {
-      if (V.some((_, i) => !got['v' + i])) { pane.replaceChildren(); const r = await Promise.allSettled(V.map((_, i) => load('v' + i))); if (tab !== 1) return; if (r.some(x => x.status === 'rejected')) toast('有的瓶子没下载下来，再点一次「花瓶」'); }
-      const shape = h('div.fl-row', V.map((v, i) => got['v' + i] && thumb(small(faceOf(i), 200), { 'aria-label': v[0], class: 'fl-thumb' + (i === f.v ? ' is-on' : ''), onclick: e => { f.v = i; [...shape.children].forEach(b => b.classList.toggle('is-on', b === e.currentTarget)); vase(); save(); } })));
-      const [bar, row] = colors(f.vc, c => { f.vc = c; vase(); save(); }, undefined, ['上面', '下面']);
-      pane.replaceChildren(shape, h('div.fl-both', bar, row), h('label.fl-slide', h('span', '透明'), slider({ min: 0, max: 1, step: .01, value: f.o, onInput: v => { f.o = v; fade(); save(); } }), h('span', '不透明')));
+      if (V.some((_, i) => !got['v' + i])) { rest.replaceChildren(); const r = await Promise.allSettled(V.map((_, i) => load('v' + i))); if (tab !== 1) return; if (r.some(x => x.status === 'rejected')) toast('有的瓶子没下载下来，再点一次「花瓶」'); }
+      const shape = h('div.fl-row', V.map((v, i) => got['v' + i] && thumb(small(faceOf(i), 200), { 'aria-label': v[0], class: 'fl-thumb' + (i === f.v ? ' is-on' : ''), onclick: e => { f.v = i; [...shape.children].forEach(b => b.classList.toggle('is-on', b === e.currentTarget)); settle(); save(); } })));
+      const [bar, row] = colors(f.vc, c => { f.vc = c; later(); save(); }, undefined, ['上面', '下面']);
+      rest.replaceChildren(shape, h('div.fl-both', bar, row), h('label.fl-slide', h('span', '透明'), slider({ min: 0, max: 1, step: .01, value: f.o, onInput: v => { f.o = v; later(); save(); } }), h('span', '不透明')));
       shape.querySelector('.is-on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
     } else {
-      const kinds = h('div.fl-row', [0, 1, 2, 3, 4].map(k => h('button.fl-thumb' + (k === f.rb ? '.is-on' : ''), { 'aria-label': ['不要丝带', '小蝴蝶结', '长飘带', '右边单飘带', '左边单飘带'][k], onclick: () => { if (f.rb === k) return; f.rb = k; ribbon(); save(); draw(); } }, k ? copy(h('canvas'), small(dye('r' + k, 0, RIB[k][0], RIB[k][1], '#ffdbe4', .985), 200)) : h('span', '不要'))));
-      pane.replaceChildren(kinds, ...(f.rb ? [h('div.fl-both', ...colors(f.rc, c => { f.rc = c; ribbon(); save(); }, undefined, ['上面', '下面']))] : []));
+      const tint = h('div.fl-both', { hidden: !f.rb }, ...colors(f.rc, c => { f.rc = c; later(); save(); }, undefined, ['上面', '下面']));
+      const kinds = h('div.fl-row', [0, 1, 2, 3, 4].map(k => h('button.fl-thumb' + (k === f.rb ? '.is-on' : ''), { 'aria-label': ['不要丝带', '小蝴蝶结', '长飘带', '右边单飘带', '左边单飘带'][k], onclick: () => { f.rb = k; [...kinds.children].forEach((b, n) => b.classList.toggle('is-on', n === k)); tint.hidden = !k; later(); save(); } }, k ? copy(h('canvas'), small(dye('r' + k, 0, RIB[k][0], RIB[k][1], '#ffdbe4', .985), 200)) : h('span', '不要'))));
+      rest.replaceChildren(kinds, tint);
     }
   }
-  fresh = () => { f.stems.forEach(s => { if (!dom.has(s)) { fit(s, f); add(s); } }); restack(order(f)); tell(); draw(); }; f.stems.forEach(s => add(s)); vase(); draw(); tell(); nav.push(p.el);
+  fresh = () => { settle(); tell(); draw(); }; f.stems.forEach(s => fit(s, f)); sharp(); draw(); tell(); nav.push(p.el);
   p.el._onLeave = () => { if (drag?.s && drag.out) { drop(drag.s); f.picks.push(drag.s); save(); } drag = null; };   // 正往下拖着就被返回了：算拿下来
 }
 /** 瓶子那排的小图：半透明的样子，颜色用货架上那个 */

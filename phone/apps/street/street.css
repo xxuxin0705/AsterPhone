@@ -180,7 +180,7 @@
 .fl-paper { transition: opacity .2s; }
 .is-vase .fl-paper, .is-vase .fl-knot, .fl-art:not(.is-vase) .fl-mini { opacity: 0; visibility: hidden; }
 .fl-laid { position: absolute; left: 0; top: 0; transition: opacity .2s; }
-.fl-laid canvas { position: absolute; left: 0; top: 0; transition: transform .38s cubic-bezier(.3, .75, .3, 1); }
+.fl-laid canvas { will-change: transform; position: absolute; left: 0; top: 0; transition: transform .38s cubic-bezier(.3, .75, .3, 1); }
 .fl-laid i { position: absolute; left: 0; top: 0; width: calc(var(--u) * 600); height: calc(var(--u) * var(--w)); background: linear-gradient(var(--e) 20%, var(--c) 20% 80%, var(--e) 80%); transform-origin: 100% 50%; transition: transform .38s cubic-bezier(.3, .75, .3, 1), opacity .2s .2s; }
 .fl-laid.is-new canvas { transition: none; } .fl-laid.is-new i, .fl-laid.is-out { opacity: 0; }
 .fl-knot { width: calc(var(--u) * 42); height: calc(var(--u) * 42); transform: translate(calc(var(--u) * 886), calc(var(--u) * 2206)); border-radius: 50%; background: #ff9fb2; border: calc(var(--u) * 4) solid #c4687c; opacity: 0; transition: opacity .2s; }
@@ -205,9 +205,8 @@
 .fl-art > .fl-whole { left: auto; right: calc(var(--u) * 44); top: calc(var(--u) * 2080); width: auto; height: calc(var(--u) * 96); padding: 0 calc(var(--u) * 42); font-size: calc(var(--u) * 42); }
 .fl-try { display: grid; place-items: center; height: min(46vh, 380px); border-radius: 14px; background: linear-gradient(transparent calc(100% - 1px), #d9d3e6 0) 0 0 / 100% 26px, #fffdf6; }
 .fl-try img { max-width: 86%; max-height: min(42vh, 348px); filter: drop-shadow(0 2px 3px rgba(60, 50, 70, .28)); }
-.fl-lines { width: 100%; height: 100%; fill: none; }
-.fl-heads { isolation: isolate; } .fl-heads canvas { position: absolute; left: 0; top: 0; }
-.fl-heads.is-moving canvas { transition: transform .32s cubic-bezier(.3, .75, .3, 1); }
+.fl-pic { width: 100%; height: calc(var(--u) * 2300); will-change: transform; } .fl-fly { opacity: 0; will-change: transform; } .is-on > .fl-fly { opacity: 1; }
+.fl-tray.is-off { visibility: hidden; position: absolute; pointer-events: none; } .fl-rest { display: contents; }
 .fl-art > .fl-panel { left: calc(var(--u) * 44); top: calc(var(--u) * 2200); width: calc(var(--u) * 1172); height: calc(var(--u) * 412); box-sizing: border-box; padding: calc(var(--u) * 14) 0 0; border-radius: calc(var(--u) * 54); background: rgba(255, 252, 247, .97); border: 1px solid #f4d4c8; color: #684c46; color-scheme: light; display: flex; flex-direction: column; }
 .fl-sub { display: grid; grid-template-columns: repeat(3, 1fr); flex: none; }
 .fl-sub button { position: relative; padding: calc(var(--u) * 14) 0 calc(var(--u) * 20); border: 0; background: none; font: 600 calc(var(--u) * 42)/1.2 var(--font-ui); color: #967c74; }
