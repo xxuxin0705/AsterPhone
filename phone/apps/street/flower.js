@@ -56,7 +56,8 @@ const GR = [['#ffe3ea', '#f0799b'], ['#fff3d6', '#f7a07a'], ['#fff0f6', '#b79af0
 // 每种花自带的那截杆：多粗、中间的颜色、边上的颜色、往哪边歪几度、光秃秃的那段多长。下面的杆照着它接；没写的用 ROD（prototype/flower/flhead.py 量的）
 const ROD = [11, '#8cd888', '#6a935e', 0, 0], RODS = { 7: [13.3, '#8dd988', '#73a66a', 0, 119], 8: [11.3, '#8cd887', '#719e67', 0, 103], 11: [12, '#c0d6a5', '#929b78', 0, 31], 14: [13.3, '#c18d7b', '#a77a6c', 4.4, 189], 15: [12, '#d1a58e', '#a88472', -1.3, 165], 16: [9.3, '#acd488', '#889f69', -3.8, 163], 17: [14.7, '#8dd988', '#7eba76', 0, 113], 18: [9.3, '#cfa48c', '#b7907c', -3.8, 65], 19: [13.3, '#8cd887', '#79b170', -6.3, 237], 21: [21.3, '#9ed793', '#84b47b', 0, 31], 22: [12, '#8cd887', '#75b571', 0, 29], 23: [12, '#8dd987', '#7fbd77', 0, 119] };
 const LAP = 28;   // 接的地方重叠多长：花自带的杆在这一段里慢慢淡掉
-const RIB = { 1: [340, 265], 2: [340, 480] };
+// 丝带：宽、高、结在图里的哪（x、y）、系在瓶颈哪边（0 中间、1 右、-1 左）
+const RIB = { 1: [340, 265, 170, 102, 0], 2: [340, 480, 170, 102, 0], 3: [216, 483, 29, 84, 1], 4: [216, 483, 187, 84, -1] };
 
 /** 花店的东西：挑好没插的花 picks、插着的 stems（x、y 从瓶口正中算）、瓶子 v / 颜色 vc / 不透明多少 o、丝带 rb / rc */
 const S = () => (state.apps.street ||= {}).flower ||= { v: 7, vc: VC[7], o: .1, rb: 0, rc: ['#fff2f5', '#f7a9c0'], picks: [], stems: [], at: 'mid' };
@@ -65,7 +66,7 @@ const save = () => commit('street');
 /* ---------- 图和染色 ---------- */
 const got = {}, wait = {};
 const load = n => wait[n] ||= new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(got[n] = im); im.onerror = () => { delete wait[n]; no(new Error('图没下载下来')); }; im.src = BASE + n + '.webp?2'; });   // ?2：花的图换过一次大小，别拿到手机里留着的旧图
-const need = f => Promise.all([...new Set([...f.picks, ...f.stems].map(s => 'f' + s.i)), 'v' + f.v, 'band', 'r1', 'r2'].map(load));
+const need = f => Promise.all([...new Set([...f.picks, ...f.stems].map(s => 'f' + s.i)), 'v' + f.v, 'band', 'r1', 'r2', 'r3', 'r4'].map(load));
 const canvas = (w, H) => { const c = h('canvas', { width: w, height: H }); return [c, c.getContext('2d', { willReadFrequently: true })]; };
 const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 const dyed = new Map();
@@ -94,7 +95,7 @@ function bloom(s) {
   return c;
 }
 const glass = (f, k) => dye('v' + f.v, k, V[f.v][1], V[f.v][2], f.vc, .8);
-const bow = f => dye('r' + f.rb, 0, ...RIB[f.rb], f.rc, .985), band = f => dye('band', 0, 208, 60, Array.isArray(f.rc) ? f.rc[0] : f.rc, .985);
+const bow = f => dye('r' + f.rb, 0, RIB[f.rb][0], RIB[f.rb][1], f.rc, .985), knotAt = (f, w) => VX + RIB[f.rb][4] * w * .7 - RIB[f.rb][2], band = f => dye('band', 0, 208, 60, Array.isArray(f.rc) ? f.rc[0] : f.rc, .985);
 
 /* ---------- 摆在哪 ---------- */
 const top = f => VY - V[f.v][2] * VK, rim = f => top(f) + V[f.v][2] * VK * .05;
@@ -139,7 +140,7 @@ function drawAll(x, f) {
   const all = order(f), g = all.map(s => bend(s, f)); all.forEach((s, n) => drawStem(x, s, g[n].d));
   const heads = tall => all.forEach((s, n) => !!RODS[s.i] === tall && drawBloom(x, s, g[n].x, g[n].y, g[n].a));
   heads(true); drawVase(x, f, 0, 1 - f.o * .85); drawVase(x, f, 1, f.o); heads(false);   // 带长杆的插在瓶子里，玻璃要盖在它前面
-  if (f.rb) { const y = top(f) + V[f.v][8] * VK, w = V[f.v][9] * VK + 4; x.drawImage(band(f), VX - w * 1.04, y - 28, w * 2.08, 60); x.drawImage(bow(f), VX - 170, y - 102); }
+  if (f.rb) { const y = top(f) + V[f.v][8] * VK, w = V[f.v][9] * VK + 4; x.drawImage(band(f), VX - w * 1.04, y - 28, w * 2.08, 60); x.drawImage(bow(f), knotAt(f, w), y - RIB[f.rb][3]); }
 }
 /** 剪掉四周空的，最长边缩到 max */
 function trim(cv, max) {
@@ -171,6 +172,7 @@ function room(id, title, bg, night, right) {
 let opening = false;
 export async function openFlower(night) {
   if (opening) return; opening = true; const from = nav.top(), f = S(); if (f.at !== 'mid') { f.stems.forEach(s => { if (F[s.i][5]) s.y -= (foot(s.i)[1] - mid(s.i)[1]) * size(s); }); f.at = 'mid'; }   // 以前长枝记的是接头的位置，现在记花头
+  if (!f.picks.length || f.old === undefined) f.old = true;   // 瓶子里的是上次那瓶：再拿花去插就从空瓶开始；手上还有没插完的花，说明上次没插完，接着插
   const n = night ? '-n' : '';
   const ok = await fetchAll([need(f), ready('shop' + n), ready('shelf0')]); opening = false; if (!ok || nav.top() !== from) return;
   let tab = f.stems.length || f.picks.length ? 1 : 0, last = '';
@@ -235,6 +237,10 @@ const RING = 10, NS = 'http://www.w3.org/2000/svg', svg = (t, a) => { const e = 
 async function openDesk(night, f) {
   const from = nav.top();
   if (opening) return; opening = true; const ok = await fetchAll([need(f), ready('desk' + (night ? '-n' : ''))]); opening = false; if (!ok || nav.top() !== from) return;
+  if (f.picks.length) {
+    const last = f.stems; if (f.old && last.length) { f.stems = []; toast('上次那瓶清空了', { label: '撤销', fn: () => { f.stems.unshift(...last); save(); fresh(); } }); }
+    f.old = false; save();
+  }
   const [p, art] = room('flower-desk', '插花', 'desk', night, navBtn('undo', '都拿下来', () => { if (!f.stems.length || drag || pinch) return; f.picks.push(...f.stems); f.stems = []; heads.replaceChildren(); deep.replaceChildren(); lines.replaceChildren(); dom.clear(); choose(null); save(); }));
   const layer = k => h('canvas.fl-glass', { dataset: { k } }), back = layer(2), clear = layer(0), solid = layer(1), heads = h('div.fl-heads'), deep = h('div.fl-heads'), layerOf = s => (RODS[s.i] ? deep : heads), lines = svg('svg', { class: 'fl-lines', viewBox: '0 0 1260 2800' });
   const sash = h('canvas.fl-sash'), knot = h('canvas.fl-sash'), hint = h('p.fl-hint', '把花拖进瓶子里'), panel = h('div.fl-panel'), dom = new Map();
@@ -248,7 +254,7 @@ async function openDesk(night, f) {
   function vase() { const [, w, , cx] = V[f.v]; for (const c of [back, clear, solid]) { copy(c, glass(f, +c.dataset.k)); box(c, VX - cx * VK, top(f), w * VK); } fade(); ribbon(); f.stems.forEach(s => { fit(s, f); place(s); }); }
   function ribbon() {
     sash.hidden = knot.hidden = !f.rb; if (!f.rb) return;
-    const y = top(f) + V[f.v][8] * VK, w = V[f.v][9] * VK + 4; copy(sash, band(f)); copy(knot, bow(f)); box(sash, VX - w * 1.04, y - 28, w * 2.08); sash.style.height = 'calc(var(--u) * 60)'; box(knot, VX - 170, y - 102, RIB[f.rb][0]);
+    const y = top(f) + V[f.v][8] * VK, w = V[f.v][9] * VK + 4; copy(sash, band(f)); copy(knot, bow(f)); box(sash, VX - w * 1.04, y - 28, w * 2.08); sash.style.height = 'calc(var(--u) * 60)'; box(knot, knotAt(f, w), y - RIB[f.rb][3], RIB[f.rb][0]);
   }
   function place(s) {
     const { el, g, halo, out } = dom.get(s), b = out ? { x: VX + s.x, y: rim(f) + s.y, a: 0, d: '' } : bend(s, f), [mx, my] = mid(s.i), turn = ` rotate(${b.a.toFixed(1)}deg) scale(${size(s)})`, w = rod(s.i)[0];
@@ -365,7 +371,7 @@ async function openDesk(night, f) {
         h('button.fl-link', { onclick: () => { f.stems.forEach(q => q.i === s.i && recolor(q, s.c)); save(); } }, '同种一起换')));
     } else if (tab === 0) {
       const kinds = [...new Set(f.picks.map(s => s.i))], old = pane.querySelector('.fl-tray')?.scrollLeft || 0;
-      const tray = h('div.fl-tray', kinds.map(i => { const l = f.picks.filter(s => s.i === i); return thumb(small(bloom(l[l.length - 1]), 200), { dataset: { i }, 'aria-label': F[i][0] }, l.length); }), h('button.fl-thumb.is-add', { onclick: e => { e.currentTarget.disabled = true; nav.back(); } }, icon('plus', 22, 2), h('span', '加花')), !kinds.length && f.stems.length > 0 && h('p.fl-empty', '点一枝花可以换颜色、调大小'));
+      const tray = h('div.fl-tray', kinds.map(i => { const l = f.picks.filter(s => s.i === i); return thumb(small(bloom(l[l.length - 1]), 200), { dataset: { i }, 'aria-label': F[i][0] }, l.length); }), h('button.fl-thumb.is-add', { onclick: e => { e.currentTarget.disabled = true; f.old = false; save(); nav.back(); } }, icon('plus', 22, 2), h('span', '加花')), !kinds.length && f.stems.length > 0 && h('p.fl-empty', '点一枝花可以换颜色、调大小'));
       pane.replaceChildren(tray); tray.scrollLeft = old;
     } else if (tab === 1) {
       if (V.some((_, i) => !got['v' + i])) { pane.replaceChildren(); const r = await Promise.allSettled(V.map((_, i) => load('v' + i))); if (tab !== 1) return; if (r.some(x => x.status === 'rejected')) toast('有的瓶子没下载下来，再点一次「花瓶」'); }
@@ -374,11 +380,11 @@ async function openDesk(night, f) {
       pane.replaceChildren(shape, h('div.fl-both', bar, row), h('label.fl-slide', h('span', '透明'), slider({ min: 0, max: 1, step: .01, value: f.o, onInput: v => { f.o = v; fade(); save(); } }), h('span', '不透明')));
       shape.querySelector('.is-on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
     } else {
-      const kinds = h('div.fl-row', [0, 1, 2].map(k => h('button.fl-thumb' + (k === f.rb ? '.is-on' : ''), { 'aria-label': ['不要丝带', '小蝴蝶结', '长飘带'][k], onclick: () => { if (f.rb === k) return; f.rb = k; ribbon(); save(); draw(); } }, k ? copy(h('canvas'), small(dye('r' + k, 0, ...RIB[k], '#ffdbe4', .985), 200)) : h('span', '不要'))));
+      const kinds = h('div.fl-row', [0, 1, 2, 3, 4].map(k => h('button.fl-thumb' + (k === f.rb ? '.is-on' : ''), { 'aria-label': ['不要丝带', '小蝴蝶结', '长飘带', '右边单飘带', '左边单飘带'][k], onclick: () => { if (f.rb === k) return; f.rb = k; ribbon(); save(); draw(); } }, k ? copy(h('canvas'), small(dye('r' + k, 0, RIB[k][0], RIB[k][1], '#ffdbe4', .985), 200)) : h('span', '不要'))));
       pane.replaceChildren(kinds, ...(f.rb ? [h('div.fl-both', ...colors(f.rc, c => { f.rc = c; ribbon(); save(); }, undefined, ['上面', '下面']))] : []));
     }
   }
-  fresh = () => { tell(); draw(); }; f.stems.forEach(s => add(s)); vase(); draw(); tell(); nav.push(p.el);
+  fresh = () => { f.stems.forEach(s => { if (!dom.has(s)) { fit(s, f); add(s); } }); tell(); draw(); }; f.stems.forEach(s => add(s)); vase(); draw(); tell(); nav.push(p.el);
   p.el._onLeave = () => { if (drag?.s && drag.out) { drop(drag.s); f.picks.push(drag.s); save(); } drag = null; };   // 正往下拖着就被返回了：算拿下来
 }
 /** 瓶子那排的小图：半透明的样子，颜色用货架上那个 */
@@ -388,19 +394,19 @@ function faceOf(i) { const f = { v: i, vc: VC[i], o: .5 }, [, w, H] = V[i], [c, 
 const toData = c => c.toDataURL('image/webp', .9);
 async function done(f) {
   if (!f.stems.length) return toast('瓶子里还没有花');
-  const placed = !!state.apps.street.desk;
+  const placed = !!state.apps.street.desk, kept = () => { f.old = true; save(); };   // 做成东西了：这瓶算插完
   const v = await actionSheet('这瓶花', [{ value: 'whole', label: '做成贴纸', icon: 'image' }, { value: 'send', label: '送给 TA', icon: 'heart' },
     { value: 'desk', label: placed ? '手帐桌上换成这瓶' : '摆到手帐桌上', icon: 'check' }, ...(placed ? [{ value: 'undo', label: '手帐桌上换回原来的花', icon: 'undo' }] : [])]);
   if (v === 'whole') {
     const { sticker } = await import('../diary/cut.js'), pic = picture(f, 1100), cut = sticker(pic, pic, 640);
     const s = sheet({ title: '贴出来是这样', content: h('div.as-stack-gap', h('div.fl-try', h('img', { src: cut.src, alt: '贴纸' })), h('div.as-crop__bar', h('button.as-btn.as-btn--secondary', { onclick: () => s.close() }, '取消'),
-      h('button.as-btn.as-btn--primary', { onclick: async e => { e.currentTarget.disabled = true; s.close(); try { await (await import('../diary/diary.js')).addCuts([cut]); toast('放进日记贴纸的「我的」了'); } catch (e) { toast('没放进去：' + e.message); log('error', '花店', e.message, e); } } }, '放进贴纸'))) });
+      h('button.as-btn.as-btn--primary', { onclick: async e => { e.currentTarget.disabled = true; s.close(); try { await (await import('../diary/diary.js')).addCuts([cut]); kept(); toast('放进日记贴纸的「我的」了'); } catch (e) { toast('没放进去：' + e.message); log('error', '花店', e.message, e); } } }, '放进贴纸'))) });
   } else if (v === 'send') {
     const [{ pickContact }, E, { chatForContact }] = await Promise.all([import('../chat/people.js'), import('../chat/engine.js'), import('../../core/store.js')]);
     const c = await pickContact('送给谁'); if (!c) return;
     const t = await dialog({ title: '想说的话', input: { placeholder: '不写也可以' }, confirm: '送出' }); if (typeof t !== 'string') return;
-    const chat = chatForContact(c.id, true); await E.sendSpecial(chat, { type: 'flower', src: toData(picture(f, 640)), name: [...new Set(f.stems.map(s => F[s.i][0]))].join('、'), text: t.trim(), noInject: true }); E.cutOf(chat) || toast(`送给${E.nameOf(c)}了`);
+    const chat = chatForContact(c.id, true); await E.sendSpecial(chat, { type: 'flower', src: toData(picture(f, 640)), name: [...new Set(f.stems.map(s => F[s.i][0]))].join('、'), text: t.trim(), noInject: true }); kept(); E.cutOf(chat) || toast(`送给${E.nameOf(c)}了`);
   } else if (v === 'desk') {
-    await (await import('../diary/diary.js')).setDeskVase(toData(picture({ ...f, o: Math.max(f.o, .35) }, 900))); toast('摆到手帐桌上了');
+    await (await import('../diary/diary.js')).setDeskVase(toData(picture({ ...f, o: Math.max(f.o, .35) }, 900))); kept(); toast('摆到手帐桌上了');
   } else if (v === 'undo') { await (await import('../diary/diary.js')).setDeskVase(); toast('换回原来的花了'); }
 }
