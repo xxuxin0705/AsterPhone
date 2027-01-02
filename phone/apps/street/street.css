@@ -1,27 +1,68 @@
 /* 商业街：整页就是一条街（铺满屏幕、能左右滑），标题和返回键在同一行，浮在天上 */
-.as-street { background: linear-gradient(#63c3f3, #b9e6fb 46%, #e6f7fb 70%); }
+.as-street { background: #5ec0f2; }
 .as-street::before, .as-street::after { display: none; }
 .as-street .as-navbar { position: relative; z-index: 1; background: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .as-street .as-navbar, .as-street .as-navbar__back, .as-street .as-navbar__btn { color: #fff; }
 .as-street .as-navbar__title { text-shadow: 0 1px 6px rgba(20, 60, 110, .5); }
 .as-street .as-navbar svg { filter: drop-shadow(0 1px 4px rgba(20, 60, 110, .5)); }
 .as-street .as-page__body { pointer-events: none; }
-.st-stage { position: absolute; inset: 0; overflow: hidden; }
-.st-scroll { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; cursor: grab; opacity: 0; transition: opacity var(--as-dur-base); }
-.st-scroll.is-in { opacity: 1; }
+.as-phone.has-app:not(.is-locked):has(.as-street:not(.is-behind):not(.is-leaving)) .as-statusbar { color: #fff; }
+/* 街宽 = 2.76 屏，一屏正好一栋；店门口的地面落在屏幕 72% 高的地方。屏幕特别扁时按高度缩 */
+.st-stage { --w: max(100cqw, min(276cqw, 171cqh)); position: absolute; inset: 0; overflow: hidden; container-type: size; background: linear-gradient(#5ec0f2, #b9e6fb 46%, #e0f5fb 60%); }
+.st-scroll { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; scroll-snap-type: x mandatory; cursor: grab; }
 .st-scroll::-webkit-scrollbar { display: none; }
-.st-scroll.drag { cursor: grabbing; }
-.st-px { position: relative; height: 100%; aspect-ratio: 3680 / 2040; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; container-type: inline-size; }
+.st-scroll.drag { cursor: grabbing; scroll-snap-type: none; }
+.st-px { position: absolute; left: 0; top: calc(72cqh - var(--w) * .5023); width: var(--w); aspect-ratio: 3680 / 2800; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; container-type: inline-size; opacity: 0; transition: opacity .5s; }
+.st-px.is-in { opacity: 1; }
 .st-px img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
+.st-px .st-bg { width: 33.4239%; }
+.st-px .st-bg.is-2 { left: 33.288%; }
+.st-px .st-bg.is-3 { left: 66.5761%; }
+.st-stop { position: absolute; top: 60%; width: 0; height: 1px; scroll-snap-align: center; scroll-snap-stop: always; }
 .st-px button { position: absolute; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
 .st-px button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 12px; }
+.st-dots { position: absolute; left: 0; right: 0; bottom: 30px; display: flex; justify-content: center; gap: 8px; pointer-events: none; }
+.st-dots i { width: 6px; height: 6px; border-radius: 50%; background: #fff; opacity: .5; transition: opacity var(--as-dur-base), transform var(--as-dur-base); }
+.st-dots i.is-on { opacity: 1; transform: scale(1.35); }
 
-/* 云：两张一样的接在一起，飘完一张正好接上 */
-.st-cloud { position: absolute; left: 0; top: 7%; width: 1400px; height: 34%; background: url(../../assets/street/clouds.webp) 0 0 / 700px auto repeat-x; animation: st-drift 110s linear infinite; will-change: transform; }
-.st-cloud.is-far { top: 15%; opacity: .6; background-size: 350px auto; animation-duration: 260s; }
-@keyframes st-drift { to { transform: translateX(-700px); } }
+/* 云：三朵各飘各的，一朵是一小块 */
+.st-cloud { position: absolute; left: -190px; top: 15%; width: 180px; height: 72px; background: url(../../assets/street/clouds.webp) 0 0 / 300% 200%; animation: st-drift 120s -38s linear infinite; will-change: transform; }
+.st-cloud:nth-child(2) { top: 23%; background-position-x: 50%; animation-duration: 150s; animation-delay: -95s; }
+.st-cloud:nth-child(3) { top: 10.5%; background-position-x: 100%; animation-duration: 135s; animation-delay: -118s; }
+.st-cloud:nth-child(4) { top: 27%; background-position-x: 100%; animation-duration: 170s; animation-delay: -28s; }
+@keyframes st-drift { to { transform: translateX(calc(100cqw + 190px)); } }
 
-/* 点到的东西弹一下：平时藏着，弹的时候盖在画上原来那件上面 */
+/* 夜里：星空、月亮是一张图，几颗亮的会闪，隔一会儿有流星 */
+.st-night { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; background: url(../../assets/street/stars.webp) 50% 0 / max(100%, 390px) auto no-repeat, linear-gradient(#14184a, #34347f 28%, #785ca8 46%, #c488b4 60%); }
+.is-night .st-night { opacity: 1; visibility: visible; }
+.is-night .st-cloud { background-position-y: 100%; opacity: .6; }
+.st-star { position: absolute; left: 9%; top: 15%; width: 7px; height: 7px; background: radial-gradient(#fff 16%, rgba(255, 246, 214, .55) 30%, rgba(255, 246, 214, 0) 68%); animation: st-twinkle 3.4s ease-in-out infinite; }
+.st-star:nth-child(2) { left: 24%; top: 21%; animation-delay: -1.1s; }
+.st-star:nth-child(3) { left: 38%; top: 13%; animation-delay: -2.3s; animation-duration: 4.2s; }
+.st-star:nth-child(4) { left: 52%; top: 24%; animation-delay: -.6s; }
+.st-star:nth-child(5) { left: 61%; top: 11%; animation-delay: -1.8s; animation-duration: 2.8s; }
+.st-star:nth-child(6) { left: 88%; top: 22%; animation-delay: -2.9s; }
+.st-star:nth-child(7) { left: 92%; top: 12%; animation-delay: -.3s; animation-duration: 4.6s; }
+.st-star:nth-child(8) { left: 15%; top: 28%; animation-delay: -2s; animation-duration: 3.8s; }
+.st-star:nth-child(9) { left: 45%; top: 4%; animation-delay: -1.4s; }
+@keyframes st-twinkle { 0%, 100% { opacity: .15; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.25); } }
+.st-meteor { position: absolute; left: 78%; top: 7%; width: 92px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #fff, rgba(255, 255, 255, 0)); transform-origin: 0 50%; opacity: 0; animation: st-meteor 17s 5s linear infinite; }
+.st-meteor + .st-meteor { left: 48%; top: 4%; width: 64px; animation-duration: 29s; animation-delay: 14s; }
+@keyframes st-meteor { 0% { opacity: 0; transform: rotate(-28deg); } 1% { opacity: 1; } 4% { opacity: .9; } 6%, 100% { opacity: 0; transform: translate(-210px, 112px) rotate(-28deg); } }
+
+/* 夜里草地上的萤火虫 */
+.st-fly { position: absolute; left: 12%; top: 86%; width: 9px; height: 9px; background: radial-gradient(#fdffc4 14%, rgba(226, 255, 120, .6) 30%, rgba(200, 255, 90, 0) 68%); animation: st-fly 7s ease-in-out infinite; }
+.st-fly:nth-child(2) { left: 30%; top: 92%; animation-delay: -2.2s; animation-duration: 8.5s; }
+.st-fly:nth-child(3) { left: 47%; top: 84%; animation-delay: -4.1s; }
+.st-fly:nth-child(4) { left: 64%; top: 90%; animation-delay: -1.3s; animation-duration: 9s; }
+.st-fly:nth-child(5) { left: 80%; top: 85%; animation-delay: -5.4s; }
+.st-fly:nth-child(6) { left: 90%; top: 93%; animation-delay: -3.3s; animation-duration: 7.8s; }
+.st-fly:nth-child(7) { left: 22%; top: 82%; animation-delay: -6s; animation-duration: 9.6s; }
+@keyframes st-fly { 0%, 100% { opacity: 0; transform: none; } 25% { opacity: 1; transform: translate(14px, -16px); } 50% { opacity: .35; transform: translate(26px, -6px); } 75% { opacity: 1; transform: translate(10px, -28px); } }
+.st-petals, .st-flies { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.st-stage:not(.is-night) .st-flies, .is-night .st-petals { display: none; }
+
+/* 点到的东西弹一下：弹的时候盖在画上原来那件上面，平时藏着 */
 .st-px .st-it { opacity: 0; transform-origin: 50% 100%; }
 .st-it.is-pop { animation: st-pop .6s both; }
 .st-it.is-photo, .st-it.is-flower, .st-it.is-closet, .st-it.is-paper { transform-origin: 50% 50%; }
@@ -33,7 +74,8 @@
 @keyframes st-flash { 0% { opacity: 0; transform: scale(.3); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.15); } }
 
 /* 小灯泡轮着亮 */
-.st-bulb { position: absolute; width: 1.1cqw; height: 1.1cqw; margin: -.55cqw 0 0 -.55cqw; border-radius: 50%; background: radial-gradient(#fffbe0 18%, rgba(255, 226, 130, .75) 38%, rgba(255, 214, 90, 0) 70%); pointer-events: none; animation: st-bulb 2.4s ease-in-out infinite; }
+.st-bulb { position: absolute; pointer-events: none; animation: st-bulb 2.4s ease-in-out infinite; will-change: opacity; }
+.st-bulb:nth-of-type(n+6) { animation-delay: -1.2s; }
 @keyframes st-bulb { 0%, 100% { opacity: 0; } 50% { opacity: .95; } }
 
 /* 猫 */
@@ -41,9 +83,12 @@
 .st-cat__b { opacity: 0; }
 .st-cat.is-nap .st-cat__in { animation: st-breath 3.6s ease-in-out infinite; }
 @keyframes st-breath { 0%, 100% { transform: none; } 45% { transform: scale(1.008, 1.05); } }
-.st-tail { position: absolute; inset: 0; background: url(../../assets/street/cat-kit.webp) 0 0 / 1000% 200%; animation: st-tail-x 1s steps(10) infinite, st-tail-y 2s steps(2) infinite; }   /* 20 格排成两行：横着走一行是一秒 */
-@keyframes st-tail-x { to { background-position-x: 111.111%; } }
-@keyframes st-tail-y { to { background-position-y: 200%; } }
+/* 尾巴 20 格排成两行：横着走一行是一秒。挪的是里面那条，不换背景位置（换背景位置每一格都要重画） */
+.st-tail { position: absolute; inset: 0; overflow: hidden; }
+.st-tail > i { position: absolute; left: 0; top: 0; width: 1000%; height: 200%; animation: st-tail-y 2s steps(2) infinite; }
+.st-px .st-tail img { animation: st-tail-x 1s steps(10) infinite; will-change: transform; }
+@keyframes st-tail-x { to { transform: translateX(-100%); } }
+@keyframes st-tail-y { to { transform: translateY(-100%); } }
 .st-cat.is-pet .st-cat__a, .st-cat.is-pet .st-tail { opacity: 0; }
 .st-cat.is-pet .st-cat__b { opacity: 1; }
 .st-cat.is-kit.is-pet .st-cat__in { animation: st-hop .7s both; }
@@ -61,10 +106,9 @@
 .st-petal:nth-of-type(2n) { left: 46%; background: #ffc9dd; animation-duration: 14s; animation-delay: -4s; }
 .st-petal:nth-of-type(3n) { left: 78%; background: #ffdb4a; animation-duration: 12.5s; animation-delay: -8s; }
 .st-petal:nth-of-type(5) { left: 30%; animation-delay: -6.5s; }
-.st-petal:nth-of-type(7) { left: 92%; animation-delay: -2s; }
-@keyframes st-fall { 25% { transform: translate(-22px, 26vh) rotate(140deg) rotateX(60deg); } 50% { transform: translate(6px, 52vh) rotate(260deg); } 75% { transform: translate(-28px, 78vh) rotate(420deg) rotateX(60deg); } 100% { transform: translate(-8px, 106vh) rotate(560deg); } }
-.as-street.is-behind *, .as-street.is-leaving * { animation-play-state: paused !important; }
-@media (prefers-reduced-motion: reduce) { .st-cloud, .st-bulb, .st-tail, .st-z, .st-petal, .st-cat.is-nap .st-cat__in { animation: none !important; } .st-petal { display: none; } }   /* 上面盖着照相馆时别动，省电 */
+@keyframes st-fall { 25% { transform: translate(-22px, 26cqh) rotate(140deg) rotateX(60deg); } 50% { transform: translate(6px, 52cqh) rotate(260deg); } 75% { transform: translate(-28px, 78cqh) rotate(420deg) rotateX(60deg); } 100% { transform: translate(-8px, 106cqh) rotate(560deg); } }
+.as-street.is-behind *, .as-street.is-leaving *, .is-locked .as-street * { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) { .st-cloud, .st-bulb, .st-tail > i, .st-px .st-tail img, .st-z, .st-star, .st-meteor, .st-cat.is-nap .st-cat__in { animation: none !important; } .st-petal, .st-fly { display: none; } }   /* 上面盖着照相馆时别动，省电 */
 
 /* 照相馆 */
 .as-studio__stage { position: relative; display: grid; place-items: center; margin: 4px 0 14px; aspect-ratio: 3 / 4; border-radius: 22px; background: color-mix(in srgb, var(--as-color-text) 5%, transparent); overflow: hidden; }
