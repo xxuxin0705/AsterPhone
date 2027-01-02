@@ -177,8 +177,8 @@ export async function openFlower(night) {
   const tabs = h('div.fl-tabs', { role: 'tablist' }, SHELF.map(([name], k) => h('button', { role: 'tab', onclick: () => show(k) }, name)));
   const [p, art] = room('flower-shop', '花店', 'shop', night, tabs);
   const shelves = SHELF.map(([, list], k) => h('div.fl-shelf', { style: { backgroundImage: `url("${BASE}shelf${k}.webp")` } }, list.map(([i, x, y]) => h('button.fl-pot', { 'aria-label': (k ? F : V)[i][0], style: { transform: at(x - 130, y - 330) }, onclick: e => (k ? pick(i, x, y, e.currentTarget) : vase(i)) }, h('span', (k ? F : V)[i][0])))));
-  const paper = h('div.fl-paper'), mini = h('canvas.fl-mini'), knot = h('i.fl-knot'), line = h('p.fl-line'), go = h('button.fl-btn.is-main.fl-go'), wipe = h('button.fl-btn.fl-more', { onclick: clear }, '清空'), list = h('button.fl-btn.fl-more.is-list', { onclick: chosen }, '已选');
-  art.append(...shelves, paper, knot, mini, line, go, wipe, list); const laid = new Map();
+  const paper = h('div.fl-paper'), mini = h('canvas.fl-mini'), knot = h('i.fl-knot'), line = h('p.fl-line'), go = h('button.fl-btn.is-main.fl-go'), wipe = h('button.fl-btn.fl-more', { onclick: clear }, '清空'), list = h('button.fl-btn.fl-more.is-list', { onclick: chosen }, '已选'), words = h('button.fl-words', { onclick: book }, '花语');
+  art.append(...shelves, paper, knot, mini, line, go, wipe, list, words); const laid = new Map();
   function show(k) {
     tab = k; [...tabs.children].forEach((b, n2) => { b.classList.toggle('is-on', n2 === k); b.setAttribute('aria-selected', n2 === k); }); shelves.forEach((s, n2) => s.classList.toggle('is-on', n2 === k));
     art.classList.toggle('is-vase', !k); last = ''; tell();
@@ -206,10 +206,12 @@ export async function openFlower(night) {
   }
   function take(s) { const el = laid.get(s); if (!el) return; f.picks.splice(f.picks.indexOf(s), 1); laid.delete(s); el.classList.add('is-out'); setTimeout(() => el.remove(), 200); last = ''; lay(); tell(); save(); }
   function clear() { const old = [...f.picks]; old.forEach(take); toast('清空了', { label: '撤销', fn: () => { f.picks.unshift(...old); save(); fresh(); } }); }
+  /** 每种花的花语，按货架上的顺序 */
+  function book() { sheet({ title: '花语', content: h('div.fl-book', SHELF.slice(1).flatMap(([, l]) => l).map(([i]) => h('div', h('img', { src: BASE + 'f' + i + '.webp?2', alt: '', style: { aspectRatio: F[i][2] / F[i][3] } }), h('b', F[i][0]), h('small', F[i][1])))) }); }
   /** 拿了哪些：一种一行，能加能减 */
   function chosen() {
     const row = i => {
-      const n = () => f.picks.filter(s => s.i === i).length, out = h('output', String(n())), el = h('div', copy(h('canvas'), bloom({ i })), h('b', F[i][0]),
+      const n = () => f.picks.filter(s => s.i === i).length, out = h('output', String(n())), el = h('div', copy(h('canvas'), bloom({ i })), h('b', F[i][0], h('small', F[i][1])),
         h('button', { 'aria-label': '少一枝', onclick: () => { const s = f.picks.findLast(q => q.i === i); if (s) take(s); out.textContent = n(); if (!n()) el.remove(); if (!f.picks.length) s2.close(); } }, '−'), out,
         h('button', { 'aria-label': '多一枝', onclick: () => { const s = { i, r: Math.round(Math.random() * 40 - 20) }; f.picks.push(s); put(s); lay(); tell(); save(); out.textContent = n(); } }, '+'));
       return el;
@@ -359,7 +361,7 @@ async function openDesk(night, f) {
   async function draw() {
     [...tabs.children].forEach((b, k) => { b.classList.toggle('is-on', k === tab); b.setAttribute('aria-selected', k === tab); });
     if (tab === 0 && sel) {
-      const s = sel; pane.replaceChildren(h('div.fl-bar', h('button.fl-link.fl-ret', { onclick: () => choose(null) }, icon('back', 16, 2.2), '返回'), h('b.fl-name', F[s.i][0], h('small', '双指调大小'))), ...colors(s.c || null, c => { recolor(s, c); save(); }, null, F[s.i][5] ? ['上面', '下面'] : ['花心', '花边'],
+      const s = sel; pane.replaceChildren(h('div.fl-bar', h('button.fl-link.fl-ret', { onclick: () => choose(null) }, icon('back', 16, 2.2), '返回'), h('b.fl-name', F[s.i][0], h('small', F[s.i][1]))), ...colors(s.c || null, c => { recolor(s, c); save(); }, null, F[s.i][5] ? ['上面', '下面'] : ['花心', '花边'],
         h('button.fl-link', { onclick: () => { f.stems.forEach(q => q.i === s.i && recolor(q, s.c)); save(); } }, '同种一起换')));
     } else if (tab === 0) {
       const kinds = [...new Set(f.picks.map(s => s.i))], old = pane.querySelector('.fl-tray')?.scrollLeft || 0;

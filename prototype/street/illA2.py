@@ -51,13 +51,19 @@ img = mix(img, np.where(gd[..., None] > .5, hx('#b9e08c'), hx('#8abf6e')), tuft.
 # 树篱、软团子：两三档平涂
 t_ = G(nl, 1)*.6+G(d, 3)*.35+wob; HC = mix(np.broadcast_to(hx('#8cc078'), (H, W, 3)), hx('#a9d685'), ss(.20, .27, t_)); HC = mix(HC, hx('#c6ea96'), ss(.52, .60, t_)); img = mix(img, HC, hed)
 if not NIGHT: img = mix(img, hx('#fff3c4'), ss(.5, 1., lum(E))*.8)
-elif not CAT:   # 夜里：底色压成蓝紫，灯照到的地方分两三档暖光
-    D2 = den(D, .5); wl = np.clip(D2[..., 0]-D2[..., 2]*.55, 0, None); wl = np.log1p(G(wl, 4.5)*6); wl = wl/np.percentile(wl[near > 0], 90); wl = wl+wob*.35
-    t1, t2, t3 = ss(.16, .34, wl), ss(.48, .62, wl), ss(.86, 1.02, wl); grn = np.maximum(gm, hed); base_ = img*np.where(grn[..., None] > .5, hx('#4b82a6'), hx('#6c70b4')); img = mix(base_, img*hx('#b08fa6'), t1*.9); img = mix(img, img*0+np.clip(c_keep := np.where(gm[..., None] > .5, GC, np.where(hed[..., None] > 0, HC, c)), 0, 1)*hx('#f0bd94'), t2*.92); img = mix(img, np.clip(c_keep*hx('#ffe0b4')*1.02, 0, 1), t3*.95)
+elif not CAT:   # 夜里：原来的颜色往月光蓝靠一点再压暗（不整片乘紫，黄的会变灰褐）；灯光平滑地晕开，从月光蓝先过一道粉再到暖黄，中间不发灰
+    D2 = den(D, .5); wl = np.clip(D2[..., 0]-D2[..., 2]*.55, 0, None); wl = np.log1p(G(wl, 5)*6)*.5+np.log1p(G(wl, 22)*6)*.5; wl = np.clip(wl/np.percentile(wl[near > 0], 92), 0, 1.15)
+    day_ = np.clip(np.where(gm[..., None] > .5, GC, np.where(hed[..., None] > 0, HC, c)), 0, 1); grn = G(np.maximum(gm, hed), .5); moon = day_*.62+lum(day_)[..., None]*hx('#b9c4ff')*.38
+    hot = ss(.08, .42, day_[..., 0]-day_[..., 2])*(1-grn); tone = mix(np.broadcast_to(hx('#8188d2'), day_.shape), hx('#a67bab'), hot); moon = mix(moon, day_, hot*.8); tone = mix(tone, mix(np.broadcast_to(hx('#a6a4e6'), day_.shape), hx('#d79fb4'), hot), flo*.9)   # 黄、橙、红的配玫瑰色的夜色，配蓝的会发灰；花亮一点
+    base_ = mix(moon*tone, (day_*.8+lum(day_)[..., None]*hx('#b9c4ff')*.2)*hx('#5a96ac'), grn); rose = day_*hx('#dba6bd'); warm = np.clip(day_*hx('#ffe6c4')*1.02, 0, 1)
+    img = mix(base_, rose, ss(.10, .62, wl)); img = mix(img, warm, ss(.42, 1.02, wl))
     le = lum(E); en_ = srgb(np.clip(E/np.maximum(E.max(-1, keepdims=True), 1e-3), 0, 1)); img = mix(img, np.clip(en_*.72+hx('#fff3d0')*.28, 0, 1)*(.55+.45*lum(c)[..., None]), ss(.03, .25, le)); img = mix(img, np.broadcast_to(hx('#fff4cf'), img.shape), ss(1.2, 3., le)); gl = G(np.clip(le, 0, 4)*(le > .9), 10)+G(np.clip(le, 0, 4)*(le > .9), 26)*.8; img = 1-(1-np.clip(img, 0, 1))*(1-np.clip(gl, 0, 1)[..., None]*hx('#ffc874')*.5)
 # 线：同色系的深色，像蜡笔，断断续续
 def ed(x): x = G(x, .45); gx, gy = cv2.Sobel(x, cv2.CV_32F, 1, 0), cv2.Sobel(x, cv2.CV_32F, 0, 1); m_ = np.sqrt(gx*gx+gy*gy); return m_.max(-1) if m_.ndim == 3 else m_
-zl = np.log(np.minimum(Z, 200)); ez = ss(.02, .05, ed(zl.astype('f'))); ea = ss(.45, .9, ed(a.astype('f'))); en = ss(1.5, 2.8, ed(N_.astype('f'))); e_ = np.maximum(ez, np.maximum(ea, en*.55)); ix = ss(.5, 1, ed(IX.astype('f'))); e_ = np.maximum(e_, ix); dens = G(e_, 9); e_ = e_*np.clip(1.25-dens*3.2, .06, 1)*(1-flo*.72)*(1-G(cv2.dilate(txt, np.ones((3, 3))), .4))*(1-cv2.dilate(flo, np.ones((5, 5)))*.35); e_ = cv2.GaussianBlur(cv2.dilate(e_.astype('f'), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2, 2))), (0, 0), .7*PX); e_ = np.clip(e_*1.25, 0, 1)*np.clip(.80+noise(13, 13, 77, 2)*.22+noise(2.2, 2.2, 78, 1)*.10, .25, 1)
+zl = np.log(np.minimum(Z, 200)); zl = cv2.morphologyEx(zl.astype('f'), cv2.MORPH_CLOSE, np.ones((7, 7))) if NIGHT else zl; ez = ss(.02, .05, ed(zl.astype('f')));
+if NIGHT:   # 玻璃后面的远近是花的，会描成一片黑点：碎的去掉
+    n_, lb, st_, _ = cv2.connectedComponentsWithStats((ez > .1).astype('uint8')); ez = ez*(st_[:, 2:4].max(1) > 26)[lb]
+ea = ss(.45, .9, ed(a.astype('f'))); en = ss(1.5, 2.8, ed(N_.astype('f'))); e_ = np.maximum(ez, np.maximum(ea, en*.55)); ix = ss(.5, 1, ed(IX.astype('f'))); e_ = np.maximum(e_, ix); dens = G(e_, 9); e_ = e_*np.clip(1.25-dens*3.2, .06, 1)*(1-flo*.72)*(1-G(cv2.dilate(txt, np.ones((3, 3))), .4))*(1-cv2.dilate(flo, np.ones((5, 5)))*.35); e_ = cv2.GaussianBlur(cv2.dilate(e_.astype('f'), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2, 2))), (0, 0), .7*PX); e_ = np.clip(e_*1.25, 0, 1)*np.clip(.80+noise(13, 13, 77, 2)*.22+noise(2.2, 2.2, 78, 1)*.10, .25, 1)
 nb = cv2.erode(img.astype('f'), np.ones((5, 5))); lc = nb*.56+(hx('#2c2a66') if NIGHT and not CAT else hx('#8a6552'))*.17; img = mix(img, lc, e_*.88*near)
 rr_ = np.random.default_rng(9); gn = cv2.GaussianBlur(rr_.normal(0, 1, (H, W)).astype('f'), (0, 0), .9)*.9+cv2.GaussianBlur(rr_.normal(0, 1, (H, W)).astype('f'), (0, 0), 3)*3; img = np.clip(img*(1+gn[..., None]*.008), 0, 1)
 AL = A[..., 0]

@@ -33,7 +33,7 @@
 @keyframes st-sway { from { transform: skewX(-.35deg); } to { transform: skewX(.35deg); } }
 
 /* 云：三朵各飘各的，一朵是一小块 */
-.st-cloud { position: absolute; left: -190px; top: 15%; width: 180px; height: 72px; background: url(../../assets/street/clouds.webp) 0 0 / 300% 200%; animation: st-drift 120s -38s linear infinite; will-change: transform; }
+.st-cloud { position: absolute; left: -190px; top: 15%; width: 180px; height: 72px; background: url(../../assets/street/clouds.webp?2) 0 0 / 300% 200%; animation: st-drift 120s -38s linear infinite; will-change: transform; }
 .st-cloud:nth-child(2) { top: 23%; background-position-x: 50%; animation-duration: 150s; animation-delay: -95s; }
 .st-cloud:nth-child(3) { top: 10.5%; background-position-x: 100%; animation-duration: 135s; animation-delay: -118s; }
 .st-cloud:nth-child(4) { top: 27%; background-position-x: 100%; animation-duration: 170s; animation-delay: -28s; }
@@ -194,7 +194,10 @@
 .fl-art > .fl-btn { left: calc(var(--u) * 150); top: calc(var(--u) * 2640); width: calc(var(--u) * 440); }
 .fl-art > .fl-btn.is-right { left: calc(var(--u) * 670); }
 .fl-art > .fl-more { left: calc(var(--u) * 84); top: calc(var(--u) * 2510); width: calc(var(--u) * 280); font-size: calc(var(--u) * 44); } .fl-art > .fl-more.is-list { left: calc(var(--u) * 896); }
-.fl-list { display: grid; gap: 4px; } .fl-list > div { display: flex; align-items: center; gap: 12px; padding: 6px 0; } .fl-list canvas { width: 44px; height: 44px; object-fit: contain; } .fl-list b { flex: 1; font: 500 15.5px/1.3 var(--font-ui); } .fl-list output { min-width: 1.6em; text-align: center; font: 600 16px/1 var(--font-ui); }
+.fl-art > .fl-words { left: 50%; top: calc(var(--u) * 1958); width: auto; transform: translateX(-50%); padding: calc(var(--u) * 20) calc(var(--u) * 52); border: 1.5px solid #f6b6c4; border-radius: 999px; font: 600 calc(var(--u) * 40)/1.2 var(--font-ui); color: #dc6884; background: #fffaf2; }
+.fl-words:active { opacity: .7; } .is-vase .fl-words { display: none; }
+.fl-book { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 8px; text-align: center; } .fl-book img { display: block; height: 76px; margin: 0 auto 6px; object-fit: cover; object-position: top; } .fl-book b { font: 500 15px/1.3 var(--font-ui); }
+.fl-list { display: grid; gap: 4px; } .fl-list > div { display: flex; align-items: center; gap: 12px; padding: 6px 0; } .fl-list canvas { width: 44px; height: 44px; object-fit: contain; } .fl-list b { flex: 1; font: 500 15.5px/1.3 var(--font-ui); } .fl-list small, .fl-book small { display: block; margin-top: 2px; font: 400 13px/1.3 var(--font-ui); color: #967c74; } .fl-list output { min-width: 1.6em; text-align: center; font: 600 16px/1 var(--font-ui); }
 .fl-list button { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: #dc6884; background: #ffe9ee; font: 600 20px/1 var(--font-ui); }
 .fl-art > .fl-go { left: calc(var(--u) * 400); top: calc(var(--u) * 2510); width: calc(var(--u) * 460); }
 /* 插花 */

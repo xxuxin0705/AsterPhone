@@ -28,4 +28,4 @@ if NT:
     a=np.asarray(tr).astype(float).copy(); y=np.linspace(0,1,a.shape[0])[:,None,None]; pk=(a[...,:1]>a[...,1:2]*1.02); a[...,:3]*=np.where(pk,np.array([.44,.40,.66]),np.array([.25,.43,.66])*(1-y)+np.array([.32,.50,.72])*y); tr=Image.fromarray(a.clip(0,255).astype('uint8'))
 save(tr.resize((2700,1170),1),'trees',86)
 if not NT:
-    c=op('s3/clouds.png'); c=c.resize((1260,168),1); n=tint(c,(.55,.52,.82)); s=Image.new('RGBA',(1260,336)); s.paste(c,(0,0)); s.paste(n,(0,168)); s.save(O+'clouds.webp',quality=90,method=6)
+    c=op('s3/clouds.png'); c=c.resize((1260,168),1); c.putalpha(c.getchannel('A').point(lambda v: max(0,min(255,(v-90)*3)))); n=tint(c,(.55,.52,.82)); s=Image.new('RGBA',(1260,336)); s.paste(c,(0,0)); s.paste(n,(0,168)); s.save(O+'clouds.webp',quality=90,method=6)
