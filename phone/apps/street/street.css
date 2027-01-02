@@ -206,7 +206,7 @@
 .fl-try { display: grid; place-items: center; height: min(46vh, 380px); border-radius: 14px; background: linear-gradient(transparent calc(100% - 1px), #d9d3e6 0) 0 0 / 100% 26px, #fffdf6; }
 .fl-try img { max-width: 86%; max-height: min(42vh, 348px); filter: drop-shadow(0 2px 3px rgba(60, 50, 70, .28)); }
 .fl-lines { width: 100%; height: 100%; fill: none; }
-.fl-heads canvas { position: absolute; left: 0; top: 0; }
+.fl-heads { isolation: isolate; } .fl-heads canvas { position: absolute; left: 0; top: 0; }
 .fl-heads.is-moving canvas { transition: transform .32s cubic-bezier(.3, .75, .3, 1); }
 .fl-art > .fl-panel { left: calc(var(--u) * 44); top: calc(var(--u) * 2200); width: calc(var(--u) * 1172); height: calc(var(--u) * 412); box-sizing: border-box; padding: calc(var(--u) * 14) 0 0; border-radius: calc(var(--u) * 54); background: rgba(255, 252, 247, .97); border: 1px solid #f4d4c8; color: #684c46; color-scheme: light; display: flex; flex-direction: column; }
 .fl-sub { display: grid; grid-template-columns: repeat(3, 1fr); flex: none; }

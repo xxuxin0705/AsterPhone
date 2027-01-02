@@ -134,7 +134,7 @@ function bend(s, f) {
 const order = f => [...f.stems.filter(s => RODS[s.i] && !s.u), ...f.stems.filter(s => !RODS[s.i] || s.u)];
 /** 按这个先后重新排：排在圆的花后面的长枝记上 u */
 function stack(f, list) { let seen = false; list.forEach(s => { if (!RODS[s.i]) seen = true; else if (seen) s.u = 1; else delete s.u; }); f.stems = list; }
-function drawBloom(x, s, px, py, a) { const [mx, my] = mid(s.i), [w, H] = dim(s.i); x.save(); x.translate(px, py); x.rotate(a / 57.3); x.scale(size(s), size(s)); x.drawImage(bloom(s), -mx, -my, w, H); x.restore(); }
+function drawBloom(x, s, px, py, a, im = bloom(s)) { const [mx, my] = mid(s.i), [w, H] = dim(s.i); x.save(); x.translate(px, py); x.rotate(a / 57.3); x.scale(size(s), size(s)); x.drawImage(im, -mx, -my, w, H); x.restore(); }
 function drawStem(x, s, d) { const [w, c, e] = rod(s.i), p = new Path2D(d); for (const [q, k] of [[e, w], [c, w - 5]]) { x.strokeStyle = q; x.lineWidth = k * size(s); x.stroke(p); } }
 /** 挪到前面的长枝：瓶口以上的杆和花另画一张，盖在圆的花上；快到瓶口时淡掉，接着底下瓶子里那张（整枝放前面会跑到玻璃外面）。返回这张图放在哪 */
 function upper(s, f, b, c, halo) {
@@ -309,18 +309,27 @@ async function openDesk(night, f) {
     if (drag?.s && drag.out) return true; if (drag?.moved || (drag?.s && drag.i != null)) change(); drag = null; const [d, x, y] = span(); pinch = sel ? { d, s: sel, k: size(sel), x: sel.x, y: sel.y } : { d, k: now.k, x: (x - now.x) / now.k, y: (y - now.y) / now.k }; art.setPointerCapture(e.pointerId); return true;
   }
   function spread() { const [d, x, y] = span(), k = pinch.k * d / pinch.d; if (pinch.s) { Object.assign(pinch.s, { k: clamp(k, .4, 2.2), x: pinch.x, y: pinch.y }); fit(pinch.s, f); place(pinch.s); } else { const z = clamp(k, 1, 3); look(z, x - pinch.x * z, y - pinch.y * z); } }
-  const raise = s => { const d = dom.get(s); (d.out ? over : layerOf(s)).append(...[d.halo, d.el].filter(Boolean)); lines.append(d.g); if (s.u) heads.append(d.up ||= h('canvas')); else if (d.up) { d.up.remove(); d.up = null; } };
-  const restack = list => { stack(f, list); list.forEach(s => { raise(s); if (s.u) place(s); }); };
-  /** 上移 / 下移一层：跳过挨不着的，直接挪过下一枝挨着的，不然点了看不出变化 */
+  // 换前后只改 z-index：把画布拆下来再挂上，手机上会空一帧，所有花一起闪
+  const raise = s => {
+    const d = dom.get(s), to = d.out ? over : layerOf(s), z = order(f).indexOf(s); if (d.el.parentNode !== to) to.append(...[d.halo, d.el].filter(Boolean)); lines.append(d.g);
+    const made = s.u && !d.up; if (made) heads.append(d.up = h('canvas')); else if (!s.u && d.up) { d.up.remove(); d.up = null; }
+    for (const c of [d.halo, d.el, d.up]) if (c) c.style.zIndex = z; if (made) place(s);
+  };
+  const restack = list => { stack(f, list); list.forEach(raise); };
+  /** 上移 / 下移一层：挪到画面真的会变的那一层；没叠着的、叠着的地方被上面的花挡住的都跳过，不然点了看不出来 */
   function shift(s, up) {
-    const list = order(f), at = list.indexOf(s), r = view.getBoundingClientRect(), u = r.width / 1260;
-    const parts = q => {   // 花头一块，长枝再加上瓶口以上的杆
-      const { el, g } = dom.get(q), L = [el.getBoundingClientRect()], path = g.lastChild;
-      if (RODS[q.i]) for (let d = 0, all = path.getTotalLength(); d <= all; d += 25) { const o = path.getPointAtLength(d), x = r.left + o.x * u, y = r.top + o.y * u; if (o.y < top(f)) L.push({ left: x, right: x, top: y, bottom: y }); }
-      return L;
-    }, A = parts(s), near = q => parts(q).some(b => A.some(a => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
-    let n = at; do n += up ? 1 : -1; while (list[n] && !near(list[n])); if (!list[n]) return toast(up ? '已经在最上面了' : '已经在最下面了');
-    list.splice(at, 1); list.splice(n, 0, s); restack(list); save();
+    const list = order(f), at = list.indexOf(s), [, x] = canvas(210, 467), small = new Map();
+    const piece = (q, draw, cut) => { const [c, y] = canvas(210, 467); y.scale(1 / 6, 1 / 6); if (cut) { y.rect(0, 0, 1260, top(f) - 45); y.clip(); } draw(y); return c; };
+    for (const q of list) { const b = bend(q, f), stem = y => drawStem(y, q, b.d), head = y => drawBloom(y, q, b.x, b.y, b.a, dom.get(q).el); small.set(q, { stem: piece(q, stem), head: piece(q, head), all: RODS[q.i] && piece(q, y => { stem(y); head(y); }, true) }); }
+    // 挪之前、挪之后各画一张小图（先后和 drawAll 一样），比一比变没变
+    const look = L => {
+      const put = (q, k) => x.drawImage(small.get(q)[k], 0, 0); let round = false; x.clearRect(0, 0, 210, 467);
+      L.forEach(q => put(q, 'stem')); L.forEach(q => RODS[q.i] && put(q, 'head')); L.forEach(q => { if (!RODS[q.i]) { round = true; put(q, 'head'); } else if (round) put(q, 'all'); }); return x.getImageData(0, 0, 210, 467).data;
+    };
+    const move = n => { const L = list.filter(q => q !== s); L.splice(n, 0, s); return L; }, was = look(list);
+    const seen = n => { const a = look(move(n)); let k = 0; for (let i = 0; i < a.length; i += 4) k += Math.abs(a[i] - was[i]) + Math.abs(a[i + 1] - was[i + 1]) + Math.abs(a[i + 2] - was[i + 2]) > 60; return k > 7; };
+    let n = at; do n += up ? 1 : -1; while (list[n] && !seen(n)); if (!list[n]) return toast(up ? '已经在最上面了' : '已经在最下面了');
+    restack(move(n)); save();
   }
   art.addEventListener('pointerdown', e => {
     if (e.target.closest('.fl-btn')) return; const other = drag && drag.id !== e.pointerId; const [x, y] = where(e), t = e.target.closest('.fl-thumb[data-i]');
@@ -370,7 +379,7 @@ async function openDesk(night, f) {
   const tabs = h('div.fl-sub', { role: 'tablist' }, ['花', '花瓶', '丝带'].map((n, k) => h('button', { role: 'tab', onclick: () => { tab = k; if (sel) { mark(null); } draw(); } }, n))), pane = h('div.fl-pane'); panel.append(tabs, pane);
   function mark(s) {
     const old = sel && dom.get(sel); if (old?.halo) { old.halo.remove(); old.halo = null; old.g.firstChild.remove(); if (sel.u) place(sel); }
-    sel = s; if (!s) return; const d = dom.get(s); d.halo = ring(s); d.el.before(d.halo); d.g.prepend(svg('path', { stroke: '#fff' })); place(s);
+    sel = s; if (!s) return; const d = dom.get(s); d.halo = ring(s); d.halo.style.zIndex = d.el.style.zIndex; d.el.before(d.halo); d.g.prepend(svg('path', { stroke: '#fff' })); place(s);
   }
   function choose(s) { mark(s); if (s) tab = 0; if (tab === 0) draw(); tell(); }
   function recolor(s, c) { s.c = c; copy(dom.get(s).el, bloom(s)); if (s.u) place(s); }
@@ -395,7 +404,7 @@ async function openDesk(night, f) {
         h('button.fl-link', { onclick: () => { f.stems.forEach(q => q.i === s.i && recolor(q, s.c)); save(); } }, '同种一起换')));
     } else if (tab === 0) {
       const kinds = [...new Set(f.picks.map(s => s.i))], old = pane.querySelector('.fl-tray')?.scrollLeft || 0;
-      const tray = h('div.fl-tray', kinds.map(i => { const l = f.picks.filter(s => s.i === i); return thumb(small(bloom(l[l.length - 1]), 200), { dataset: { i }, 'aria-label': F[i][0] }, l.length); }), h('button.fl-thumb.is-add', { onclick: e => { e.currentTarget.disabled = true; f.old = false; save(); nav.back(); } }, icon('plus', 22, 2), h('span', '加花')), !kinds.length && f.stems.length > 0 && h('p.fl-empty', '点一枝花可以换颜色、调大小'));
+      const tray = h('div.fl-tray', h('button.fl-thumb.is-add', { onclick: e => { e.currentTarget.disabled = true; f.old = false; save(); nav.back(); } }, icon('plus', 22, 2), h('span', '加花')), kinds.map(i => { const l = f.picks.filter(s => s.i === i); return thumb(small(bloom(l[l.length - 1]), 200), { dataset: { i }, 'aria-label': F[i][0] }, l.length); }), !kinds.length && f.stems.length > 0 && h('p.fl-empty', '点一枝花可以换颜色、调大小'));
       pane.replaceChildren(tray); tray.scrollLeft = old;
     } else if (tab === 1) {
       if (V.some((_, i) => !got['v' + i])) { pane.replaceChildren(); const r = await Promise.allSettled(V.map((_, i) => load('v' + i))); if (tab !== 1) return; if (r.some(x => x.status === 'rejected')) toast('有的瓶子没下载下来，再点一次「花瓶」'); }
@@ -408,7 +417,7 @@ async function openDesk(night, f) {
       pane.replaceChildren(kinds, ...(f.rb ? [h('div.fl-both', ...colors(f.rc, c => { f.rc = c; ribbon(); save(); }, undefined, ['上面', '下面']))] : []));
     }
   }
-  fresh = () => { f.stems.forEach(s => { if (!dom.has(s)) { fit(s, f); add(s); } }); tell(); draw(); }; f.stems.forEach(s => add(s)); vase(); draw(); tell(); nav.push(p.el);
+  fresh = () => { f.stems.forEach(s => { if (!dom.has(s)) { fit(s, f); add(s); } }); restack(order(f)); tell(); draw(); }; f.stems.forEach(s => add(s)); vase(); draw(); tell(); nav.push(p.el);
   p.el._onLeave = () => { if (drag?.s && drag.out) { drop(drag.s); f.picks.push(drag.s); save(); } drag = null; };   // 正往下拖着就被返回了：算拿下来
 }
 /** 瓶子那排的小图：半透明的样子，颜色用货架上那个 */
