@@ -223,7 +223,8 @@
 .fl-tray .fl-thumb { width: calc(var(--u) * 200); height: calc(var(--u) * 230); }
 .fl-thumb em { position: absolute; right: calc(var(--u) * 10); bottom: calc(var(--u) * 10); font: 600 calc(var(--u) * 34)/1 var(--font-ui); color: #e86888; }
 .fl-thumb.is-add { align-content: center; gap: 6px; border-style: dashed; background: none; color: #dc6884; }
-.fl-link.fl-ret { display: flex; align-items: center; gap: 2px; margin: 0 auto 0 -5px; padding: calc(var(--u) * 8) 0; font-weight: 600; }
+.fl-link.fl-ret { display: flex; align-items: center; gap: 2px; margin: 0 0 0 -5px; padding: calc(var(--u) * 8) 0; font-weight: 600; }
+.fl-lift { display: flex; gap: calc(var(--u) * 40); margin-left: auto; } .fl-lift .fl-link { margin: 0; padding: calc(var(--u) * 8) 0; }
 .fl-empty { align-self: center; margin: 0 0 0 calc(var(--u) * 16); font: 500 calc(var(--u) * 42)/1.3 var(--font-ui); color: #967c74; }
 .fl-both, .fl-bar { display: flex; align-items: center; gap: calc(var(--u) * 24); } .fl-both { min-width: 0; }
 .fl-name { font: 600 calc(var(--u) * 42)/1 var(--font-ui); } .fl-name small { margin-left: .8em; font: 400 .86em/1 var(--font-ui); color: #967c74; }

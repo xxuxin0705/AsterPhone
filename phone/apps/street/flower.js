@@ -130,16 +130,28 @@ function bend(s, f) {
   }
   return { x, y, d, a: turn * 57.3 };
 }
-/** 谁在前：带长杆的都在圆的花后面，不然上半截在前、下半截在后，像断成两段 */
-const order = f => [...f.stems.filter(s => RODS[s.i]), ...f.stems.filter(s => !RODS[s.i])];
+/** 谁在前：带长杆的平时都在圆的花后面；挪到圆的花前面的记着 u */
+const order = f => [...f.stems.filter(s => RODS[s.i] && !s.u), ...f.stems.filter(s => !RODS[s.i] || s.u)];
+/** 按这个先后重新排：排在圆的花后面的长枝记上 u */
+function stack(f, list) { let seen = false; list.forEach(s => { if (!RODS[s.i]) seen = true; else if (seen) s.u = 1; else delete s.u; }); f.stems = list; }
 function drawBloom(x, s, px, py, a) { const [mx, my] = mid(s.i), [w, H] = dim(s.i); x.save(); x.translate(px, py); x.rotate(a / 57.3); x.scale(size(s), size(s)); x.drawImage(bloom(s), -mx, -my, w, H); x.restore(); }
 function drawStem(x, s, d) { const [w, c, e] = rod(s.i), p = new Path2D(d); for (const [q, k] of [[e, w], [c, w - 5]]) { x.strokeStyle = q; x.lineWidth = k * size(s); x.stroke(p); } }
+/** 挪到前面的长枝：瓶口以上的杆和花另画一张，盖在圆的花上；快到瓶口时淡掉，接着底下瓶子里那张（整枝放前面会跑到玻璃外面）。返回这张图放在哪 */
+function upper(s, f, b, c, halo) {
+  const [mx, my] = mid(s.i), [w, H] = dim(s.i), k = size(s), a = b.a / 57.3, P = [[-mx, -my], [w - mx, -my], [-mx, H - my], [w - mx, H - my]].map(([x, y]) => [b.x + (x * cos(a) - y * sin(a)) * k, b.y + (x * sin(a) + y * cos(a)) * k]), end = top(f);
+  const X = P.map(q => q[0]), nw = V[f.v][5] * VK, x0 = Math.floor(Math.min(...X, VX - nw)) - 16, x1 = Math.max(...X, VX + nw) + 16, y0 = Math.floor(Math.min(end - 1, ...P.map(q => q[1]))) - 16, x = c.getContext('2d');
+  c.width = Math.ceil(x1 - x0); c.height = end - y0; x.translate(-x0, -y0);
+  if (halo) { const d = new Path2D(b.d); x.strokeStyle = '#fff'; x.lineWidth = (rod(s.i)[0] + 9) * k; x.stroke(d); x.save(); x.translate(b.x, b.y); x.rotate(a); x.scale(k, k); x.drawImage(halo, -mx - RING, -my - RING, halo.width / Q, halo.height / Q); x.restore(); }
+  drawStem(x, s, b.d); drawBloom(x, s, b.x, b.y, b.a);
+  const g = x.createLinearGradient(0, end - 90, 0, end); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, '#000'); x.globalCompositeOperation = 'destination-out'; x.fillStyle = g; x.fillRect(x0, end - 90, x1 - x0, 90);
+  return [x0, y0];
+}
 function drawVase(x, f, k, o) { const [, w, H, cx] = V[f.v]; x.globalAlpha = o; x.drawImage(glass(f, k), VX - cx * VK, top(f), w * VK, H * VK); x.globalAlpha = 1; }
 function drawAll(x, f) {
   drawVase(x, f, 2, f.o);
   const all = order(f), g = all.map(s => bend(s, f)); all.forEach((s, n) => drawStem(x, s, g[n].d));
-  const heads = tall => all.forEach((s, n) => !!RODS[s.i] === tall && drawBloom(x, s, g[n].x, g[n].y, g[n].a));
-  heads(true); drawVase(x, f, 0, 1 - f.o * .85); drawVase(x, f, 1, f.o); heads(false);   // 带长杆的插在瓶子里，玻璃要盖在它前面
+  const draw = (s, b) => drawBloom(x, s, b.x, b.y, b.a); all.forEach((s, n) => RODS[s.i] && draw(s, g[n]));
+  drawVase(x, f, 0, 1 - f.o * .85); drawVase(x, f, 1, f.o); all.forEach((s, n) => { if (!RODS[s.i]) draw(s, g[n]); else if (s.u) { const c = canvas(1, 1)[0], q = upper(s, f, g[n], c); x.drawImage(c, ...q); } });   // 带长杆的插在瓶子里，玻璃要盖在它前面
   if (f.rb) { const y = top(f) + V[f.v][8] * VK, w = V[f.v][9] * VK + 4; x.drawImage(band(f), VX - w * 1.04, y - 28, w * 2.08, 60); x.drawImage(bow(f), knotAt(f, w), y - RIB[f.rb][3]); }
 }
 /** 剪掉四周空的，最长边缩到 max */
@@ -241,7 +253,7 @@ async function openDesk(night, f) {
     const last = f.stems; if (f.old && last.length) { f.stems = []; toast('上次那瓶清空了', { label: '撤销', fn: () => { f.stems.unshift(...last); save(); fresh(); } }); }
     f.old = false; save();
   }
-  const [p, art] = room('flower-desk', '插花', 'desk', night, navBtn('undo', '都拿下来', () => { if (!f.stems.length || drag || pinch) return; f.picks.push(...f.stems); f.stems = []; heads.replaceChildren(); deep.replaceChildren(); lines.replaceChildren(); dom.clear(); choose(null); save(); }));
+  const [p, art] = room('flower-desk', '插花', 'desk', night, navBtn('undo', '都拿下来', () => { if (!f.stems.length || drag || pinch) return; f.stems.forEach(s => delete s.u); f.picks.push(...f.stems); f.stems = []; heads.replaceChildren(); deep.replaceChildren(); lines.replaceChildren(); dom.clear(); choose(null); save(); }));
   const layer = k => h('canvas.fl-glass', { dataset: { k } }), back = layer(2), clear = layer(0), solid = layer(1), heads = h('div.fl-heads'), deep = h('div.fl-heads'), layerOf = s => (RODS[s.i] ? deep : heads), lines = svg('svg', { class: 'fl-lines', viewBox: '0 0 1260 2800' });
   const sash = h('canvas.fl-sash'), knot = h('canvas.fl-sash'), hint = h('p.fl-hint', '把花拖进瓶子里'), panel = h('div.fl-panel'), dom = new Map();
   let tab = f.stems.length || f.picks.length ? 0 : 1, sel = null, drag = null;
@@ -259,12 +271,13 @@ async function openDesk(night, f) {
   function place(s) {
     const { el, g, halo, out } = dom.get(s), b = out ? { x: VX + s.x, y: rim(f) + s.y, a: 0, d: '' } : bend(s, f), [mx, my] = mid(s.i), turn = ` rotate(${b.a.toFixed(1)}deg) scale(${size(s)})`, w = rod(s.i)[0];
     el.style.transform = at(b.x - mx, b.y - my) + turn; if (halo) halo.style.transform = at(b.x - mx - RING, b.y - my - RING) + turn;
+    if (s.u) { const { up } = dom.get(s); up.hidden = !!out; if (!out) { const [x, y] = upper(s, f, b, up, halo); box(up, x, y, up.width); } }
     [...g.children].forEach((q, n) => { q.setAttribute('d', b.d); q.setAttribute('stroke-width', [w + 9, w, w - 5][n + 3 - g.children.length] * size(s)); });
   }
   function pin(c, s, pad = 0) { const [mx, my] = mid(s.i), w = c.width / Q, H = c.height / Q; c.style.width = `calc(var(--u) * ${w})`; c.style.transformOrigin = `${(mx + pad) / w * 100}% ${(my + pad) / H * 100}%`; return c; }
   function add(s, out) {
     const c = pin(copy(canvas(1, 1)[0], bloom(s)), s), [, q, e] = rod(s.i), g = svg('g', {});
-    g.append(svg('path', { stroke: e }), svg('path', { stroke: q })); dom.set(s, { el: c, g, out }); (out ? over : layerOf(s)).append(c); lines.append(g); place(s);
+    g.append(svg('path', { stroke: e }), svg('path', { stroke: q })); dom.set(s, { el: c, g, out }); raise(s); place(s);
   }
   /** 选中的白边：照花的样子往外描一圈（中间挖空），杆底下垫一条粗一点的白线 */
   function ring(s) {
@@ -273,7 +286,7 @@ async function openDesk(night, f) {
     x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'destination-out'; x.drawImage(shape[0], pad, pad); if (RODS[s.i]) x.clearRect(0, pad + H - 3 * Q, c.width, c.height);   // 杆底不封口，不然接头处横着一道白
     return pin(c, s, RING);
   }
-  function drop(s) { const d = dom.get(s); d.el.remove(); d.g.remove(); d.halo?.remove(); dom.delete(s); f.stems.splice(f.stems.indexOf(s), 1); }
+  function drop(s) { const d = dom.get(s); d.el.remove(); d.g.remove(); d.halo?.remove(); d.up?.remove(); delete s.u; dom.delete(s); f.stems.splice(f.stems.indexOf(s), 1); }
   const tell = () => { hint.hidden = !!f.stems.length || !f.picks.length; };
 
   /* 点中了哪枝：从最上面那枝往下找，按那一点透不透明算；手指粗，旁边一圈也算 */
@@ -296,8 +309,19 @@ async function openDesk(night, f) {
     if (drag?.s && drag.out) return true; if (drag?.moved || (drag?.s && drag.i != null)) change(); drag = null; const [d, x, y] = span(); pinch = sel ? { d, s: sel, k: size(sel), x: sel.x, y: sel.y } : { d, k: now.k, x: (x - now.x) / now.k, y: (y - now.y) / now.k }; art.setPointerCapture(e.pointerId); return true;
   }
   function spread() { const [d, x, y] = span(), k = pinch.k * d / pinch.d; if (pinch.s) { Object.assign(pinch.s, { k: clamp(k, .4, 2.2), x: pinch.x, y: pinch.y }); fit(pinch.s, f); place(pinch.s); } else { const z = clamp(k, 1, 3); look(z, x - pinch.x * z, y - pinch.y * z); } }
-  const front = s => { f.stems.splice(f.stems.indexOf(s), 1); f.stems.push(s); raise(s); };
-  const raise = s => { const { el, g, halo, out } = dom.get(s); (out ? over : layerOf(s)).append(...[halo, el].filter(Boolean)); lines.append(g); };
+  const raise = s => { const d = dom.get(s); (d.out ? over : layerOf(s)).append(...[d.halo, d.el].filter(Boolean)); lines.append(d.g); if (s.u) heads.append(d.up ||= h('canvas')); else if (d.up) { d.up.remove(); d.up = null; } };
+  const restack = list => { stack(f, list); list.forEach(s => { raise(s); if (s.u) place(s); }); }, front = s => restack([...order(f).filter(q => q !== s), s]);
+  /** 上移 / 下移一层：跳过挨不着的，直接挪过下一枝挨着的，不然点了看不出变化 */
+  function shift(s, up) {
+    const list = order(f), at = list.indexOf(s), r = view.getBoundingClientRect(), u = r.width / 1260;
+    const parts = q => {   // 花头一块，长枝再加上瓶口以上的杆
+      const { el, g } = dom.get(q), L = [el.getBoundingClientRect()], path = g.lastChild;
+      if (RODS[q.i]) for (let d = 0, all = path.getTotalLength(); d <= all; d += 25) { const o = path.getPointAtLength(d), x = r.left + o.x * u, y = r.top + o.y * u; if (o.y < top(f)) L.push({ left: x, right: x, top: y, bottom: y }); }
+      return L;
+    }, A = parts(s), near = q => parts(q).some(b => A.some(a => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom));
+    let n = at; do n += up ? 1 : -1; while (list[n] && !near(list[n])); if (!list[n]) return toast(up ? '已经在最上面了' : '已经在最下面了');
+    list.splice(at, 1); list.splice(n, 0, s); restack(list); save();
+  }
   art.addEventListener('pointerdown', e => {
     if (e.target.closest('.fl-btn')) return; const other = drag && drag.id !== e.pointerId; const [x, y] = where(e), t = e.target.closest('.fl-thumb[data-i]');
     if (t) { if (other || pinch) return; drag = { id: e.pointerId, i: +t.dataset.i, x, y }; return; }
@@ -314,15 +338,15 @@ async function openDesk(night, f) {
       drag.s = f.picks.splice(n, 1)[0]; drag.dx = 0; drag.dy = -30; drag.s.x = x - VX; drag.s.y = y + drag.dy - rim(f); f.stems.push(drag.s); add(drag.s, true); art.setPointerCapture(e.pointerId); tell();
     }
     if (!drag.moved && Math.hypot(mx, my) < 8) return;
-    if (!drag.moved) { drag.moved = true; front(drag.s); }
+    if (!drag.moved) { drag.moved = true; if (drag.s !== sel) front(drag.s); }   // 已经选中的不动层次，不然刚下移完一拖又跑到最上面
     const s = drag.s, out = low[1] > TRAY - 30, { el } = dom.get(s); s.x = x + drag.dx - VX; s.y = y + drag.dy - rim(f); if (!out) fit(s, f);
     drag.out = out; if (!!dom.get(s).out !== out) { dom.get(s).out = out; (out ? over : layerOf(s)).append(...[dom.get(s).halo, el].filter(Boolean)); } place(s);   // 在面板那块时浮到最上面，不被挡住
   });
   const end = e => {
     fingers.delete(e.pointerId); if (pinch) { const s = pinch.s; pinch = null; if (drag?.id === e.pointerId) drag = null; if (s) save(); return; }
     if (drag?.id !== e.pointerId) return; const { s, i, moved, out } = drag; drag = null;
-    if (!s) { if (e.type !== 'pointerup') return; if (i != null) { const n = f.picks.findLastIndex(q => q.i === i); if (n >= 0) { const q = f.picks.splice(n, 1)[0], k = f.stems.length; spot(q, k); f.stems.push(q); add(q); pop(q); change(); } } else if (sel && !moved && !e.target.closest('.fl-panel')) choose(null); return; }
-    if (out) { drop(s); f.picks.push(s); if (sel === s) sel = null; change(); } else if (moved) { if (i != null) change(); else { save(); tell(); } } else if (e.type === 'pointerup') choose(s);
+    if (!s) { if (e.type !== 'pointerup') return; if (i != null) { const n = f.picks.findLastIndex(q => q.i === i); if (n >= 0) { const q = f.picks.splice(n, 1)[0], k = f.stems.length; spot(q, k); f.stems.push(q); add(q); restack(order(f)); pop(q); change(); } } else if (sel && !moved && !e.target.closest('.fl-panel')) choose(null); return; }
+    if (out) { drop(s); f.picks.push(s); if (sel === s) sel = null; change(); } else if (moved) { if (i != null) change(); else { save(); tell(); } } else if (e.type === 'pointerup') { if (s !== sel) front(s); choose(s); save(); }
   };
   art.addEventListener('pointerup', end); art.addEventListener('pointercancel', end);
   const pop = s => dom.get(s).el.animate([{ opacity: 0, scale: .6 }, { opacity: 1, scale: 1 }], { duration: 260, easing: 'cubic-bezier(.2, .8, .3, 1.2)' });
@@ -338,18 +362,18 @@ async function openDesk(night, f) {
     const all = [...f.stems, ...f.picks], tall = all.filter(s => F[s.i][5]).sort(() => Math.random() - .5), big = all.filter(s => !F[s.i][5]).sort((a, b) => F[b.i][2] - F[a.i][2] + Math.random() * 60 - 30), turn = Math.random() * 6, side = Math.random() < .5 ? -1 : 1, n = tall.length, wide = Math.min(1, .62 + big.length * .05, 420 / 118 / Math.sqrt(big.length || 1));
     tall.forEach((s, k) => { const u = n > 1 ? k / (n - 1) * 2 - 1 : .25 * side, tip = 700 + Math.min(12, big.length) * 14 + (1 - Math.abs(u)) * 190 + Math.random() * 70; lean(s, (u * Math.min(36, 8 + n * 5) + Math.random() * 6 - 3) / 57.3, tip - mid(s.i)[1] * size(s)); });
     big.forEach((s, k) => { const q = Math.sqrt(k + (big.length > 1 ? .4 : 0)), a = turn + k * 2.4; s.x = Math.cos(a) * q * 118 * wide; s.y = -215 - big.length * 6 + Math.sin(a) * q * 92 * wide; s.r = Math.round(Math.random() * 40 - 20); fit(s, f); });
-    f.picks = []; f.stems = [...tall, ...big.reverse()];
+    f.picks = []; stack(f, [...tall, ...big.reverse()].sort((a, b) => !RODS[a.i] - !RODS[b.i]));
     [heads, deep].forEach(x => x.classList.add('is-moving')); f.stems.forEach(s => { if (dom.has(s)) { raise(s); place(s); } else { add(s); pop(s); } }); setTimeout(() => [heads, deep].forEach(x => x.classList.remove('is-moving')), 340); change(); choose(null);
   }
 
   /* ---------- 下面那块 ---------- */
   const tabs = h('div.fl-sub', { role: 'tablist' }, ['花', '花瓶', '丝带'].map((n, k) => h('button', { role: 'tab', onclick: () => { tab = k; if (sel) { mark(null); } draw(); } }, n))), pane = h('div.fl-pane'); panel.append(tabs, pane);
   function mark(s) {
-    const old = sel && dom.get(sel); if (old?.halo) { old.halo.remove(); old.halo = null; old.g.firstChild.remove(); }
+    const old = sel && dom.get(sel); if (old?.halo) { old.halo.remove(); old.halo = null; old.g.firstChild.remove(); if (sel.u) place(sel); }
     sel = s; if (!s) return; const d = dom.get(s); d.halo = ring(s); d.el.before(d.halo); d.g.prepend(svg('path', { stroke: '#fff' })); place(s);
   }
   function choose(s) { mark(s); if (s) tab = 0; if (tab === 0) draw(); tell(); }
-  function recolor(s, c) { s.c = c; copy(dom.get(s).el, bloom(s)); }
+  function recolor(s, c) { s.c = c; copy(dom.get(s).el, bloom(s)); if (s.u) place(s); }
   /** 一排颜色：纯色 / 渐变，最后一个自己调；选了只动那个圈 */
   function colors(cur, set, first, ends, extra) {
     const row = h('div.fl-dots'), same = (a, b) => String(a) === String(b), face = c => Array.isArray(c) ? `linear-gradient(${c})` : c;
@@ -367,7 +391,7 @@ async function openDesk(night, f) {
   async function draw() {
     [...tabs.children].forEach((b, k) => { b.classList.toggle('is-on', k === tab); b.setAttribute('aria-selected', k === tab); });
     if (tab === 0 && sel) {
-      const s = sel; pane.replaceChildren(h('div.fl-bar', h('button.fl-link.fl-ret', { onclick: () => choose(null) }, icon('back', 16, 2.2), '返回'), h('b.fl-name', F[s.i][0], h('small', F[s.i][1]))), ...colors(s.c || null, c => { recolor(s, c); save(); }, null, F[s.i][5] ? ['上面', '下面'] : ['花心', '花边'],
+      const s = sel; pane.replaceChildren(h('div.fl-bar', h('button.fl-link.fl-ret', { onclick: () => choose(null) }, icon('back', 16, 2.2), '返回'), h('b.fl-name', F[s.i][0], h('small', F[s.i][1])), h('div.fl-lift', h('button.fl-link', { onclick: () => shift(s, true) }, '上移'), h('button.fl-link', { onclick: () => shift(s, false) }, '下移'))), ...colors(s.c || null, c => { recolor(s, c); save(); }, null, F[s.i][5] ? ['上面', '下面'] : ['花心', '花边'],
         h('button.fl-link', { onclick: () => { f.stems.forEach(q => q.i === s.i && recolor(q, s.c)); save(); } }, '同种一起换')));
     } else if (tab === 0) {
       const kinds = [...new Set(f.picks.map(s => s.i))], old = pane.querySelector('.fl-tray')?.scrollLeft || 0;
