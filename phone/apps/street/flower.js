@@ -1,6 +1,6 @@
 // 花店：货架上挑瓶子和花，到窗边插。花、瓶子、丝带都是一张张小图，颜色在手机里染（不存好多张）；画的脚本在 prototype/flower
 import { h, clamp } from '../../core/util.js';
-import { page, navBtn, toast, waiting, actionSheet, sheet, dialog, segmented, slider, colorWheel } from '../../core/ui.js';
+import { page, navBtn, toast, waiting, icon, actionSheet, sheet, dialog, segmented, slider, colorWheel } from '../../core/ui.js';
 import * as nav from '../../core/nav.js';
 import { state, commit } from '../../core/store.js';
 import { log } from '../../core/log.js';
@@ -35,17 +35,17 @@ const Q = 1.5, F = {
 };
 // 名字、宽、高、正中、瓶颈（高度、能放花杆的半宽）、瓶底（同前）、系丝带的地方（高度、半宽）。宽高是图里的，画的时候放大 VK 倍
 const V = [
-  ["波点圆瓶", 303, 340, 152, 43, 68, 306, 56, 43, 79],
-  ["细颈瓶", 208, 475, 105, 48, 13, 428, 63, 48, 24],
-  ["竹节瓶", 210, 394, 105, 54, 49, 355, 72, 54, 60],
-  ["双耳南瓜瓶", 365, 367, 183, 136, 88, 330, 113, 136, 99],
-  ["荷叶口高脚瓶", 306, 447, 153, 55, 70, 304, 26, 222, 61],
-  ["圆肚高脚瓶", 260, 423, 130, 79, 42, 241, 99, 79, 53],
-  ["螺旋瓶", 259, 409, 130, 54, 38, 368, 56, 54, 49],
-  ["长颈球瓶", 336, 383, 168, 92, 60, 345, 65, 92, 71],
-  ["卷边瓶", 322, 404, 161, 94, 62, 364, 76, 94, 73],
-  ["肩瓶", 217, 403, 108, 27, 62, 363, 53, 27, 73],
-  ["叠叠方瓶", 277, 496, 136, 175, 83, 461, 68, 175, 94],
+  ["波点圆瓶", 303, 340, 152, 43, 68, 325, 60, 43, 79],
+  ["细颈瓶", 208, 475, 105, 48, 13, 452, 45, 48, 24],
+  ["竹节瓶", 210, 394, 105, 54, 49, 376, 75, 54, 60],
+  ["双耳南瓜瓶", 365, 367, 183, 136, 88, 349, 80, 136, 99],
+  ["荷叶口高脚瓶", 306, 447, 153, 55, 70, 330, 24, 222, 61],
+  ["圆肚高脚瓶", 260, 423, 130, 79, 42, 301, 20, 79, 53],
+  ["螺旋瓶", 259, 409, 130, 54, 38, 390, 45, 54, 49],
+  ["长颈球瓶", 336, 383, 168, 92, 60, 366, 60, 92, 71],
+  ["卷边瓶", 322, 404, 161, 94, 62, 386, 76, 94, 73],
+  ["肩瓶", 217, 403, 108, 27, 62, 385, 53, 27, 73],
+  ["叠叠方瓶", 277, 496, 136, 175, 83, 469, 66, 175, 94],
 ];
 const VC = ['#f7b9cb', '#bfe0f2', '#b9d98a', ['#c9f0d8', '#8fd3b4'], ['#ffd9e4', '#f29cb6'], ['#f6b6c8', '#c9a8ec'], '#d8ccf6', ['#a9d4f6', '#7fb0ea'], ['#ffc4d4', '#f2849f'], ['#dff3ea', '#f9cfd9'], '#d3ecf0'];
 // 货架三页：[第几个, 中间 x]，一排一排的
@@ -108,7 +108,7 @@ const mouth = f => Math.min(V[f.v][4], V[f.v][2] * .08), neck = f => top(f) + mo
 function fit(s, f) {
   const my = neck(f), gap = my - rim(f), k = size(s), [, H, ax] = dim(s.i), m = mid(s.i)[1], max = LEAN(s.i), len = ax ? (foot(s.i)[1] - m) * k : 0;
   const lo = ax ? Math.max(gap + (H - rod(s.i)[4] - m) * k, len - (V[f.v][6] - mouth(f)) * VK + 12) : gap + 40, y = Math.max(lo, my - rim(f) - s.y), b = clamp(Math.atan2(s.x, y), -max, max), d0 = clamp(s.x * sin(b) + y * cos(b), lo, 1250), d = Math.max(lo, Math.min(d0, 560 / Math.abs(sin(b) || 1e-6)));
-  const in_ = len - d, a = in_ > 0 ? clamp(b, -Math.atan(V[f.v][5] * VK * 1.4 / in_), Math.atan(V[f.v][5] * VK * 1.4 / in_)) : b;   // 插得越深，能斜的越少，不然戳到瓶壁外面
+  const stick = Math.atan((V[f.v][5] * .85 + V[f.v][7]) / (V[f.v][6] - mouth(f))) + .2, free = clamp((d - len) / 260, 0, 1), most = ax && stick < max ? stick + (max - stick) * free : max, tip = ax && len > d ? Math.asin(Math.min(1, V[f.v][5] * VK / (len - d))) : max, a = clamp(b, -Math.min(most, tip), Math.min(most, tip));   // 插在瓶子里的那段是硬的：最多从瓶底这边靠到瓶口那边（接头也不能碰壁），露在外面多了才能更斜
   s.x = sin(a) * d; s.y = my - cos(a) * d - rim(f);
 }
 /** 花头在哪（x、y）、歪几度（a）、杆怎么走（d）：瓶底 → 瓶口 → 花，只带一点弧，刚出瓶口直一点、越往上越斜 */
@@ -119,10 +119,13 @@ function bend(s, f) {
   const bx = ax ? x + ux * cos(turn) - uy * sin(turn) : x, b = ax ? y + ux * sin(turn) + uy * cos(turn) : y, y0 = Math.max(top(f) + by * VK, b + 2), deep = top(f) + ny * VK;
   // 瓶底那头：在瓶底里面，而且从瓶口连过去经过瓶颈时不碰壁
   const side = (v, px, py) => { const t = (deep - py) / (y0 - py), w = nw * VK * .85; if (t > .05) v = clamp(v, px + (VX - w - px) / t, px + (VX + w - px) / t); return clamp(v, VX - bw * VK * .8, VX + bw * VK * .8); };
-  let d; if (b > my - 6) d = `M${side(bx - Math.tan(a) * (y0 - b), bx, b)} ${y0}L${bx} ${b}`;   // 接头在瓶子里：插得深
+  // 整根一条顺的弧线：到花那头的方向和花自带的杆一样，过瓶口时取上下两段中间的方向，哪里都没有折角
+  const down = Math.tan(a), x1 = bx - down * (y0 - b) * .8; let d;
+  if (b > my - 6) { const w = (b < deep ? nw : Math.max(nw, bw)) * VK * .9, e = Math.min((y0 - b) * .5, Math.max(12, w + Math.sign(down) * (bx - VX)) / Math.abs(down || 1e-6)); d = `M${side(x1, bx, b)} ${y0}Q${bx - down * e} ${b + e} ${bx} ${b}`; }   // 接头在瓶子里：插得深；弧线最多鼓到瓶壁
   else {
-    const cy = (my + b) / 2, cx = bx - Math.tan(a) * (cy - b), e = Math.min(.45, 90 / Math.hypot(cx - nx, cy - my)), x0 = side(nx - (cx - nx) / (my - cy) * (y0 - my), nx, my), g = Math.min(.45, 90 / (y0 - my));
-    d = `M${x0} ${y0}L${nx + (x0 - nx) * g} ${my + (y0 - my) * g}Q${nx} ${my} ${nx + (cx - nx) * e} ${my + (cy - my) * e}Q${cx} ${cy} ${bx} ${b}`;
+    const g = clamp((my - 6 - b) / 140, 0, 1), px = clamp(bx - down * (my - b), VX - nw * VK * .85, VX + nw * VK * .85) * (1 - g) + nx * g, cy = (my + b) / 2, cx = bx - down * (cy - b), x0 = side(x1 * (1 - g) + (px - (cx - px) / (my - cy) * (y0 - my)) * g, px, my), l1 = Math.hypot(px - x0, y0 - my), l2 = Math.hypot(cx - px, my - cy), far = Math.hypot(bx - px, my - b), e1 = Math.min(l1, 260) / 3;   // 快插进去时慢慢换成插在瓶里的走法，拖着过瓶口不跳
+    const vx = (px - x0) / l1 + (cx - px) / l2, vy = (my - y0) / l1 + (cy - my) / l2, l = Math.hypot(vx, vy), tx = vx / l, ty = vy / l;
+    d = `M${x0} ${y0}C${x0 + (px - x0) / 3} ${y0 + (my - y0) / 3} ${px - tx * e1} ${my - ty * e1} ${px} ${my}C${px + tx * far / 3} ${my + ty * far / 3} ${bx - sin(a) * far / 3} ${b + cos(a) * far / 3} ${bx} ${b}`;
   }
   return { x, y, d, a: turn * 57.3 };
 }
@@ -356,12 +359,12 @@ async function openDesk(night, f) {
   async function draw() {
     [...tabs.children].forEach((b, k) => { b.classList.toggle('is-on', k === tab); b.setAttribute('aria-selected', k === tab); });
     if (tab === 0 && sel) {
-      const s = sel; pane.replaceChildren(h('b.fl-name', F[s.i][0], h('small', '双指调大小')), ...colors(s.c || null, c => { recolor(s, c); save(); }, null, F[s.i][5] ? ['上面', '下面'] : ['花心', '花边'],
+      const s = sel; pane.replaceChildren(h('div.fl-bar', h('button.fl-link.fl-ret', { onclick: () => choose(null) }, icon('back', 16, 2.2), '返回'), h('b.fl-name', F[s.i][0], h('small', '双指调大小'))), ...colors(s.c || null, c => { recolor(s, c); save(); }, null, F[s.i][5] ? ['上面', '下面'] : ['花心', '花边'],
         h('button.fl-link', { onclick: () => { f.stems.forEach(q => q.i === s.i && recolor(q, s.c)); save(); } }, '同种一起换')));
     } else if (tab === 0) {
       const kinds = [...new Set(f.picks.map(s => s.i))], old = pane.querySelector('.fl-tray')?.scrollLeft || 0;
-      const tray = h('div.fl-tray', kinds.map(i => { const l = f.picks.filter(s => s.i === i); return thumb(small(bloom(l[l.length - 1]), 200), { dataset: { i }, 'aria-label': F[i][0] }, l.length); }));
-      pane.replaceChildren(kinds.length ? tray : h('p.fl-empty', f.stems.length ? '都插上了，点一枝可以换颜色' : '还没拿花，回货架挑几枝')); tray.scrollLeft = old;
+      const tray = h('div.fl-tray', kinds.map(i => { const l = f.picks.filter(s => s.i === i); return thumb(small(bloom(l[l.length - 1]), 200), { dataset: { i }, 'aria-label': F[i][0] }, l.length); }), h('button.fl-thumb.is-add', { onclick: e => { e.currentTarget.disabled = true; nav.back(); } }, icon('plus', 22, 2), h('span', '加花')), !kinds.length && f.stems.length > 0 && h('p.fl-empty', '点一枝花可以换颜色、调大小'));
+      pane.replaceChildren(tray); tray.scrollLeft = old;
     } else if (tab === 1) {
       if (V.some((_, i) => !got['v' + i])) { pane.replaceChildren(); const r = await Promise.allSettled(V.map((_, i) => load('v' + i))); if (tab !== 1) return; if (r.some(x => x.status === 'rejected')) toast('有的瓶子没下载下来，再点一次「花瓶」'); }
       const shape = h('div.fl-row', V.map((v, i) => got['v' + i] && thumb(small(faceOf(i), 200), { 'aria-label': v[0], class: 'fl-thumb' + (i === f.v ? ' is-on' : ''), onclick: e => { f.v = i; [...shape.children].forEach(b => b.classList.toggle('is-on', b === e.currentTarget)); vase(); save(); } })));

@@ -219,7 +219,9 @@
 .fl-thumb canvas { max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; pointer-events: none; }
 .fl-tray .fl-thumb { width: calc(var(--u) * 200); height: calc(var(--u) * 230); }
 .fl-thumb em { position: absolute; right: calc(var(--u) * 10); bottom: calc(var(--u) * 10); font: 600 calc(var(--u) * 34)/1 var(--font-ui); color: #e86888; }
-.fl-empty { margin: 0; text-align: center; font: 500 calc(var(--u) * 42)/1.3 var(--font-ui); color: #967c74; }
+.fl-thumb.is-add { align-content: center; gap: 6px; border-style: dashed; background: none; color: #dc6884; }
+.fl-link.fl-ret { display: flex; align-items: center; gap: 2px; margin: 0 auto 0 -5px; padding: calc(var(--u) * 8) 0; font-weight: 600; }
+.fl-empty { align-self: center; margin: 0 0 0 calc(var(--u) * 16); font: 500 calc(var(--u) * 42)/1.3 var(--font-ui); color: #967c74; }
 .fl-both, .fl-bar { display: flex; align-items: center; gap: calc(var(--u) * 24); } .fl-both { min-width: 0; }
 .fl-name { font: 600 calc(var(--u) * 42)/1 var(--font-ui); } .fl-name small { margin-left: .8em; font: 400 .86em/1 var(--font-ui); color: #967c74; }
 .fl-bar .as-segmented { flex: none; width: calc(var(--u) * 260); padding: 2px; }
@@ -228,6 +230,7 @@
 .fl-bar .as-segmented { background: #f7e8e2; }
 .fl-link { margin-left: auto; padding: calc(var(--u) * 16) 0; border: 0; background: none; font: 500 calc(var(--u) * 40)/1 var(--font-ui); color: #e86888; }
 .fl-dots { align-items: center; gap: calc(var(--u) * 26); padding: calc(var(--u) * 14) calc(var(--u) * 12); min-width: 0; flex: 0 1 auto; }
+.fl-pane > .fl-dots { flex: none; margin-block: calc(var(--u) * -6); }
 .fl-dot { flex: none; width: calc(var(--u) * 78); height: calc(var(--u) * 78); padding: 0; border: 1.5px solid #e2ccc4; border-radius: 50%; }
 .fl-both .fl-dot { width: calc(var(--u) * 66); height: calc(var(--u) * 66); }
 .fl-dot.is-on { outline: 2px solid var(--pink); outline-offset: 2px; }
