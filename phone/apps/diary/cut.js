@@ -50,11 +50,11 @@ function shape(c, w, H) {
 }
 const inside = (im, m) => { const [c, x] = canvas(m.width, m.height); x.drawImage(im, 0, 0, m.width, m.height); x.globalCompositeOperation = 'destination-in'; x.drawImage(m, 0, 0); return c; };
 /** 剪下来，加一圈白边 */
-export function sticker(im, m) {
+export function sticker(im, m, max = 340) {
   const w = m.width, H = m.height, a = m.getContext('2d').getImageData(0, 0, w, H).data; let l = w, t = H, r = 0, b = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 128) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
   if (r - l < 8 || b - t < 8) return null;
-  const s = Math.min(1, 340 / Math.max(r - l, b - t)), B = 7, [o, x] = canvas(Math.ceil((r - l + 1) * s) + B * 2 + 2, Math.ceil((b - t + 1) * s) + B * 2 + 2), at = [B + 1 - l * s, B + 1 - t * s, w * s, H * s];
+  const s = Math.min(1, max / Math.max(r - l, b - t)), B = 7, [o, x] = canvas(Math.ceil((r - l + 1) * s) + B * 2 + 2, Math.ceil((b - t + 1) * s) + B * 2 + 2), at = [B + 1 - l * s, B + 1 - t * s, w * s, H * s];
   const [wh, q] = canvas(o.width, o.height); q.drawImage(m, ...at); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fff'; q.fillRect(0, 0, o.width, o.height);
   for (let k = 0; k < 32; k++) x.drawImage(wh, Math.cos(k / 16 * Math.PI) * B, Math.sin(k / 16 * Math.PI) * B);
   x.drawImage(inside(im, m), ...at);

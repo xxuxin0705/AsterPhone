@@ -41,7 +41,7 @@
 
 /* 夜里：星空、月亮是一张图，几颗亮的会闪，隔一会儿有流星 */
 .st-night { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .5s, visibility .5s; background: url(../../assets/street/stars.webp) 50% 0 / max(100%, 390px) auto no-repeat, linear-gradient(#14184a, #34347f 28%, #785ca8 46%, #c488b4 60%); }
-.is-night .st-night { opacity: 1; visibility: visible; }
+.is-night .st-night { opacity: 1; visibility: inherit; }
 .is-night .st-cloud { background-position-y: 100%; opacity: .6; }
 .st-star { position: absolute; left: 9%; top: 15%; width: 7px; height: 7px; background: radial-gradient(#fff 16%, rgba(255, 246, 214, .55) 30%, rgba(255, 246, 214, 0) 68%); animation: st-twinkle 3.4s ease-in-out infinite; }
 .st-star:nth-child(2) { left: 24%; top: 21%; animation-delay: -1.1s; }
@@ -170,7 +170,7 @@
 .fl-tabs button { padding: 6px 13px; border: 0; border-radius: 999px; font: 600 13.5px/1.3 var(--font-ui); color: #82645c; background: rgba(255, 250, 242, .92); transition: background .2s, color .2s; }
 .fl-tabs button.is-on { color: #fff; background: var(--pink); }
 .fl-shelf { width: 100%; height: 100%; background: 0 calc(var(--u) * 600) / 100% auto no-repeat; opacity: 0; visibility: hidden; transition: opacity .22s, visibility .22s; }
-.fl-shelf.is-on { opacity: 1; visibility: visible; }
+.fl-shelf.is-on { opacity: 1; visibility: inherit; }   /* 不写 visible：锁屏时整个 App 藏起来，写死了会自己露出来 */
 .is-night .fl-shelf { filter: brightness(.9) sepia(.16); }
 .fl-pot { position: absolute; left: 0; top: 0; width: calc(var(--u) * 260); height: calc(var(--u) * 390); padding: 0; border: 0; background: none; display: grid; align-items: end; justify-items: center; }
 .fl-pot span { padding: .25em .8em; margin-bottom: calc(var(--u) * 12); border-radius: 999px; font: 600 calc(var(--u) * 31)/1.25 var(--font-ui); white-space: nowrap; color: #684c46; background: rgba(255, 250, 242, .96); transition: transform .12s; }
@@ -181,7 +181,7 @@
 .is-vase .fl-paper, .is-vase .fl-knot, .fl-art:not(.is-vase) .fl-mini { opacity: 0; visibility: hidden; }
 .fl-laid { position: absolute; left: 0; top: 0; transition: opacity .2s; }
 .fl-laid canvas { position: absolute; left: 0; top: 0; transition: transform .38s cubic-bezier(.3, .75, .3, 1); }
-.fl-laid i { position: absolute; left: 0; top: 0; width: calc(var(--u) * 600); height: calc(var(--u) * 9); transform-origin: 100% 50%; transition: transform .38s cubic-bezier(.3, .75, .3, 1), opacity .2s .2s; box-shadow: 0 0 0 1px rgba(60, 90, 50, .5); }
+.fl-laid i { position: absolute; left: 0; top: 0; width: calc(var(--u) * 600); height: calc(var(--u) * var(--w)); background: linear-gradient(var(--e) 20%, var(--c) 20% 80%, var(--e) 80%); transform-origin: 100% 50%; transition: transform .38s cubic-bezier(.3, .75, .3, 1), opacity .2s .2s; }
 .fl-laid.is-new canvas { transition: none; } .fl-laid.is-new i, .fl-laid.is-out { opacity: 0; }
 .fl-knot { width: calc(var(--u) * 42); height: calc(var(--u) * 42); transform: translate(calc(var(--u) * 886), calc(var(--u) * 2206)); border-radius: 50%; background: #ff9fb2; border: calc(var(--u) * 4) solid #c4687c; opacity: 0; transition: opacity .2s; }
 .fl-knot.is-on { opacity: 1; }
@@ -193,13 +193,19 @@
 .fl-btn.is-main { color: #fff; background: var(--pink); box-shadow: none; } .fl-btn:active { scale: .96; } .fl-btn:disabled { opacity: .5; }
 .fl-art > .fl-btn { left: calc(var(--u) * 150); top: calc(var(--u) * 2640); width: calc(var(--u) * 440); }
 .fl-art > .fl-btn.is-right { left: calc(var(--u) * 670); }
+.fl-art > .fl-more { left: calc(var(--u) * 84); top: calc(var(--u) * 2510); width: calc(var(--u) * 280); font-size: calc(var(--u) * 44); } .fl-art > .fl-more.is-list { left: calc(var(--u) * 896); }
+.fl-list { display: grid; gap: 4px; } .fl-list > div { display: flex; align-items: center; gap: 12px; padding: 6px 0; } .fl-list canvas { width: 44px; height: 44px; object-fit: contain; } .fl-list b { flex: 1; font: 500 15.5px/1.3 var(--font-ui); } .fl-list output { min-width: 1.6em; text-align: center; font: 600 16px/1 var(--font-ui); }
+.fl-list button { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; color: #dc6884; background: #ffe9ee; font: 600 20px/1 var(--font-ui); }
 .fl-art > .fl-go { left: calc(var(--u) * 400); top: calc(var(--u) * 2510); width: calc(var(--u) * 460); }
 /* 插花 */
-.fl-glass, .fl-sash, .fl-heads canvas, .fl-lines { pointer-events: none; }
+.fl-view { isolation: isolate; width: 100%; height: 100%; transform-origin: 0 0; pointer-events: none; } .fl-view > * { position: absolute; left: 0; top: 0; }
+.fl-art > .fl-whole { left: auto; right: calc(var(--u) * 44); top: calc(var(--u) * 2080); width: auto; height: calc(var(--u) * 96); padding: 0 calc(var(--u) * 42); font-size: calc(var(--u) * 42); }
+.fl-try { display: grid; place-items: center; height: min(46vh, 380px); border-radius: 14px; background: linear-gradient(transparent calc(100% - 1px), #d9d3e6 0) 0 0 / 100% 26px, #fffdf6; }
+.fl-try img { max-width: 86%; max-height: min(42vh, 348px); filter: drop-shadow(0 2px 3px rgba(60, 50, 70, .28)); }
 .fl-lines { width: 100%; height: 100%; fill: none; }
 .fl-heads canvas { position: absolute; left: 0; top: 0; }
 .fl-heads.is-moving canvas { transition: transform .32s cubic-bezier(.3, .75, .3, 1); }
-.fl-heads canvas.is-out { opacity: .75; }
+.fl-heads canvas.is-out { opacity: .75; z-index: 2 !important; }
 .fl-heads canvas.is-sel { filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 1.5px 0 #fff) drop-shadow(0 -1.5px 0 #fff); }
 .fl-art > .fl-panel { left: calc(var(--u) * 44); top: calc(var(--u) * 2200); width: calc(var(--u) * 1172); height: calc(var(--u) * 412); box-sizing: border-box; padding: calc(var(--u) * 14) 0 0; border-radius: calc(var(--u) * 54); background: rgba(255, 252, 247, .97); border: 1px solid #f4d4c8; color: #684c46; color-scheme: light; display: flex; flex-direction: column; }
 .fl-sub { display: grid; grid-template-columns: repeat(3, 1fr); flex: none; }
@@ -217,7 +223,7 @@
 .fl-thumb em { position: absolute; right: calc(var(--u) * 10); bottom: calc(var(--u) * 10); font: 600 calc(var(--u) * 34)/1 var(--font-ui); color: #e86888; }
 .fl-empty { margin: 0; text-align: center; font: 500 calc(var(--u) * 42)/1.3 var(--font-ui); color: #967c74; }
 .fl-both, .fl-bar { display: flex; align-items: center; gap: calc(var(--u) * 24); } .fl-both { min-width: 0; }
-.fl-name { position: absolute; right: calc(var(--u) * 340); top: calc(var(--u) * 66); font: 600 calc(var(--u) * 42)/1 var(--font-ui); }
+.fl-name { font: 600 calc(var(--u) * 42)/1 var(--font-ui); } .fl-name small { margin-left: .8em; font: 400 .86em/1 var(--font-ui); color: #967c74; }
 .fl-bar .as-segmented { flex: none; width: calc(var(--u) * 260); padding: 2px; }
 .fl-bar .as-segmented button { padding: calc(var(--u) * 15) 0; font-size: calc(var(--u) * 38); color: #967c74; }
 .fl-bar .as-segmented button.is-active { color: #e86888; background: #fff; }

@@ -207,7 +207,7 @@ function bindTripleTap() {
   let n = 0, t0 = 0, x0 = 0, y0 = 0;
   phone.addEventListener('pointerup', e => {
     if (!state.settings.device.tripleTap) return;
-    if (e.target.closest('button, input, textarea, a, [role="button"], .as-list-item, .as-chat-msg, .as-chat-conv, .as-sheet, .as-dialog, .as-lock-finger')) { n = 0; return; }
+    if (e.target.closest('button, input, textarea, a, [role="button"], .as-list-item, .as-chat-msg, .as-chat-conv, .as-sheet, .as-dialog, .as-lock-finger, .fl-stage')) { n = 0; return; }
     const now = performance.now();
     if (now - t0 > 450 || Math.hypot(e.clientX - x0, e.clientY - y0) > 40) n = 0;
     n++; t0 = now; x0 = e.clientX; y0 = e.clientY;
