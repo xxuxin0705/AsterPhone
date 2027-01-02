@@ -25,6 +25,7 @@ export function previewOf(m) {
     case 'card': return `[名片] ${m.name}`;
     case 'music': return `[一起听] ${m.name}`;
     case 'song': return `[歌曲] ${m.name}`;
+    case 'flower': return `[花] ${m.text || m.name}`;
     default: return m.text || '';
   }
 }
@@ -42,6 +43,7 @@ export function forAI(m) {
     case 'card': return `[名片：${m.name}]`;
     case 'music': return `[邀请一起听《${m.name}》- ${m.artist}]`;
     case 'song': return `[分享了一首歌《${m.name}》- ${m.artist}]`;
+    case 'flower': return `[送了一瓶自己插的花：${m.name}${m.text ? '，附了一句：' + m.text : ''}]`;
     default: return m.text || '';
   }
 }

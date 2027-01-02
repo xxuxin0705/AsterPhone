@@ -48,6 +48,7 @@ function isNight() {
 
 export function open() {
   const studio = () => import('./studio.js').then(m => { if (nav.top()?.el === p.el) m.openStudio(); });   // 等相机弹完的工夫可能已经返回了
+  const flower = () => import('./flower.js').then(m => { if (nav.top()?.el === p.el) m.openFlower(isNight()); });
   const sky = navBtn('sun', '白天夜里', async () => {
     const now = state.apps.street?.sky || 'time', v = await actionSheet('白天夜里', SKY.map(([value, label, ic]) => ({ value, label, icon: ic, active: value === now })));
     if (v) { (state.apps.street ||= {}).sky = v; commit('street'); paint(); }
@@ -89,7 +90,7 @@ export function open() {
     const t = e.target.closest('button'); if (!t || Date.now() - moved < 300) return;
     if (t.dataset.cat) return pet(t);
     const k = t.dataset.x, s = street; let it = s.querySelector('.st-it.is-' + k);
-    if (k === 'photo') setTimeout(studio, 420); else toast(`${SHOPS[k][0]} · 准备中`);   // 照相馆：相机弹一下、闪光灯亮完再进
+    if (k === 'photo') setTimeout(studio, 420); else if (k === 'flower') setTimeout(flower, 420); else toast(`${SHOPS[k][0]} · 准备中`);   // 照相馆：相机弹一下、闪光灯亮完再进
     if (!it) { it = h('div', { html: img(`it-${k}${s._n}`, 'st-it is-' + k, at(...SHOPS[k][2])) }).firstChild; s.lastChild.before(it); await it.decode().catch(() => {}); }   // 第一次点到才放进来
     replay(it, 'is-pop', 600);
   });

@@ -301,8 +301,13 @@ export async function mountDesk(canvas, look, night, win, tell) {
   await rest();
   /* 窗台的盆栽 */
   const pot = (x, y, z, s, c = '#d98f68') => { lathe([[0, 0], [.5 * s, 0], [.66 * s, 1.0 * s], [.76 * s, 1.0 * s], [.76 * s, 1.25 * s], [.62 * s, 1.25 * s], [.6 * s, 1.1 * s], [0, 1.1 * s]], c === '#d98f68' ? clay : PHY(c, {roughness: .25, clearcoat: .9, clearcoatRoughness: .1, envMapIntensity: .5}, .1, .4), x, y, z); add(new THREE.CircleGeometry(.6 * s, 24), PHY('#7a5a47', {roughness: 1}, 2.4, 2), x, y + 1.12 * s, z).rotation.x = -PI / 2; add(new THREE.TorusGeometry(.665 * s, .02, 6, 32), mat('#ffffff', .5, {transparent: true, opacity: .45}), x, y + .8 * s, z).rotation.x = PI / 2; return V(x, y + 1.1 * s, z); };
+  // 这盆能换成花店里插好的那瓶（一张图立在同一个地方）；原来的盆和花只是藏起来
+  const was0 = scene.children.length, mine = group(-1.1, W.y0 + .06, .8), mineM = new THREE.MeshBasicMaterial({transparent: true, alphaTest: .04, side: THREE.DoubleSide, toneMapped: false}), mineP = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mineM); mine.add(mineP); mine.visible = false; mineP.castShadow = true; mineP.rotation.x = -.16; let potted;
   { const p = pot(-1.1, W.y0 + .06, .8, .66), [g, n] = plant(p); blades(p, 14, 1.5, .5, G2, 1.4); for (let i = 0; i < 6; i++){ const q = p.clone().add(V(R(-.8, .8), R(1.2, 2.1), R(-.1, .5))); tube([p, q], .025, '#6b9c5c', n); flower(q, V(R(-.4, .4), .3, 1), .62, ['#fff', '#fdf3ff', '#e9e2fb']); }
-    grow(n); const sway = spring(95, 2.4, a => { g.rotation.set(a * .35, 0, a); shadow(); }); thing([[-1.1, 12.7, 1.1, 1.15], [-1.1, 10.9, .8, .6]], () => sway(1.7)); }
+    grow(n); const sway = spring(95, 2.4, a => { g.rotation.set(a * .35, 0, a); mine.rotation.z = a * .4; shadow(); }); thing([[-1.1, 12.7, 1.1, 1.15], [-1.1, 10.9, .8, .6]], () => sway(1.7)); potted = scene.children.slice(was0 + 1); }
+  const setVase = im => { potted.forEach(o => { o.visible = !im; }); mine.visible = !!im; mineM.map?.dispose(); mineM.map = null; if (!im) return;
+    const k = Math.min(4.4 / im.height, 3.2 / im.width); mineP.scale.set(im.width * k, im.height * k, 1); mineP.position.y = im.height * k / 2; mineM.map = tex(im.width, im.height, x => x.drawImage(im, 0, 0)); mineM.needsUpdate = true; };
+  setVase(look.vase);
   { const p = pot(.75, W.y0 + .06, .8, .52, '#e6e9f2'), [g, n] = plant(p); blades(p, 20, 1.15, .3, G1, 1.6); grow(n); const sway = spring(170, 3.2, a => { g.rotation.set(-a * .3, 0, a); shadow(); }); thing([[.75, 11.5, .8, .65], [.75, 10.6, .8, .5]], () => sway(3)); }
   seed = -67429585;
   /* 窗顶垂下来的藤 */
@@ -354,8 +359,8 @@ export async function mountDesk(canvas, look, night, win, tell) {
   const flies = own(63, () => Array.from({length: 11}, () => { const f = new THREE.Sprite(new THREE.SpriteMaterial({map: spark, color: '#ffe48a', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0})); f.home = [R(-5, 6), R(3.2, 8.5), R(-9, -5), R(9), R(.5, 1.1)]; f.scale.setScalar(R(.28, .5)); scene.add(f); return f; }));
   const own0 = []; scene.traverse(o => { const m = o.material; if (m && m.emissiveIntensity && m.emissive.getHex() && !own0.some(a => a[0] === m)) own0.push([m, m.emissiveIntensity]); });
   const env0 = glossy.map(m => [m, m.envMapIntensity]), C = c => new THREE.Color(c), white = C('#ffffff');
-  const pairs = [[sun, '#fff0d2', '#a8c0ff', 3.1, 1.25], [hemi, '#e6eeff', '#6f88da', 2.95, .95], [fill, '#fff0e4', '#8aa0e8', .55, .12]].map(([l, a, b, i, j]) => [l, C(a), C(b), i, j]), g0 = C('#c9d7f4'), g1 = C('#3a4a8c'), bedN = C('#4a6cba');
-  const dusk = k => { for (const [l, a, b, i, j] of pairs){ l.color.lerpColors(a, b, k); l.intensity = i + (j - i) * k; } hemi.groundColor.lerpColors(g0, g1, k); seaM.uniforms.n.value = k; bedM.color.lerpColors(white, bedN, k);
+  const pairs = [[sun, '#fff0d2', '#a8c0ff', 3.1, 1.25], [hemi, '#e6eeff', '#6f88da', 2.95, .95], [fill, '#fff0e4', '#8aa0e8', .55, .12]].map(([l, a, b, i, j]) => [l, C(a), C(b), i, j]), g0 = C('#c9d7f4'), g1 = C('#3a4a8c'), bedN = C('#4a6cba'), mineD = C('#e9e9f0'), mineN = C('#dca98c');
+  const dusk = k => { for (const [l, a, b, i, j] of pairs){ l.color.lerpColors(a, b, k); l.intensity = i + (j - i) * k; } hemi.groundColor.lerpColors(g0, g1, k); seaM.uniforms.n.value = k; mineM.color.lerpColors(mineD, mineN, k); bedM.color.lerpColors(white, bedN, k);
     own0.forEach(([m, e]) => { m.emissiveIntensity = e * (1 - k * .82); }); env0.forEach(([m, e]) => { m.envMapIntensity = e * (1 - k * .72); }); glass.uniforms.day.value = 1 - k * .5; flies.forEach(o => { o.visible = k > 0; }); was = ''; glow(0); };
   const night2 = () => { if (!nk) return; const t = uT.value; flies.forEach(f => { const [x, y, z, p, v] = f.home; f.position.set(x + Math.sin(t * .31 * v + p) * 1.3, y + Math.sin(t * .43 * v + p * 2) * .8, z); f.material.opacity = nk * Math.max(0, Math.sin(t * 1.1 * v + p * 3)) * .95; }); };
 
@@ -439,6 +444,8 @@ export async function mountDesk(canvas, look, night, win, tell) {
     tap: (x, y) => (onFrame(x, y) ? 'frame' : poke(x, y) || (onBook(x, y) ? 'book' : '')),
     /** 换一本：{ cover 封面色, deco 页上小花胶带的四个颜色, img 头像, name 名字, col 没头像时的底色 }；fast 是直接换，不翻 */
     setBook: (c, fast) => { if (fast || still){ flip = null; half.rotation.z = 0; setLook(c); touch(); } else flip = {t: flip ? Math.min(flip.t, 1 - flip.t, .45) : 0, c}; },
+    /** 窗台上那盆换成花店插好的那瓶（一张图）；不给就换回原来的 */
+    setVase: im => { setVase(im); touch(); },
     wag: () => { if (!still) wag = 1.2; },
     /** 推近手帐，到了会说 'arrived' */
     zoomIn: () => { goal = 1; },

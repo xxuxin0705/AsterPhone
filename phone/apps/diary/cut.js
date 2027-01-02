@@ -50,7 +50,7 @@ function shape(c, w, H) {
 }
 const inside = (im, m) => { const [c, x] = canvas(m.width, m.height); x.drawImage(im, 0, 0, m.width, m.height); x.globalCompositeOperation = 'destination-in'; x.drawImage(m, 0, 0); return c; };
 /** 剪下来，加一圈白边 */
-function sticker(im, m) {
+export function sticker(im, m) {
   const w = m.width, H = m.height, a = m.getContext('2d').getImageData(0, 0, w, H).data; let l = w, t = H, r = 0, b = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < w; x++) if (a[(y * w + x) * 4 + 3] > 128) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
   if (r - l < 8 || b - t < 8) return null;

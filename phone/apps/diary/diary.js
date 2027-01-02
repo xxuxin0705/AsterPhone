@@ -3,7 +3,7 @@
 // 胶带、蕾丝、邮票框、便签按这一篇的主题色换成淡色（AI 写的时候按剧情挑，自己能改）。
 // 写日记、配图在 core/diary.js 里跑，退出这页也接着跑；同一时间只写一篇，回来按钮还是「取消」。
 import { h, fileToDataURL, debounce } from '../../core/util.js';
-import { state, win, contact, commit, subscribe, friends, kvGet, kvSet } from '../../core/store.js';
+import { state, win, contact, commit, subscribe, friends, kvGet, kvSet, kvDel } from '../../core/store.js';
 import { page, navBtn, sheet, actionSheet, dialog, toast, waiting, btn, segmented, textarea, input, field, group, item, toggleItem, icon, empty, colorWheel, wheelField, colorFor } from '../../core/ui.js';
 import * as nav from '../../core/nav.js';
 import { shell } from '../../core/shell.js';
@@ -84,6 +84,8 @@ const pickPhotos = () => new Promise(res => { const i = h('input', { type: 'file
 // 自己拆出来的贴纸：存一份在「我的」，每篇都能用；贴到页上的带着图，这里删了不影响
 let mine = null;
 const loadMine = async () => mine ||= await kvGet('dy-cuts') || [];
+/** 放进「我的」，新的在前 */
+export const addCuts = async cuts => { await loadMine(); mine = [...cuts, ...mine]; keepMine(); };
 const keepMine = () => kvSet('dy-cuts', mine).catch(e => { toast('「我的」没存进去，手机可能满了'); log('error', '日记', '存「我的」贴纸失败：' + e.message, e.stack); });   // 不等它：先贴到页上
 /** 放照片：整张放还是拆成贴纸。here：人还在不在那一页。回 { whole: 照片 } 或 { cuts: 贴纸 }，取消是 null */
 async function addPhotos(here, picked) {
@@ -94,7 +96,7 @@ async function addPhotos(here, picked) {
   const cuts = [];
   try { for (const src of got) { const l = await cutUp(src); if (l === undefined) break; cuts.push(...l || []); } } catch (e) { toast(e.message); log('warn', '日记', '拆照片：' + e.message, e.stack); }
   if (!cuts.length) return null;
-  await loadMine(); mine = [...cuts, ...mine]; keepMine();
+  await addCuts(cuts);
   if (!here()) { toast('放进贴纸的「我的」了'); return null; }   // 等的时候那个抽屉关掉了：拆好的不能白拆
   return { cuts };
 }
@@ -223,6 +225,27 @@ async function lookOf(a, late) {
   const img = a && await loadPic(a.pic, late);
   return { cover: '#e6d3b3', deco: ['#c6b8ea', '#f3a184', '#ffd98a', '#a9d6d2'], img: img && await createImageBitmap(img).catch(() => null), name: a ? a.name : '', col: colorFor(a ? a.name : '') };
 }
+/** 花店里插好、摆到手帐桌上的那瓶（一张图的地址），没有是空的 */
+let vase = '';
+const vasePic = async () => vase && await createImageBitmap(await (await fetch(vase)).blob()).catch(() => null);
+/** 3D 没搭好时垫着的那两张图（白天、夜里）也换成这瓶：拿空窗台盖掉原来的盆栽，再画上去。位置照 desk.js 里 setVase 摆出来的量的 */
+let still = { of: '', urls: [] };
+async function stills() {
+  if (still.of === vase) return still.urls;
+  const im = await vasePic(), k = Math.min(4.4 / im.height, 3.2 / im.width), w = im.width * k * 100, H = im.height * k * 92, of = vase;
+  const urls = await Promise.all(['', '-night'].map(async n => {
+    const [bg, sill] = await Promise.all(['window', 'sill'].map(async f => { const i = new Image(); i.src = BASE + f + n + '.webp'; await i.decode(); return i; }));
+    const v = h('canvas', { width: im.width, height: im.height }), y = v.getContext('2d'); y.drawImage(im, 0, 0); if (n) { y.globalCompositeOperation = 'multiply'; y.fillStyle = '#dca98c'; y.fillRect(0, 0, v.width, v.height); y.globalCompositeOperation = 'destination-in'; y.drawImage(im, 0, 0); }
+    const c = h('canvas', { width: bg.width, height: bg.height }), x = c.getContext('2d'); x.drawImage(bg, 0, 0); x.drawImage(sill, 262, 650); x.drawImage(v, 400 - w / 2, 950 - H, w, H);
+    return URL.createObjectURL(await new Promise(ok => c.toBlob(ok, 'image/webp', .9)));
+  }));
+  still.urls.forEach(u => URL.revokeObjectURL(u)); still = { of, urls }; return urls;
+}
+/** 花店里插好的那瓶摆过来；不给就换回原来的。state 里记一笔有没有，日记一打开就知道垫哪张图 */
+export async function setDeskVase(src) {
+  await (src ? kvSet('fl-desk', src) : kvDel('fl-desk')); vase = src || ''; state.apps.street.desk = !!src; commit('street');
+  if (src) await stills().catch(() => {});
+}
 // 搭一次要一两秒，所以退出后先留着，再进来接着用；放着不管就拆掉，把内存还回去
 const KEEP = 180e3;
 let table3d = null, bin = 0;   // 正在搭的 / 搭好的：Promise<{ canvas, desk }>
@@ -255,7 +278,7 @@ function raise(el, look, was) {
   });
   const run = on => { if (on !== going) send('run', going = on); };
   x.desk = {
-    ...Object.fromEntries(['setBook', 'setNight', 'wag'].map(f => [f, (...a) => send(f, ...a)])),
+    ...Object.fromEntries(['setBook', 'setNight', 'setVase', 'wag'].map(f => [f, (...a) => send(f, ...a)])),
     tap: (a, b) => new Promise(r => { asks.push(r); send('tap', a, b); }),
     zoomOut: () => { arrived = null; send('zoomOut'); },
     zoomIn: fn => { arrived = fn; send('zoomIn'); },
@@ -276,7 +299,9 @@ export function open() {
   const wr = navBtn('edit', '写一篇', () => writeSheet()); wr.classList.add('as-dy-write'); wr._idle = [...wr.childNodes]; if (job) wr.replaceChildren(h('span.as-spin'));
   const p = page({ app: 'diary', id: 'diary-window', title: '日记', large: true, cls: 'as-dy-win', right: [wr, navBtn('gear', '设置', setSheet)] }), el = p.el;
   p.body.remove(); readyHands();
-  el.prepend(h('img', { src: BASE + 'window.webp', alt: '' }), h('img.is-night', { src: BASE + 'window-night.webp', alt: '' }));
+  // 摆了自己的花：垫着的图要等画好才放，先空着，不先露一下原来的盆栽
+  const own = state.apps.street?.desk, under = u => el.querySelectorAll(':scope > img').forEach((i, n) => { i.hidden = false; i.src = u[n]; }), plain = [BASE + 'window.webp', BASE + 'window-night.webp'];
+  el.prepend(h('img', { alt: '', hidden: true }), h('img.is-night', { alt: '', hidden: true })); if (!own) under(plain); else if (still.urls.length && still.of === vase) under(still.urls);
   let it = null, canvas = null, desk = null, left = false, going = false, asking = false;
   const sign = a => a ? a.key + a.name + a.pic.slice(-48) : '';
   async function show(fast) { const a = inFrame(), k = sign(a); if (!it || k === it.cur) return; it.cur = k; const l = await lookOf(a, i => late(k, a, i)); if (it.cur === k) desk.setBook(l, fast); }
@@ -295,12 +320,15 @@ export function open() {
   (async () => {
     await null;   // 等外面把这个 App 单独设的日 / 夜换好，再看现在是哪个
     if (table3d?.ready?.lost) { table3d.ready.desk.stop(); table3d = null; }   // 留着的时候被手机收走了：重新搭
-    if (table3d?.ready) { start(table3d.ready); await Dy.load(); if (!left) show(true); return; }
+    vase = await kvGet('fl-desk').catch(() => '') || '';
+    if (own) { if (vase) stills().then(under).catch(e => { under(plain); log('warn', '日记', '垫着的图没换上花：' + e.message, e); }); else under(plain); }
+    const same = async x => { if (x.vase !== vase) { const im = await vasePic(); x.vase = vase; x.desk.setVase(im); } };
+    if (table3d?.ready) { const x = table3d.ready; await same(x); if (left) return; start(x); await Dy.load(); if (!left) show(true); return; }
     // 第一次要搭，这之前先放同一个画面的图
     await Dy.load(); if (left) return;
     let t = table3d;
-    if (!t) { const a = inFrame(), look = await lookOf(a, i => late(sign(a), a, i)); if (left) return; t = build(el, look); t.then(x => { x.cur = sign(a); t.ready = x; if (left) bin = setTimeout(drop, KEEP); }, () => {}); }
-    const x = await t; if (left) return;
+    if (!t) { const a = inFrame(), look = await lookOf(a, i => late(sign(a), a, i)); look.vase = await vasePic(); if (left) return; const v = vase; t = build(el, look); t.then(x => { x.cur = sign(a); x.vase = v; t.ready = x; if (left) bin = setTimeout(drop, KEEP); }, () => {}); }
+    const x = await t; await same(x); if (left) return;
     start(x); show(true);
   })().catch(e => { if (!left) log('warn', '日记', '书桌动不起来，先放一张图：' + e.message, e); });
   // 3D 开不起来：垫着的那张图也能点，位置按图里的来（图是铺满的，左右可能裁掉一点）
@@ -323,7 +351,7 @@ export function open() {
   el._read = x => { if (left || going || asking || shell.phone.querySelector('.as-sheet')) return; el.querySelector('.as-dy-photos')?.remove(); enter(x); };
   el.querySelectorAll(':scope > img').forEach(i => { i.onclick = tap; });
   el._onShow = () => { going = false; if (!desk) return; desk.zoomOut(); show(true); };
-  el._onLeave = () => { left = true; mode.disconnect(); off(); if (desk && canvas.parentNode === el) { desk.pause(); bin = setTimeout(drop, KEEP); } };
+  el._onLeave = () => { left = true; mode.disconnect(); off(); if (desk && canvas.parentNode === el) desk.pause(); if (table3d?.ready) bin = setTimeout(drop, KEEP); };
   return el;
 }
 /* 照片摊在桌上：第一张是全部，后面一人一张，点了就只看 TA 写的 */

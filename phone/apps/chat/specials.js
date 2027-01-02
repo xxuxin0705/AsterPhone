@@ -68,6 +68,8 @@ export function buildBubble(m, ctx) {
     }
     case 'location':
       return h('div.as-chat-bubble.as-chat-loc', h('div.as-chat-loc__map', h('span', icon('moments', 22, 2))), h('div.as-chat-loc__name', m.text));
+    case 'flower':
+      return h('div.as-chat-bubble.as-chat-flower', h('img', { src: m.src, alt: m.name, loading: 'lazy', onclick: () => viewImage(m.src, m.name) }), h('div', m.text || m.name));
     case 'call':
       return h('div.as-chat-bubble.as-chat-callrec', { onclick: e => { e.stopPropagation(); if (m.text) dialog({ title: `${m.mode === 'video' ? '视频' : '语音'}通话 ${fmtDur(m.dur || 0)}`, text: m.text, cancel: null, confirm: '关闭' }); } },
         icon('phone', 16, 2), m.missed ? (m.from === 'them' ? '未接来电' : '对方未接') : `${m.mode === 'video' ? '视频' : '语音'}通话 ${fmtDur(m.dur || 0)}`);

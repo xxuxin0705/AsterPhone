@@ -552,7 +552,7 @@ async function openInjectLog(chat) {
         sheet({ title: `预览 · ${text.length} 字`, content: h('div.as-stack-gap', h('div.as-chat-preview', text || '（现在没有任何内容会注入正文）'),
           h('p.as-muted', `位置：${state.apps.chat.injectPos === 'prompt' ? '人设卡和世界书附近' : `聊天记录里，离最新消息 ${state.apps.chat.injectDepth} 层`}。包含所有聊天，不只是这一个。`)) });
       }, { style: { width: '100%' } }));
-    const restored = (await getMsgs(chat.id)).filter(m => m.noInject);
+    const restored = (await getMsgs(chat.id)).filter(m => m.noInject && m.type !== 'flower');
     if (restored.length) p.body.appendChild(h('div', { style: { textAlign: 'center', marginTop: '10px' } }, btn(`恢复 ${restored.length} 条被排除的消息`, 'text', () => { restored.forEach(m => { delete m.noInject; }); saveMsgs(chat.id); commit('inject'); draw(); })));
   }
   await draw();
