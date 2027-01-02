@@ -1,5 +1,5 @@
 /* 商业街：整页就是一条街（铺满屏幕、能左右滑），标题和返回键在同一行，浮在天上 */
-.as-street { background: #5ec0f2; }
+.as-street { background: #86cdf3; }
 .as-street::before, .as-street::after { display: none; }
 .as-street .as-navbar { position: relative; z-index: 1; background: transparent !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 .as-street .as-navbar, .as-street .as-navbar__back, .as-street .as-navbar__btn { color: #fff; }
@@ -8,11 +8,11 @@
 .as-street .as-page__body { pointer-events: none; }
 .as-phone.has-app:not(.is-locked):has(.as-street:not(.is-behind):not(.is-leaving)) .as-statusbar { color: #fff; }
 /* 街宽 = 2.76 屏，一屏正好一栋；店门口的地面落在屏幕 72% 高的地方。屏幕特别扁时按高度缩 */
-.st-stage { --w: max(100cqw, min(276cqw, 171cqh)); position: absolute; inset: 0; overflow: hidden; container-type: size; background: linear-gradient(#5ec0f2, #b9e6fb 46%, #e0f5fb 60%); }
+.st-stage { --w: max(100cqw, min(276cqw, 171cqh)); position: absolute; inset: 0; overflow: hidden; container-type: size; background: linear-gradient(#86cdf3, #bfe6f8 30%, #e6f6fa 48%); }
 .st-scroll { position: absolute; inset: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-x; scroll-snap-type: x mandatory; cursor: grab; }
 .st-scroll::-webkit-scrollbar { display: none; }
 .st-scroll.drag { cursor: grabbing; scroll-snap-type: none; }
-.st-px { position: absolute; left: 0; top: calc(72cqh - var(--w) * .5023); width: var(--w); aspect-ratio: 3680 / 2800; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; container-type: inline-size; opacity: 0; transition: opacity .5s; }
+.st-px { position: absolute; left: 0; top: calc(72cqh - var(--w) * .5023); width: var(--w); aspect-ratio: 3680 / 2800; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; container-type: inline-size; overflow-x: clip; opacity: 0; transition: opacity .5s; }
 .st-px.is-in { opacity: 1; }
 .st-px img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; pointer-events: none; }
 .st-px .st-bg { width: 33.4239%; }
@@ -24,6 +24,13 @@
 .st-dots { position: absolute; left: 0; right: 0; bottom: 30px; display: flex; justify-content: center; gap: 8px; pointer-events: none; }
 .st-dots i { width: 6px; height: 6px; border-radius: 50%; background: #fff; opacity: .5; transition: opacity var(--as-dur-base), transform var(--as-dur-base); }
 .st-dots i.is-on { opacity: 1; transform: scale(1.35); }
+
+/* 树：单独一层，左右各多出一截；滑到最右边时它少走一点，显得远。不支持跟着滑动走的浏览器就和街一起动 */
+.st-trees { position: absolute; left: -6.25%; top: 3.857%; width: 112.5%; aspect-ratio: 3600 / 1560; will-change: transform; animation: st-far linear both; animation-timeline: scroll(nearest inline); }
+@supports not (animation-timeline: scroll()) { .st-trees { animation: none; } }
+@keyframes st-far { to { transform: translateX(5%); } }
+.st-trees img { transform-origin: 50% 100%; animation: st-sway 5.5s ease-in-out infinite alternate; will-change: transform; }
+@keyframes st-sway { from { transform: skewX(-.35deg); } to { transform: skewX(.35deg); } }
 
 /* 云：三朵各飘各的，一朵是一小块 */
 .st-cloud { position: absolute; left: -190px; top: 15%; width: 180px; height: 72px; background: url(../../assets/street/clouds.webp) 0 0 / 300% 200%; animation: st-drift 120s -38s linear infinite; will-change: transform; }
@@ -104,11 +111,11 @@
 /* 飘下来的花瓣 */
 .st-petal { position: absolute; left: 12%; top: -14px; width: 9px; height: 7px; border-radius: 80% 10% 70% 30%; background: #ff9cc4; pointer-events: none; animation: st-fall 11s linear infinite; }
 .st-petal:nth-of-type(2n) { left: 46%; background: #ffc9dd; animation-duration: 14s; animation-delay: -4s; }
-.st-petal:nth-of-type(3n) { left: 78%; background: #ffdb4a; animation-duration: 12.5s; animation-delay: -8s; }
+.st-petal:nth-of-type(3n) { left: 78%; background: #a4d47c; animation-duration: 12.5s; animation-delay: -8s; }
 .st-petal:nth-of-type(5) { left: 30%; animation-delay: -6.5s; }
 @keyframes st-fall { 25% { transform: translate(-22px, 26cqh) rotate(140deg) rotateX(60deg); } 50% { transform: translate(6px, 52cqh) rotate(260deg); } 75% { transform: translate(-28px, 78cqh) rotate(420deg) rotateX(60deg); } 100% { transform: translate(-8px, 106cqh) rotate(560deg); } }
 .as-street.is-behind *, .as-street.is-leaving *, .is-locked .as-street * { animation-play-state: paused !important; }
-@media (prefers-reduced-motion: reduce) { .st-cloud, .st-bulb, .st-tail > i, .st-px .st-tail img, .st-z, .st-star, .st-meteor, .st-cat.is-nap .st-cat__in { animation: none !important; } .st-petal, .st-fly { display: none; } }   /* 上面盖着照相馆时别动，省电 */
+@media (prefers-reduced-motion: reduce) { .st-trees img, .st-cloud, .st-bulb, .st-tail > i, .st-px .st-tail img, .st-z, .st-star, .st-meteor, .st-cat.is-nap .st-cat__in { animation: none !important; } .st-petal, .st-fly { display: none; } }   /* 上面盖着照相馆时别动，省电 */
 
 /* 照相馆 */
 .as-studio__stage { position: relative; display: grid; place-items: center; margin: 4px 0 14px; aspect-ratio: 3 / 4; border-radius: 22px; background: color-mix(in srgb, var(--as-color-text) 5%, transparent); overflow: hidden; }

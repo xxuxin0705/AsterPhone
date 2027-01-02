@@ -1,4 +1,4 @@
-// 商业街：一页正好一栋房子，左右滑会自己停正。画是 Blender 渲的（脚本在 prototype/street），白天夜里各一套（夜里的文件名带 -n），天空是空的，后面垫云和星星；
+// 商业街：一页正好一栋房子，左右滑会自己停正。画的脚本在 prototype/street，白天夜里各一套（夜里的文件名带 -n）；天空、云和星星、树、街各是一层，滑的时候树走得慢一点；
 // 两只猫、点了会弹的招牌和机器各是一小层，盖在原来的位置上。会动的都只动位置和透明度，不让那张大画跟着重画（重画一次手机要卡好几秒）
 import { h } from '../../core/util.js';
 import { page, navBtn, toast, icon, actionSheet } from '../../core/ui.js';
@@ -24,8 +24,8 @@ const SKY = [['time', '按时间', 'moments'], ['mode', '跟随深浅色', 'eye'
 // 大头贴机、娃娃机招牌上的小灯泡：一组里一半一半轮着亮，一半画在一个元素上
 const BULBS = [[1620, 1410, 1980, 1466, [1648, 1692, 1735, 1779, 1822, 1865, 1909, 1952].map(x => [x, 1438])], [2233, 1349, 2569, 1448, [2261, 2301, 2341, 2381, 2421, 2461, 2501, 2541].flatMap(x => [[x, 1377], [x, 1420]])]];
 const bulbs = half => BULBS.map(([x0, y0, x1, y1, b]) => `<i class="st-bulb" style="${at(x0, y0, x1, y1)};background:${b.filter((_, i) => i % 2 === half).map(([x, y]) => `radial-gradient(circle .55cqw at ${(x - x0) / W * 100}cqw ${(y - y0) / W * 100}cqw, #fffbe0 18%, rgba(255, 226, 130, .75) 38%, rgba(255, 214, 90, 0) 70%)`)}"></i>`).join('');
-const img = (name, cls = '', style = '') => `<img class="${cls}" src="${BASE}${name}.webp" alt="" draggable="false" decoding="async" style="${style}">`;
-const scene = n => `<div class="st-px">${[1, 2, 3].map(i => img(`street-${i}${n}`, 'st-bg is-' + i)).join('')}${STOPS.map(x => `<i class="st-stop" style="left:${x / W * 100}%"></i>`).join('')}
+const img = (name, cls = '', style = '') => `<img class="${cls}" src="${BASE}${name}.webp" alt="" draggable="false" style="${style}">`;
+const scene = n => `<div class="st-px"><div class="st-trees">${img('trees' + n)}</div>${[1, 2, 3].map(i => img(`street-${i}${n}`, 'st-bg is-' + i)).join('')}${STOPS.map(x => `<i class="st-stop" style="left:${x / W * 100}%"></i>`).join('')}
 ${bulbs(0)}${bulbs(1)}
 ${Object.entries(SHOPS).map(([k, [name, b]]) => `<button class="st-hot" data-x="${k}" aria-label="${name}" style="${at(...b)}"></button>`).join('')}
 ${Object.entries(CATS).map(([k, [name, b, say]]) => `<button class="st-cat is-${k}" data-cat="${k}" aria-label="${name}" style="${at(...b)}"><span class="st-cat__in">${k === 'kit' ? `<i class="st-tail"><i>${img('cat-kit' + n)}</i></i>` : img('cat-nap' + n, 'st-cat__a')}${img((k === 'kit' ? 'cat-happy' : 'cat-wake') + n, 'st-cat__b')}</span>${k === 'nap' ? '<i class="st-z">z</i><i class="st-z">z</i>' : ''}<b class="st-say">${say}</b></button>`).join('')}
@@ -61,9 +61,9 @@ export function open() {
   const paint = async () => {
     const n = isNight(); if (n === night) return; night = n;
     const s = h('div', { html: scene(n ? '-n' : '') }).firstChild; s._n = n ? '-n' : '';
-    await Promise.all([...[...s.querySelectorAll('.st-bg, .st-tail img, .st-cat__a')].map(x => x.decode().catch(() => {})), street || new Promise(r => setTimeout(r, 420))]);   // 第一次等 App 放大的动画放完再上，不抢它的时间
+    await Promise.all([...[...s.querySelectorAll('.st-trees img, .st-bg, .st-tail img, .st-cat__a')].map(x => x.decode().catch(() => {})), street || new Promise(r => setTimeout(r, 420))]);   // 第一次等 App 放大的动画放完再上，不抢它的时间
     if (night !== n || !stage.isConnected) return;
-    if ([...s.querySelectorAll('.st-bg')].some(x => !x.naturalWidth)) { night = null; return; }   // 图没下载下来：留着旧的，过会儿再试
+    if ([...s.querySelectorAll('.st-bg, .st-trees img')].some(x => !x.naturalWidth)) { night = null; return; }   // 图没下载下来：留着旧的，过会儿再试
     const old = street; street = s; sc.append(s); stage.classList.toggle('is-night', n); sky.replaceChildren(icon(n ? 'moon' : 'sun', 22, 1.8));
     s.getBoundingClientRect(); s.classList.add('is-in'); setTimeout(() => old?.remove(), 520);
   };
